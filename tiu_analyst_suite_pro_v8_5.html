@@ -16,17 +16,6 @@
           fontFamily: {
             sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
             mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
-          },
-          colors: {
-            broadcast: {
-              bg: '#0b0f17',
-              panel: '#131a26',
-              card: '#182130',
-              border: '#1e293b',
-              borderLight: '#2d3b52',
-              cyan: '#38bdf8',
-              yellow: '#facc15',
-            }
           }
         }
       }
@@ -56,6 +45,22 @@
       padding-bottom: env(safe-area-inset-bottom);
     }
 
+    /* Ensure form fields always permit normal text selection, focus & typing */
+    input, textarea, select {
+      user-select: text !important;
+      -webkit-user-select: text !important;
+      touch-action: manipulation;
+    }
+
+    /* Hide scrollbars on compact horizontal mobile strips */
+    .no-scrollbar {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+
     /* Custom subtle broadcast scrollbars */
     ::-webkit-scrollbar {
       width: 6px;
@@ -73,14 +78,17 @@
     }
 
     /* Drawing Canvas Touch & Cursor Handling */
-    #telestrationCanvas {
+    #stageOuter, #telestrationCanvas {
       touch-action: none;
+      overscroll-behavior: none;
       user-select: none;
       -webkit-user-select: none;
     }
 
-    /* Ensure YouTube injected iframe fills stage container cleanly */
+    /* YouTube IFrame fills stage cleanly */
     #youtubePlayerWrapper iframe {
+      position: absolute;
+      inset: 0;
       width: 100% !important;
       height: 100% !important;
       border: 0 !important;
@@ -135,7 +143,7 @@
       box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
     }
 
-    /* Pseudo-fullscreen fallback for iOS / restricted iframes */
+    /* Pseudo-fullscreen fallback for iOS Safari / restricted iframes */
     body.pseudo-fullscreen {
       position: fixed !important;
       inset: 0 !important;
@@ -145,10 +153,27 @@
       overflow: hidden !important;
     }
 
-    /* Cinema mode sidebar collapse on desktop */
-    @media (min-width: 961px) {
-      body.cinema-mode #rightSidebar {
-        display: none !important;
+    /* Cinema mode hides sidebars/toolbars for clean presentation */
+    body.cinema-mode #rightSidebar {
+      display: none !important;
+    }
+    body.cinema-mode #transportBar {
+      display: none !important;
+    }
+
+    /* Mobile Landscape HUD tightening (max-width: 960px and max-height: 500px) */
+    @media (max-width: 960px) and (max-height: 500px) {
+      #topHeader {
+        padding-top: 4px !important;
+        padding-bottom: 4px !important;
+      }
+      #transportBar {
+        padding-top: 4px !important;
+        padding-bottom: 4px !important;
+      }
+      #stageOuter {
+        min-height: 180px !important;
+        padding: 4px !important;
       }
     }
 
@@ -165,9 +190,9 @@
 <body class="bg-[#0b0f17] text-slate-100 min-h-screen lg:h-screen lg:overflow-hidden flex flex-col select-none">
 
   <!-- ================= TOP HEADER BAR ================= -->
-  <header class="bg-[#131a26] border-b border-[#1e293b] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-30">
-    <!-- Left: Brand Identity & Auto-Save Status -->
-    <div class="flex items-center gap-2.5 min-w-0">
+  <header id="topHeader" class="bg-[#131a26] border-b border-[#1e293b] px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0 z-30 overflow-x-auto no-scrollbar">
+    <!-- Left: Brand Identity & Active Source Badge -->
+    <div class="flex items-center gap-2 shrink-0">
       <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-md shadow-sky-500/20 shrink-0">
         <svg class="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="9" />
@@ -175,17 +200,16 @@
           <path d="M12 10v7" />
         </svg>
       </div>
-      <div class="flex items-center gap-2 flex-wrap">
-        <h1 class="font-extrabold tracking-tight text-sm sm:text-base text-white flex items-center gap-1.5">
+      <div class="flex items-center gap-2">
+        <h1 class="font-extrabold tracking-tight text-sm sm:text-base text-white flex items-center gap-1.5 whitespace-nowrap">
           <span>TIU ANALYST PRO</span>
           <span class="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30">v8.5</span>
         </h1>
-        <!-- Active Source Pill -->
-        <span id="activeSourcePill" class="inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 tracking-wide">
+        <span id="activeSourcePill" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 tracking-wide whitespace-nowrap">
           <span id="activeSourceDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-          <span id="activeSourceText">NO MEDIA</span>
+          <span id="activeSourceText">READY</span>
         </span>
-        <div id="autoSavePill" class="hidden xl:inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+        <div id="autoSavePill" class="hidden 2xl:inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
           <span id="autoSaveText">Auto-save ready</span>
         </div>
@@ -193,43 +217,42 @@
     </div>
 
     <!-- Center: Interactive Mode Pill & Stage Background Switcher -->
-    <div class="flex items-center gap-2 flex-wrap">
-      <!-- Mode Pill -->
-      <button id="modeToggleBtn" type="button" title="Toggle Viewing / Drawing Mode (D or Tab)"
-        class="min-h-[40px] px-3 py-1.5 rounded-lg font-bold text-xs tracking-wide flex items-center gap-2 transition-all border cursor-pointer bg-amber-400/15 text-amber-300 border-amber-400/50 drawing-mode-glow">
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="modeToggleBtn" type="button" title="Toggle Drawing / Interact Mode (D or Tab)"
+        class="min-h-[40px] px-3 py-1.5 rounded-lg font-bold text-xs tracking-wide flex items-center gap-2 transition-all border cursor-pointer bg-amber-400/15 text-amber-300 border-amber-400/50 drawing-mode-glow whitespace-nowrap shrink-0">
         <span id="modeDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
         <span id="modeLabel">DRAWING</span>
         <span class="kbd-hint">D</span>
       </button>
 
       <!-- Stage Background Quick Switcher -->
-      <div class="flex items-center bg-[#0b0f17] border border-[#1e293b] rounded-lg p-1 gap-1 overflow-x-auto max-w-[92vw] sm:max-w-none" role="group" aria-label="Stage Background">
-        <button type="button" data-stage="youtube" class="stage-preset-btn min-h-[32px] px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors border border-transparent whitespace-nowrap flex items-center gap-1">
+      <div class="flex items-center bg-[#0b0f17] border border-[#1e293b] rounded-lg p-1 gap-1 flex-nowrap overflow-x-auto no-scrollbar" role="group" aria-label="Stage Background">
+        <button type="button" data-stage="youtube" class="stage-preset-btn min-h-[34px] px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors border border-transparent whitespace-nowrap flex items-center gap-1 shrink-0">
           <span class="text-rose-400">▶</span> YouTube
         </button>
-        <button type="button" data-stage="media" class="stage-preset-btn min-h-[32px] px-2.5 py-1 rounded-md text-xs font-semibold transition-colors bg-sky-500/20 text-sky-300 border border-sky-500/40 whitespace-nowrap">
-          Local Media
+        <button type="button" data-stage="media" class="stage-preset-btn min-h-[34px] px-2.5 py-1 rounded-md text-xs font-semibold transition-colors bg-sky-500/20 text-sky-300 border border-sky-500/40 whitespace-nowrap shrink-0">
+          Media / Video
         </button>
-        <button type="button" data-stage="basketball" class="stage-preset-btn min-h-[32px] px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors border border-transparent whitespace-nowrap">
+        <button type="button" data-stage="basketball" class="stage-preset-btn min-h-[34px] px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors border border-transparent whitespace-nowrap shrink-0">
           Basketball
         </button>
-        <button type="button" data-stage="soccer" class="stage-preset-btn min-h-[32px] px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors border border-transparent whitespace-nowrap">
+        <button type="button" data-stage="soccer" class="stage-preset-btn min-h-[34px] px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors border border-transparent whitespace-nowrap shrink-0">
           Soccer
         </button>
-        <button type="button" data-stage="football" class="stage-preset-btn min-h-[32px] px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors border border-transparent whitespace-nowrap">
+        <button type="button" data-stage="football" class="stage-preset-btn min-h-[34px] px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors border border-transparent whitespace-nowrap shrink-0">
           Football
         </button>
-        <button type="button" data-stage="darkboard" class="stage-preset-btn min-h-[32px] px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors border border-transparent whitespace-nowrap">
+        <button type="button" data-stage="darkboard" class="stage-preset-btn min-h-[34px] px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors border border-transparent whitespace-nowrap shrink-0">
           Dark Board
         </button>
       </div>
     </div>
 
     <!-- Right: Header Actions -->
-    <div class="flex items-center gap-1.5">
+    <div class="flex items-center gap-1.5 shrink-0">
       <button id="openShortcutsBtn" type="button" title="Keyboard Shortcuts (?)"
-        class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700/80 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition-colors">
-        <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700/80 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+        <svg class="w-4 h-4 text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="2" y="4" width="20" height="16" rx="2" />
           <path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10" />
         </svg>
@@ -237,23 +260,30 @@
         <span class="kbd-hint">?</span>
       </button>
 
-      <button id="cinemaToggleBtn" type="button" title="Toggle Cinema View / Collapse Sidebar (Q)"
-        class="hidden lg:flex min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700/80 border border-[#1e293b] text-xs font-semibold text-slate-200 items-center gap-1.5 transition-colors">
-        <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <button id="cinemaToggleBtn" type="button" title="Toggle Cinema Mode (Q)"
+        class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700/80 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+        <svg class="w-4 h-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="3" width="18" height="18" rx="2" />
           <path d="M15 3v18" />
         </svg>
-        <span>Cinema</span>
+        <span class="hidden md:inline">Cinema</span>
         <span class="kbd-hint">Q</span>
       </button>
 
       <button id="fullscreenToggleBtn" type="button" title="Toggle Fullscreen (F)"
-        class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700/80 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition-colors">
-        <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700/80 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+        <svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
         </svg>
         <span class="hidden sm:inline">Fullscreen</span>
         <span class="kbd-hint">F</span>
+      </button>
+
+      <!-- Mobile / Tablet Collapsible Drawer Button -->
+      <button id="mobileDrawerToggleBtn" type="button" title="Toggle Tools & Playbook Drawer"
+        class="lg:hidden min-h-[40px] px-3 py-1.5 rounded-lg bg-sky-500/20 border border-sky-500/45 text-sky-300 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
+        <span>Tools</span>
+        <span id="mobileDrawerChevron">▾</span>
       </button>
     </div>
   </header>
@@ -265,19 +295,17 @@
     <main class="flex-1 flex flex-col min-w-0 min-h-0 bg-[#0b0f17]">
 
       <!-- Interactive Broadcast Stage Wrapper -->
-      <div id="stageOuter" class="flex-1 relative flex items-center justify-center p-2 sm:p-3 min-h-[260px] sm:min-h-[360px] lg:min-h-0 overflow-hidden bg-[#070a10]">
-        <!-- Aspect-ratio Container (16:9 adaptive, scales cleanly to fit viewport) -->
+      <div id="stageOuter" class="flex-1 relative flex items-center justify-center p-2 sm:p-3 min-h-[250px] sm:min-h-[340px] lg:min-h-0 overflow-hidden bg-[#070a10]">
+        <!-- Aspect-ratio Container (16:9 adaptive) -->
         <div id="stageContainer" class="relative w-full h-full max-w-full max-h-full aspect-video rounded-xl overflow-hidden bg-[#0f1623] border border-[#1e293b] shadow-2xl flex items-center justify-center"
-             style="max-width: min(100%, calc((100vh - 185px) * 16 / 9));">
+             style="max-width: min(100%, calc((100vh - 180px) * 16 / 9));">
 
           <!-- Zoomable & Pannable Viewport Layer -->
           <div id="stageViewport" class="relative w-full h-full origin-top-left transition-transform duration-75 ease-out">
-            <!-- YouTube IFrame API Stage Layer -->
-            <div id="youtubePlayerWrapper" class="absolute inset-0 w-full h-full bg-black hidden">
-              <div id="youtubePlayer" class="w-full h-full"></div>
-            </div>
+            <!-- Dual-Layer YouTube IFrame Container -->
+            <div id="youtubePlayerWrapper" class="absolute inset-0 w-full h-full bg-black hidden"></div>
 
-            <!-- HTML5 Video Element -->
+            <!-- HTML5 Video Element (Local Video & Live Tab/Screen Capture) -->
             <video id="videoPlayer" class="w-full h-full object-contain bg-black hidden" playsinline preload="metadata"></video>
 
             <!-- Static Loaded Image Element -->
@@ -290,31 +318,53 @@
             <canvas id="telestrationCanvas" class="absolute inset-0 w-full h-full block z-10 cursor-crosshair"></canvas>
           </div>
 
-          <!-- Empty Media Dropzone Overlay (Shown when no video/image/YouTube is active) -->
-          <div id="emptyMediaOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-[#0b0f17]/88 backdrop-blur-sm p-4 text-center z-20">
-            <div class="max-w-lg w-full rounded-2xl border-2 border-dashed border-slate-700 hover:border-sky-400/70 bg-[#131a26]/95 p-5 sm:p-6 transition-colors">
-              <div class="w-12 h-12 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center mx-auto mb-3">
+          <!-- YouTube Embed Error Banner (e.g., Error 101 / 150 disabled by video owner) -->
+          <div id="ytErrorBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-30 max-w-[92%] w-auto bg-rose-950/95 border border-rose-500/70 text-rose-100 rounded-xl px-4 py-2.5 shadow-2xl backdrop-blur-md flex flex-wrap items-center gap-2.5 text-xs">
+            <span class="font-extrabold text-rose-300">⚠ YouTube Embed Blocked:</span>
+            <span id="ytErrorText">The video owner disabled external embedding for this clip. Try another YouTube URL or use live Tab/Screen Capture.</span>
+            <button id="ytErrorCaptureBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold whitespace-nowrap">
+              Capture Tab / Screen
+            </button>
+            <button id="ytErrorDismissBtn" type="button" class="px-2 py-1 rounded bg-rose-900/80 hover:bg-rose-800 text-rose-200 font-semibold">
+              ✕
+            </button>
+          </div>
+
+          <!-- Quick-Start Media & Tactical Overlay (Shown when Media/YouTube has no active source yet) -->
+          <div id="emptyMediaOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-[#0b0f17]/90 backdrop-blur-sm p-3 sm:p-5 text-center z-20 overflow-y-auto">
+            <div class="max-w-xl w-full rounded-2xl border-2 border-dashed border-slate-700 hover:border-sky-400/70 bg-[#131a26]/95 p-4 sm:p-6 transition-colors">
+              <div class="w-11 h-11 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center mx-auto mb-2.5">
                 <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polygon points="5 3 19 12 5 21 5 3" />
                 </svg>
               </div>
-              <h2 class="text-base sm:text-lg font-bold text-white mb-1">Analyze YouTube Film, Local Video, or Tactical Courts</h2>
-              <p class="text-xs sm:text-sm text-slate-400 mb-4">Paste any YouTube link/ID below, drop an MP4/MOV/PNG file, or open a live tactical board.</p>
+              <h2 class="text-sm sm:text-lg font-bold text-white mb-1">Analyze YouTube Film, Local Video, or Tactical Courts</h2>
+              <p class="text-xs text-slate-400 mb-3.5">Paste any YouTube URL/ID (supports <code class="text-sky-300">watch</code>, <code class="text-sky-300">youtu.be</code>, <code class="text-sky-300">shorts</code> &amp; <code class="text-sky-300">&amp;t=</code>), drop a video/image, capture a browser tab, or open a live court.</p>
 
               <!-- Quick YouTube Input inside Empty Stage -->
-              <div class="flex items-center gap-1.5 mb-3">
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 mb-3">
                 <input id="heroYoutubeInput" type="text" placeholder="Paste YouTube URL or 11-char Video ID..."
                   class="flex-1 min-h-[40px] px-3 py-1.5 rounded-lg bg-[#0b0f17] border border-slate-700 focus:border-rose-400 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none" />
-                <button id="heroLoadYtBtn" type="button"
-                  class="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs sm:text-sm transition-colors shrink-0">
-                  ▶ Load YT
-                </button>
+                <div class="flex items-center gap-1.5">
+                  <button id="heroLoadYtBtn" type="button"
+                    class="flex-1 sm:flex-initial min-h-[40px] px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs sm:text-sm transition-colors whitespace-nowrap">
+                    ▶ Load YT
+                  </button>
+                  <button id="heroSampleYtBtn" type="button" title="Load a sample basketball breakdown clip"
+                    class="min-h-[40px] px-3 py-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-300 font-bold text-xs transition-colors whitespace-nowrap">
+                    Sample Clip
+                  </button>
+                </div>
               </div>
 
               <div class="flex flex-wrap items-center justify-center gap-2">
                 <button id="heroLoadMediaBtn" type="button"
-                  class="min-h-[40px] px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs sm:text-sm transition-colors shadow-lg shadow-sky-500/20">
-                  Load Local Video / Image
+                  class="min-h-[40px] px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition-colors shadow-lg shadow-sky-500/20">
+                  Load Video / Image
+                </button>
+                <button id="heroCaptureScreenBtn" type="button"
+                  class="min-h-[40px] px-3.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition-colors">
+                  Capture Tab / Screen
                 </button>
                 <button type="button" data-quick-board="basketball"
                   class="min-h-[40px] px-3 py-2 rounded-lg bg-[#182130] hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs transition-colors">
@@ -339,10 +389,10 @@
           <div id="textCalloutBox" class="hidden absolute z-30 flex items-center gap-1.5 bg-[#0b0f17]/95 border-2 border-sky-400 rounded-lg p-1.5 shadow-2xl">
             <input id="textCalloutInput" type="text" maxlength="60" placeholder="Type tactical label..."
               class="bg-transparent text-white text-xs sm:text-sm font-bold px-2 py-1 w-44 sm:w-56 focus:outline-none" />
-            <button id="textCalloutCommitBtn" type="button" class="px-2.5 py-1 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs">
+            <button id="textCalloutCommitBtn" type="button" class="min-h-[32px] px-2.5 py-1 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs">
               Add
             </button>
-            <button id="textCalloutCancelBtn" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs">
+            <button id="textCalloutCancelBtn" type="button" class="min-h-[32px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs">
               Esc
             </button>
           </div>
@@ -368,33 +418,26 @@
 
           <!-- Subtle TIU Brand Watermark in Bottom-Right Corner -->
           <div class="pointer-events-none select-none absolute bottom-2.5 right-3 z-20 flex items-center gap-1 px-2 py-0.5 rounded bg-black/35 backdrop-blur-[1px]">
-            <span class="font-extrabold tracking-widest text-[11px] text-white/45">TIU</span>
+            <span class="font-extrabold tracking-widest text-[11px] text-white/50">TIU</span>
           </div>
         </div>
       </div>
 
       <!-- ================= BOTTOM TRANSPORT & PRECISION TIMELINE BAR ================= -->
-      <section class="bg-[#131a26] border-t border-[#1e293b] px-3 sm:px-4 py-2.5 shrink-0 z-20">
+      <section id="transportBar" class="bg-[#131a26] border-t border-[#1e293b] px-3 sm:px-4 py-2 shrink-0 z-20">
         <!-- Precision Scrubber Track -->
         <div class="flex items-center gap-2.5 mb-2">
           <span id="currentTimeDisplay" class="font-mono text-xs sm:text-sm font-bold text-sky-400 w-[76px] shrink-0">00:00.00</span>
 
           <div id="timelineContainer" class="relative flex-1 h-7 flex items-center cursor-pointer group touch-none">
-            <!-- Base Track -->
             <div class="w-full h-2 rounded-full bg-[#0b0f17] border border-[#1e293b] relative overflow-visible">
-              <!-- Buffered Bar -->
               <div id="timelineBuffered" class="absolute inset-y-0 left-0 bg-slate-700/60 rounded-full" style="width: 0%"></div>
-              <!-- A-B Loop Highlight Range -->
               <div id="timelineLoopRange" class="hidden absolute inset-y-0 bg-amber-400/35 border-x-2 border-amber-400 z-10" style="left: 0%; width: 0%"></div>
-              <!-- Current Progress Bar -->
               <div id="timelineProgress" class="absolute inset-y-0 left-0 bg-gradient-to-r from-sky-500 to-cyan-300 rounded-full" style="width: 0%"></div>
-              <!-- Saved Play Bookmark Markers Container -->
               <div id="timelineBookmarks" class="absolute inset-0 pointer-events-auto"></div>
-              <!-- Playhead Thumb -->
               <div id="timelineThumb" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white border-2 border-sky-400 shadow-md transition-transform group-hover:scale-125 pointer-events-none" style="left: 0%"></div>
             </div>
 
-            <!-- Hover Timecode Tooltip -->
             <div id="timelineHoverTooltip" class="hidden pointer-events-none absolute -top-7 -translate-x-1/2 px-2 py-0.5 rounded bg-[#0b0f17] border border-slate-700 font-mono text-[11px] text-slate-200 shadow-lg whitespace-nowrap z-20">
               00:00.00
             </div>
@@ -403,115 +446,137 @@
           <span id="durationDisplay" class="font-mono text-xs sm:text-sm font-semibold text-slate-400 w-[76px] text-right shrink-0">00:00.00</span>
         </div>
 
-        <!-- Transport Controls Row -->
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- Transport Controls Row (Single-row horizontally scrollable on mobile) -->
+        <div class="flex items-center justify-between gap-2 flex-nowrap lg:flex-wrap overflow-x-auto no-scrollbar pb-0.5">
           <!-- Left: Playback Buttons -->
-          <div class="flex items-center gap-1 sm:gap-1.5 flex-wrap">
+          <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button id="rewind5Btn" type="button" title="Rewind 5s (J or Shift+←)"
-              class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1 transition-colors">
+              class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1 transition-colors whitespace-nowrap">
               <span>-5s</span>
               <span class="kbd-hint">J</span>
             </button>
 
             <button id="prevFrameBtn" type="button" title="Previous Frame / Step Back (, or ←)"
-              class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1 transition-colors">
+              class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1 transition-colors whitespace-nowrap">
               <span>◀ Frame</span>
               <span class="kbd-hint">,</span>
             </button>
 
             <button id="playPauseBtn" type="button" title="Play / Pause (Space or K)"
-              class="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shadow-md shadow-sky-500/20 transition-colors">
+              class="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shadow-md shadow-sky-500/20 transition-colors whitespace-nowrap">
               <span id="playPauseIcon">▶</span>
               <span id="playPauseLabel">Play</span>
               <span class="kbd-hint !bg-slate-950/80 !text-sky-300 !border-slate-800">Space</span>
             </button>
 
             <button id="nextFrameBtn" type="button" title="Next Frame / Step Forward (. or →)"
-              class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1 transition-colors">
+              class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1 transition-colors whitespace-nowrap">
               <span>Frame ▶</span>
               <span class="kbd-hint">.</span>
             </button>
 
             <button id="forward5Btn" type="button" title="Forward 5s (Shift+→)"
-              class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1 transition-colors">
+              class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1 transition-colors whitespace-nowrap">
               <span>+5s</span>
               <span class="kbd-hint">⇧→</span>
             </button>
 
             <button id="muteBtn" type="button" title="Mute / Unmute (M)"
-              class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1 transition-colors">
+              class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#182130] hover:bg-slate-700 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1 transition-colors whitespace-nowrap">
               <span id="muteIcon">🔊</span>
               <span class="kbd-hint">M</span>
             </button>
           </div>
 
           <!-- Center: Playback Speed Pills -->
-          <div class="flex items-center gap-1 bg-[#0b0f17] p-1 rounded-lg border border-[#1e293b] overflow-x-auto" title="Playback Speed (- / = to cycle)">
-            <button type="button" data-speed="0.25" class="speed-pill min-h-[30px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors">0.25x</button>
-            <button type="button" data-speed="0.5" class="speed-pill min-h-[30px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors">0.5x</button>
-            <button type="button" data-speed="0.75" class="speed-pill min-h-[30px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors">0.75x</button>
-            <button type="button" data-speed="1" class="speed-pill min-h-[30px] px-2 py-1 rounded text-[11px] font-mono font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition-colors">1.0x</button>
-            <button type="button" data-speed="1.25" class="speed-pill min-h-[30px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors">1.25x</button>
-            <button type="button" data-speed="1.5" class="speed-pill min-h-[30px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors">1.5x</button>
-            <button type="button" data-speed="2" class="speed-pill min-h-[30px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors">2.0x</button>
+          <div class="flex items-center gap-1 bg-[#0b0f17] p-1 rounded-lg border border-[#1e293b] shrink-0" title="Playback Speed (- / = to cycle)">
+            <button type="button" data-speed="0.25" class="speed-pill min-h-[32px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors whitespace-nowrap">0.25x</button>
+            <button type="button" data-speed="0.5" class="speed-pill min-h-[32px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors whitespace-nowrap">0.5x</button>
+            <button type="button" data-speed="0.75" class="speed-pill min-h-[32px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors whitespace-nowrap">0.75x</button>
+            <button type="button" data-speed="1" class="speed-pill min-h-[32px] px-2 py-1 rounded text-[11px] font-mono font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition-colors whitespace-nowrap">1.0x</button>
+            <button type="button" data-speed="1.25" class="speed-pill min-h-[32px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors whitespace-nowrap">1.25x</button>
+            <button type="button" data-speed="1.5" class="speed-pill min-h-[32px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors whitespace-nowrap">1.5x</button>
+            <button type="button" data-speed="2" class="speed-pill min-h-[32px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors whitespace-nowrap">2.0x</button>
           </div>
 
           <!-- Right: A-B Loop Controls & Behavior Toggles -->
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <!-- A-B Loop Group -->
+          <div class="flex items-center gap-1.5 shrink-0">
             <div class="flex items-center gap-1 bg-[#0b0f17] p-1 rounded-lg border border-[#1e293b]">
               <button id="setLoopInBtn" type="button" title="Set Loop In-Point A (I)"
-                class="min-h-[32px] px-2 py-1 rounded bg-[#182130] hover:bg-slate-700 text-[11px] font-semibold text-slate-200 flex items-center gap-1">
+                class="min-h-[34px] px-2 py-1 rounded bg-[#182130] hover:bg-slate-700 text-[11px] font-semibold text-slate-200 flex items-center gap-1 whitespace-nowrap">
                 <span id="loopInLabel">In</span>
                 <span class="kbd-hint">I</span>
               </button>
               <button id="setLoopOutBtn" type="button" title="Set Loop Out-Point B (U)"
-                class="min-h-[32px] px-2 py-1 rounded bg-[#182130] hover:bg-slate-700 text-[11px] font-semibold text-slate-200 flex items-center gap-1">
+                class="min-h-[34px] px-2 py-1 rounded bg-[#182130] hover:bg-slate-700 text-[11px] font-semibold text-slate-200 flex items-center gap-1 whitespace-nowrap">
                 <span id="loopOutLabel">Out</span>
                 <span class="kbd-hint">U</span>
               </button>
               <button id="clearLoopBtn" type="button" title="Clear A-B Loop (\)"
-                class="min-h-[32px] px-2 py-1 rounded bg-[#182130] hover:bg-slate-700 text-[11px] font-semibold text-slate-300 flex items-center gap-1 transition-colors">
+                class="min-h-[34px] px-2 py-1 rounded bg-[#182130] hover:bg-slate-700 text-[11px] font-semibold text-slate-300 flex items-center gap-1 transition-colors whitespace-nowrap">
                 <span id="loopStatusLabel">Clear</span>
                 <span class="kbd-hint">\</span>
               </button>
             </div>
 
-            <!-- Auto-Pause on Draw & Keep Drawings toggles -->
-            <label class="min-h-[38px] px-2.5 py-1 rounded-lg bg-[#182130] border border-[#1e293b] flex items-center gap-1.5 text-[11px] font-medium text-slate-300 cursor-pointer hover:border-slate-600">
+            <label class="min-h-[40px] px-2.5 py-1 rounded-lg bg-[#182130] border border-[#1e293b] flex items-center gap-1.5 text-[11px] font-medium text-slate-300 cursor-pointer hover:border-slate-600 whitespace-nowrap">
               <input id="autoPauseCheck" type="checkbox" checked class="accent-sky-400 w-3.5 h-3.5 rounded" />
               <span>Auto-Pause on Draw</span>
             </label>
 
-            <label class="min-h-[38px] px-2.5 py-1 rounded-lg bg-[#182130] border border-[#1e293b] flex items-center gap-1.5 text-[11px] font-medium text-slate-300 cursor-pointer hover:border-slate-600">
-        <!-- 1. SOURCE & MEDIA (YouTube + Local File) -->
+            <label class="min-h-[40px] px-2.5 py-1 rounded-lg bg-[#182130] border border-[#1e293b] flex items-center gap-1.5 text-[11px] font-medium text-slate-300 cursor-pointer hover:border-slate-600 whitespace-nowrap">
+              <input id="keepDrawingsCheck" type="checkbox" class="accent-sky-400 w-3.5 h-3.5 rounded" />
+              <span>Keep Drawings</span>
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================= RIGHT INSPECTOR SIDEBAR (COLLAPSIBLE DRAWER ON MOBILE) ================= -->
+    <aside id="rightSidebar" class="w-full lg:w-[372px] xl:w-[392px] bg-[#131a26] border-t lg:border-t-0 lg:border-l border-[#1e293b] flex flex-col shrink-0 lg:h-full overflow-hidden">
+      <div class="flex-1 overflow-y-auto p-3 space-y-3">
+
+        <!-- 1. SOURCE & MEDIA (YouTube + Local File + Screen Capture) -->
         <div class="bg-[#182130]/75 border border-[#1e293b] rounded-xl p-3 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Source & Playback</h2>
-            <span id="loadedFileName" class="text-[11px] font-mono text-sky-400 truncate max-w-[175px]">No media loaded</span>
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Source &amp; Playback</h2>
+            <span id="loadedFileName" class="text-[11px] font-mono text-sky-400 truncate max-w-[185px]">No media loaded</span>
           </div>
 
-          <!-- Compact YouTube URL / ID Bar -->
+          <!-- YouTube URL / ID Bar -->
           <div class="flex items-center gap-1.5">
-            <input id="youtubeUrlInput" type="text" placeholder="YouTube URL / ID..."
+            <input id="youtubeUrlInput" type="text" placeholder="YouTube URL or Video ID..."
               aria-label="YouTube URL or Video ID"
-              class="flex-1 min-w-0 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#0b0f17] border border-[#1e293b] focus:border-rose-400 text-xs text-white placeholder-slate-500 focus:outline-none" />
+              class="flex-1 min-w-0 min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#0b0f17] border border-[#1e293b] focus:border-rose-400 text-xs text-white placeholder-slate-500 focus:outline-none" />
             <button id="loadYoutubeBtn" type="button"
-              class="min-h-[38px] px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center gap-1 shrink-0 shadow-sm transition-colors">
+              class="min-h-[40px] px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center gap-1 shrink-0 shadow-sm transition-colors whitespace-nowrap">
               <span>▶ Load YT</span>
+            </button>
+            <button id="sidebarSampleYtBtn" type="button" title="Load sample YouTube breakdown clip"
+              class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-300 font-bold text-[11px] shrink-0 transition-colors whitespace-nowrap">
+              Sample
             </button>
           </div>
 
           <input id="mediaFileInput" type="file" accept="video/*,image/*" class="hidden" />
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-2 gap-1.5">
             <button id="sidebarLoadMediaBtn" type="button"
-              class="col-span-2 min-h-[40px] px-3 py-2 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-md shadow-sky-500/15 transition-all">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+              class="min-h-[40px] px-2.5 py-2 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-sky-500/15 transition-all">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="17 8 12 3 7 8" />
                 <line x1="12" y1="3" x2="12" y2="15" />
               </svg>
-              <span>Load Local Video / Image</span>
+              <span>Load File</span>
+            </button>
+            <button id="sidebarCaptureScreenBtn" type="button" title="Capture a live browser tab or screen (Hudl, NFHS, YouTube)"
+              class="min-h-[40px] px-2.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="3" width="20" height="14" rx="2" />
+                <path d="M8 21h8M12 17v4" />
+              </svg>
+              <span>Capture Tab</span>
             </button>
           </div>
         </div>
@@ -549,7 +614,7 @@
 
           <!-- Brush Style & Object Manipulation Row -->
           <div>
-            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Brush Style & Edit</div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Brush Style &amp; Edit</div>
             <div class="grid grid-cols-4 gap-1.5">
               <button type="button" data-brush="pen" title="Solid Pen Brush (P)"
                 class="brush-btn tool-btn-active min-h-[42px] px-2 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400 text-sky-300 font-semibold text-xs flex flex-col items-center justify-center gap-0.5 transition-colors">
@@ -577,7 +642,7 @@
           <!-- Tactical Shapes & Stamps Grid -->
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Shapes & Tactical Stamps</span>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Shapes &amp; Tactical Stamps</span>
               <button id="resetMarkerNumBtn" type="button" title="Reset Marker Number to 1"
                 class="text-[10px] font-semibold text-sky-400 hover:text-sky-300 underline">
                 Reset # (<span id="nextMarkerBadge">1</span>)
@@ -621,6 +686,12 @@
               </button>
               <button type="button" data-tool="text" title="Text Callout Label (T)"
                 class="tool-btn min-h-[46px] px-1.5 py-1.5 rounded-lg bg-[#0b0f17] hover:bg-slate-800 border border-[#1e293b] text-slate-300 font-semibold text-[11px] flex flex-col items-center justify-center gap-1 transition-colors">
+                <span>Text</span>
+                <span class="kbd-hint">T</span>
+              </button>
+            </div>
+          </div>
+
           <!-- Color Swatches (1-8) + Custom Picker -->
           <div>
             <div class="flex items-center justify-between mb-1.5">
@@ -628,30 +699,30 @@
               <span id="activeColorHex" class="text-[11px] font-mono text-slate-400">#FACC15</span>
             </div>
             <div class="grid grid-cols-9 gap-1 items-center">
-              <button type="button" data-color="#facc15" data-swatch="1" title="Tactical Yellow (1)"
+              <button type="button" data-color="#facc15" data-swatch="1" title="Neon Yellow (1)"
                 class="color-swatch-btn ring-2 ring-white ring-offset-1 ring-offset-[#182130] h-8 rounded-md flex items-center justify-center font-mono text-[10px] font-extrabold text-slate-950 transition-transform hover:scale-105"
                 style="background-color: #facc15;">1</button>
-              <button type="button" data-color="#ef4444" data-swatch="2" title="Alert Red (2)"
+              <button type="button" data-color="#ef4444" data-swatch="2" title="Broadcast Red (2)"
                 class="color-swatch-btn h-8 rounded-md flex items-center justify-center font-mono text-[10px] font-extrabold text-white transition-transform hover:scale-105"
                 style="background-color: #ef4444;">2</button>
               <button type="button" data-color="#38bdf8" data-swatch="3" title="Electric Cyan (3)"
                 class="color-swatch-btn h-8 rounded-md flex items-center justify-center font-mono text-[10px] font-extrabold text-slate-950 transition-transform hover:scale-105"
                 style="background-color: #38bdf8;">3</button>
-              <button type="button" data-color="#22c55e" data-swatch="4" title="Pitch Lime (4)"
+              <button type="button" data-color="#22c55e" data-swatch="4" title="Lime Green (4)"
                 class="color-swatch-btn h-8 rounded-md flex items-center justify-center font-mono text-[10px] font-extrabold text-slate-950 transition-transform hover:scale-105"
                 style="background-color: #22c55e;">4</button>
               <button type="button" data-color="#ffffff" data-swatch="5" title="Pure White (5)"
                 class="color-swatch-btn h-8 rounded-md flex items-center justify-center font-mono text-[10px] font-extrabold text-slate-950 transition-transform hover:scale-105"
                 style="background-color: #ffffff;">5</button>
-              <button type="button" data-color="#f97316" data-swatch="6" title="Broadcast Orange (6)"
+              <button type="button" data-color="#f97316" data-swatch="6" title="Hot Orange (6)"
                 class="color-swatch-btn h-8 rounded-md flex items-center justify-center font-mono text-[10px] font-extrabold text-slate-950 transition-transform hover:scale-105"
                 style="background-color: #f97316;">6</button>
-              <button type="button" data-color="#e879f9" data-swatch="7" title="Neon Magenta (7)"
+              <button type="button" data-color="#e879f9" data-swatch="7" title="Magenta (7)"
                 class="color-swatch-btn h-8 rounded-md flex items-center justify-center font-mono text-[10px] font-extrabold text-slate-950 transition-transform hover:scale-105"
                 style="background-color: #e879f9;">7</button>
-              <button type="button" data-color="#a3e635" data-swatch="8" title="Volt Chartreuse (8)"
-                class="color-swatch-btn h-8 rounded-md flex items-center justify-center font-mono text-[10px] font-extrabold text-slate-950 transition-transform hover:scale-105"
-                style="background-color: #a3e635;">8</button>
+              <button type="button" data-color="#0f172a" data-swatch="8" title="Deep Black (8)"
+                class="color-swatch-btn h-8 rounded-md border border-slate-600 flex items-center justify-center font-mono text-[10px] font-extrabold text-white transition-transform hover:scale-105"
+                style="background-color: #0f172a;">8</button>
               <label title="Custom Color Picker" class="h-8 rounded-md bg-[#0b0f17] border border-slate-600 flex items-center justify-center cursor-pointer overflow-hidden relative hover:border-sky-400">
                 <input id="customColorInput" type="color" value="#facc15" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />
                 <span class="text-xs font-bold text-slate-300">+</span>
@@ -659,7 +730,7 @@
             </div>
           </div>
 
-          <!-- Stroke Size Slider -->
+          <!-- Stroke Size Slider (2px - 16px) -->
           <div>
             <div class="flex items-center justify-between mb-1">
               <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -669,32 +740,38 @@
               </span>
               <span id="strokeSizeLabel" class="text-xs font-mono font-bold text-sky-400">5px</span>
             </div>
-            <input id="strokeSizeSlider" type="range" min="2" max="24" value="5" class="broadcast-slider w-full" />
+            <input id="strokeSizeSlider" type="range" min="2" max="16" value="5" class="broadcast-slider w-full" />
           </div>
 
-          <!-- Download Annotated Screenshot Button -->
-          <button id="downloadScreenshotBtn" type="button" title="Download Annotated PNG Screenshot (X or Ctrl+E)"
-            class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/45 text-emerald-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors">
-            <span>💾 Download Screenshot</span>
-            <span class="kbd-hint">X</span>
-          </button>
+          <!-- Export Screenshot & Standalone HTML Buttons -->
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="downloadScreenshotBtn" type="button" title="Download Annotated PNG Screenshot (X or Ctrl+E)"
+              class="min-h-[40px] px-2.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/45 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors">
+              <span>💾 PNG</span>
+              <span class="kbd-hint">X</span>
+            </button>
+            <button id="downloadHtmlBtn" type="button" title="Download standalone single-file HTML for GitHub Pages"
+              class="min-h-[40px] px-2.5 py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors">
+              <span>⬇ Save HTML</span>
+            </button>
+          </div>
         </div>
 
         <!-- 3. SAVED PLAYS & PLAYBOOK -->
         <div class="bg-[#182130]/75 border border-[#1e293b] rounded-xl p-3 space-y-2.5">
           <div class="flex items-center justify-between">
             <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <span>Saved Plays & Playbook</span>
+              <span>Saved Plays &amp; Playbook</span>
               <span id="savedPlaysCount" class="px-1.5 py-0.2 rounded-full bg-sky-500/20 text-sky-300 font-mono text-[10px]">0</span>
             </h2>
             <div class="flex items-center gap-1">
               <button id="exportPlaybookBtn" type="button" title="Export Playbook as JSON"
                 class="px-2 py-1 rounded bg-[#0b0f17] hover:bg-slate-800 border border-[#1e293b] text-[10px] font-semibold text-slate-300 transition-colors">
-                ⇩ Export JSON
+                ⇩ JSON
               </button>
               <button id="importPlaybookBtn" type="button" title="Import Playbook JSON"
                 class="px-2 py-1 rounded bg-[#0b0f17] hover:bg-slate-800 border border-[#1e293b] text-[10px] font-semibold text-slate-300 transition-colors">
-                ⇪ Import JSON
+                ⇪ Import
               </button>
               <input id="importPlaybookInput" type="file" accept=".json,application/json" class="hidden" />
             </div>
@@ -707,8 +784,8 @@
           </button>
 
           <!-- Saved Plays Cards List -->
-          <div id="savedPlaysList" class="space-y-2 max-h-[260px] overflow-y-auto pr-0.5">
-            <div id="emptyPlaysPlaceholder" class="text-center py-5 px-3 rounded-lg border border-dashed border-slate-700/80 text-xs text-slate-500">
+          <div id="savedPlaysList" class="space-y-2 max-h-[240px] overflow-y-auto pr-0.5">
+            <div id="emptyPlaysPlaceholder" class="text-center py-4 px-3 rounded-lg border border-dashed border-slate-700/80 text-xs text-slate-500">
               No saved plays yet. Annotate a frame and press <span class="text-slate-300 font-semibold">+ Save Current Frame (B)</span> to build your playbook.
             </div>
           </div>
@@ -719,7 +796,7 @@
           <div class="flex items-center justify-between">
             <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Quick Hotkeys</h2>
             <button id="cardShortcutsBtn" type="button" class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 flex items-center gap-1">
-              <span>View All Shortcuts</span>
+              <span>All Shortcuts</span>
               <span class="kbd-hint">?</span>
             </button>
           </div>
@@ -729,7 +806,7 @@
               <span class="kbd-hint">Space</span>
             </div>
             <div class="flex items-center justify-between">
-              <span class="text-slate-400">Draw Mode</span>
+              <span class="text-slate-400">Draw / Interact</span>
               <span class="kbd-hint">D</span>
             </div>
             <div class="flex items-center justify-between">
@@ -753,7 +830,7 @@
 
       </div>
 
-      <!-- SIDEBAR FOOTER (Brand Attribution Preserved) -->
+      <!-- SIDEBAR FOOTER -->
       <footer class="border-t border-[#1e293b] bg-[#0f1520] px-3.5 py-2.5 text-[11px] text-slate-400 flex items-center justify-between gap-2 shrink-0">
         <span id="footerAutoSaveStatus" class="text-emerald-400/90 font-medium">Auto-save ready.</span>
         <div class="flex items-center gap-1.5">
@@ -782,9 +859,8 @@
       </div>
 
       <div class="p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
-        <!-- Category 1: Video Transport & Loop -->
         <div class="space-y-2">
-          <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-400 border-b border-[#1e293b] pb-1">Video Transport & A-B Loop</h3>
+          <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-400 border-b border-[#1e293b] pb-1">Video Transport &amp; A-B Loop</h3>
           <div class="flex justify-between py-1"><span>Play / Pause</span><span><span class="kbd-hint">Space</span> or <span class="kbd-hint">K</span></span></div>
           <div class="flex justify-between py-1"><span>Step Backward / Forward 1 Frame</span><span><span class="kbd-hint">←</span> <span class="kbd-hint">→</span> or <span class="kbd-hint">,</span> <span class="kbd-hint">.</span></span></div>
           <div class="flex justify-between py-1"><span>Jump ±5 Seconds</span><span><span class="kbd-hint">Shift+←/→</span> or <span class="kbd-hint">J</span></span></div>
@@ -794,11 +870,10 @@
           <div class="flex justify-between py-1"><span>Mute / Unmute Audio</span><span class="kbd-hint">M</span></div>
         </div>
 
-        <!-- Category 2: Drawing Tools & Brushes -->
         <div class="space-y-2">
-          <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400 border-b border-[#1e293b] pb-1">Telestration Tools & Brushes</h3>
-          <div class="flex justify-between py-1"><span>Toggle Viewing / Drawing Mode</span><span><span class="kbd-hint">D</span> or <span class="kbd-hint">Tab</span></span></div>
-          <div class="flex justify-between py-1"><span>Select & Move Annotations</span><span class="kbd-hint">V</span></div>
+          <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400 border-b border-[#1e293b] pb-1">Telestration Tools &amp; Brushes</h3>
+          <div class="flex justify-between py-1"><span>Toggle Drawing / Interact Mode</span><span><span class="kbd-hint">D</span> or <span class="kbd-hint">Tab</span></span></div>
+          <div class="flex justify-between py-1"><span>Select &amp; Move Annotations</span><span class="kbd-hint">V</span></div>
           <div class="flex justify-between py-1"><span>Pen / Highlighter / Object Eraser</span><span><span class="kbd-hint">P</span> / <span class="kbd-hint">H</span> / <span class="kbd-hint">E</span></span></div>
           <div class="flex justify-between py-1"><span>Freehand / Arrow / Dashed Line</span><span><span class="kbd-hint">W</span> / <span class="kbd-hint">A</span> / <span class="kbd-hint">L</span></span></div>
           <div class="flex justify-between py-1"><span>Circle / Zone Box / Spotlight</span><span><span class="kbd-hint">O</span> / <span class="kbd-hint">R</span> / <span class="kbd-hint">S</span></span></div>
@@ -806,9 +881,8 @@
           <div class="flex justify-between py-1"><span>Snap Arrow Angle (15° increments)</span><span class="kbd-hint">Hold Shift</span></div>
         </div>
 
-        <!-- Category 3: Colors, Stroke & History -->
         <div class="space-y-2">
-          <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400 border-b border-[#1e293b] pb-1">Colors, Stroke & History</h3>
+          <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400 border-b border-[#1e293b] pb-1">Colors, Stroke &amp; History</h3>
           <div class="flex justify-between py-1"><span>Select Color Swatches 1–8</span><span><span class="kbd-hint">1</span> – <span class="kbd-hint">8</span></span></div>
           <div class="flex justify-between py-1"><span>Decrease / Increase Stroke Size</span><span><span class="kbd-hint">[</span> / <span class="kbd-hint">]</span></span></div>
           <div class="flex justify-between py-1"><span>Undo Last Action</span><span><span class="kbd-hint">Z</span> or <span class="kbd-hint">Ctrl+Z</span></span></div>
@@ -816,14 +890,13 @@
           <div class="flex justify-between py-1"><span>Clear Canvas / Delete Selected</span><span><span class="kbd-hint">C</span> or <span class="kbd-hint">Del</span></span></div>
         </div>
 
-        <!-- Category 4: Playbook, Export & Viewport -->
         <div class="space-y-2">
-          <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-purple-400 border-b border-[#1e293b] pb-1">Playbook, Export & Viewport</h3>
+          <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-purple-400 border-b border-[#1e293b] pb-1">Playbook, Export &amp; Viewport</h3>
           <div class="flex justify-between py-1"><span>Save Current Frame to Playbook</span><span><span class="kbd-hint">B</span> or <span class="kbd-hint">Ctrl+S</span></span></div>
           <div class="flex justify-between py-1"><span>Download PNG Screenshot</span><span><span class="kbd-hint">X</span> or <span class="kbd-hint">Ctrl+E</span></span></div>
-          <div class="flex justify-between py-1"><span>Zoom In / Out & Pan</span><span><span class="kbd-hint">Wheel</span> / <span class="kbd-hint">Space+Drag</span></span></div>
-          <div class="flex justify-between py-1"><span>Reset Zoom & Pan (100%)</span><span class="kbd-hint">0</span></div>
-          <div class="flex justify-between py-1"><span>Toggle Cinema Focus Mode</span><span class="kbd-hint">Q</span></div>
+          <div class="flex justify-between py-1"><span>Zoom In / Out &amp; Pan</span><span><span class="kbd-hint">Wheel</span> / <span class="kbd-hint">Space+Drag</span></span></div>
+          <div class="flex justify-between py-1"><span>Reset Zoom &amp; Pan (100%)</span><span class="kbd-hint">0</span></div>
+          <div class="flex justify-between py-1"><span>Toggle Cinema Mode</span><span class="kbd-hint">Q</span></div>
           <div class="flex justify-between py-1"><span>Toggle Fullscreen</span><span class="kbd-hint">F</span></div>
           <div class="flex justify-between py-1"><span>Toggle Shortcuts Cheat Sheet</span><span><span class="kbd-hint">?</span> or <span class="kbd-hint">/</span></span></div>
         </div>
@@ -839,28 +912,29 @@
       // ---------- Constants & Storage Keys ----------
       const STORAGE_KEY = 'tiu_analyst_pro_v85_plays';
       const LEGACY_STORAGE_KEY = 'tiu_analyst_pro_v8_plays';
+      const SAMPLE_YOUTUBE_ID = 'aqz-KE-bpKQ'; // Official YouTube embed-enabled 60fps sample stream
       const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
-      const SWATCH_COLORS = ['#facc15', '#ef4444', '#38bdf8', '#22c55e', '#ffffff', '#f97316', '#e879f9', '#a3e635'];
-      const FRAME_STEP = 1 / 30; // 30fps precision frame step when paused
+      const SWATCH_COLORS = ['#facc15', '#ef4444', '#38bdf8', '#22c55e', '#ffffff', '#f97316', '#e879f9', '#0f172a'];
+      const FRAME_STEP = 1 / 30;
 
       // ---------- Application State ----------
       const state = {
         stageMode: 'media',        // 'youtube' | 'media' | 'basketball' | 'soccer' | 'football' | 'darkboard'
-        mediaType: null,           // null | 'video' | 'image'
+        mediaType: null,           // null | 'video' | 'image' | 'screen'
         mediaFileName: '',
-        // YouTube IFrame API state
+        screenStream: null,
+        // Dual-Layer YouTube IFrame API state
         youtubeId: '',
         youtubeUrl: '',
         ytPlayer: null,
         ytReady: false,
         ytApiRequested: false,
-        ytPendingLoad: null,       // { videoId, seekSeconds, autoPause }
-        ytPendingSeekPause: null,  // number | null
+        ytPendingSeekPause: null,
         ytSyncRaf: null,
         // Drawing & Tool state
         drawingEnabled: true,
-        tool: 'arrow',             // 'freehand' | 'arrow' | 'dashed' | 'circle' | 'rect' | 'spotlight' | 'marker' | 'text' | 'select' | 'eraser'
-        brush: 'pen',              // 'pen' | 'highlighter'
+        tool: 'arrow',
+        brush: 'pen',
         color: '#facc15',
         strokeSize: 5,
         markerCounter: 1,
@@ -890,6 +964,7 @@
         savedPlays: [],
         activePlayTitle: '',
         confirmDeletePlayId: null,
+        mobileDrawerOpen: true,
       };
 
       // ---------- DOM References ----------
@@ -898,6 +973,10 @@
         stageContainer: document.getElementById('stageContainer'),
         stageViewport: document.getElementById('stageViewport'),
         youtubePlayerWrapper: document.getElementById('youtubePlayerWrapper'),
+        ytErrorBanner: document.getElementById('ytErrorBanner'),
+        ytErrorText: document.getElementById('ytErrorText'),
+        ytErrorCaptureBtn: document.getElementById('ytErrorCaptureBtn'),
+        ytErrorDismissBtn: document.getElementById('ytErrorDismissBtn'),
         video: document.getElementById('videoPlayer'),
         imageStage: document.getElementById('imageStage'),
         courtBgCanvas: document.getElementById('courtBgCanvas'),
@@ -928,6 +1007,9 @@
         cardShortcutsBtn: document.getElementById('cardShortcutsBtn'),
         cinemaToggleBtn: document.getElementById('cinemaToggleBtn'),
         fullscreenToggleBtn: document.getElementById('fullscreenToggleBtn'),
+        mobileDrawerToggleBtn: document.getElementById('mobileDrawerToggleBtn'),
+        mobileDrawerChevron: document.getElementById('mobileDrawerChevron'),
+        rightSidebar: document.getElementById('rightSidebar'),
         // Transport & Timeline
         currentTimeDisplay: document.getElementById('currentTimeDisplay'),
         durationDisplay: document.getElementById('durationDisplay'),
@@ -958,11 +1040,15 @@
         // Sidebar controls
         heroYoutubeInput: document.getElementById('heroYoutubeInput'),
         heroLoadYtBtn: document.getElementById('heroLoadYtBtn'),
+        heroSampleYtBtn: document.getElementById('heroSampleYtBtn'),
+        heroLoadMediaBtn: document.getElementById('heroLoadMediaBtn'),
+        heroCaptureScreenBtn: document.getElementById('heroCaptureScreenBtn'),
         youtubeUrlInput: document.getElementById('youtubeUrlInput'),
         loadYoutubeBtn: document.getElementById('loadYoutubeBtn'),
+        sidebarSampleYtBtn: document.getElementById('sidebarSampleYtBtn'),
         mediaFileInput: document.getElementById('mediaFileInput'),
-        heroLoadMediaBtn: document.getElementById('heroLoadMediaBtn'),
         sidebarLoadMediaBtn: document.getElementById('sidebarLoadMediaBtn'),
+        sidebarCaptureScreenBtn: document.getElementById('sidebarCaptureScreenBtn'),
         loadedFileName: document.getElementById('loadedFileName'),
         activeToolReadout: document.getElementById('activeToolReadout'),
         sidebarDrawToggleBtn: document.getElementById('sidebarDrawToggleBtn'),
@@ -976,6 +1062,7 @@
         strokeSizeSlider: document.getElementById('strokeSizeSlider'),
         strokeSizeLabel: document.getElementById('strokeSizeLabel'),
         downloadScreenshotBtn: document.getElementById('downloadScreenshotBtn'),
+        downloadHtmlBtn: document.getElementById('downloadHtmlBtn'),
         // Playbook
         savePlayBtn: document.getElementById('savePlayBtn'),
         savedPlaysCount: document.getElementById('savedPlaysCount'),
@@ -1002,7 +1089,7 @@
         toastTimer = setTimeout(() => {
           dom.stageToast.classList.remove('opacity-100');
           dom.stageToast.classList.add('opacity-0');
-        }, 1700);
+        }, 1850);
       }
 
       function formatTimecode(seconds) {
@@ -1027,90 +1114,131 @@
         return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
       }
 
-      function parseYouTubeId(raw) {
+      // Parse YouTube timestamp strings like "90", "90s", "1m30s", "1h2m3s"
+      function parseYouTubeTimestamp(tStr) {
+        if (!tStr) return 0;
+        const clean = String(tStr).trim().toLowerCase();
+        if (/^\d+$/.test(clean)) return parseInt(clean, 10);
+        let total = 0;
+        const h = clean.match(/(\d+)h/);
+        const m = clean.match(/(\d+)m/);
+        const s = clean.match(/(\d+)s/);
+        if (h) total += parseInt(h[1], 10) * 3600;
+        if (m) total += parseInt(m[1], 10) * 60;
+        if (s) total += parseInt(s[1], 10);
+        return total;
+      }
+
+      // Parse ALL YouTube URL formats + optional &t= / ?start= timestamp offset
+      function parseYouTubeInput(raw) {
         if (!raw) return null;
         const input = String(raw).trim();
         if (!input) return null;
 
-        // Direct 11-character YouTube video ID
         if (/^[a-zA-Z0-9_-]{11}$/.test(input)) {
-          return input;
+          return { videoId: input, startSeconds: 0 };
         }
+
+        let videoId = null;
+        let startSeconds = 0;
 
         try {
           const url = new URL(input.startsWith('http://') || input.startsWith('https://') ? input : 'https://' + input);
           const host = url.hostname.replace(/^www\./, '').toLowerCase();
+          const tParam = url.searchParams.get('t') || url.searchParams.get('start');
+          if (tParam) startSeconds = parseYouTubeTimestamp(tParam);
+
           if (host === 'youtu.be') {
             const seg = url.pathname.split('/').filter(Boolean)[0];
-            if (seg && /^[a-zA-Z0-9_-]{11}$/.test(seg)) return seg;
-          }
-          if (host.includes('youtube.com') || host.includes('youtube-nocookie.com')) {
+            if (seg && /^[a-zA-Z0-9_-]{11}$/.test(seg)) videoId = seg;
+          } else if (host.includes('youtube.com') || host.includes('youtube-nocookie.com')) {
             const vParam = url.searchParams.get('v');
-            if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) return vParam;
-
-            const parts = url.pathname.split('/').filter(Boolean);
-            if (parts.length >= 2 && ['shorts', 'embed', 'live', 'v'].includes(parts[0])) {
-              if (/^[a-zA-Z0-9_-]{11}$/.test(parts[1])) return parts[1];
+            if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) {
+              videoId = vParam;
+            } else {
+              const parts = url.pathname.split('/').filter(Boolean);
+              if (parts.length >= 2 && ['shorts', 'embed', 'live', 'v'].includes(parts[0])) {
+                if (/^[a-zA-Z0-9_-]{11}$/.test(parts[1])) videoId = parts[1];
+              }
             }
           }
         } catch {
-          // Fallback regex extraction
+          // Fallback regex
         }
 
-        const match = input.match(/(?:v=|\/shorts\/|\/embed\/|\/live\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-        return match ? match[1] : null;
+        if (!videoId) {
+          const match = input.match(/(?:v=|\/shorts\/|\/embed\/|\/live\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+          if (match) videoId = match[1];
+        }
+
+        return videoId ? { videoId, startSeconds } : null;
       }
 
-      // ---------- Unified MediaController (YouTube + Local Video + Image + Boards) ----------
+      // ---------- Unified MediaController (YouTube + Local Video + Screen Capture) ----------
       const MediaController = {
         hasPlayableVideo() {
           if (state.stageMode === 'youtube') {
-            return Boolean(state.youtubeId && state.ytPlayer && state.ytReady);
+            return Boolean(state.youtubeId && state.ytPlayer && state.ytReady && typeof state.ytPlayer.getCurrentTime === 'function');
           }
           if (state.stageMode === 'media') {
-            return state.mediaType === 'video' && Boolean(dom.video.src);
+            return (state.mediaType === 'video' || state.mediaType === 'screen') && Boolean(dom.video.src || dom.video.srcObject);
           }
           return false;
         },
 
         isPaused() {
-          if (state.stageMode === 'youtube' && state.ytPlayer && state.ytReady && typeof state.ytPlayer.getPlayerState === 'function') {
-            return state.ytPlayer.getPlayerState() !== window.YT.PlayerState.PLAYING;
+          if (state.stageMode === 'youtube') {
+            if (state.ytPlayer && state.ytReady && typeof state.ytPlayer.getPlayerState === 'function' && window.YT) {
+              return state.ytPlayer.getPlayerState() !== window.YT.PlayerState.PLAYING;
+            }
+            return true;
           }
           return dom.video.paused;
         },
 
         play() {
+          if (state.stageMode === 'youtube') {
+            if (!state.youtubeId) {
+              showToast('Paste a YouTube URL or ID first');
+              return;
+            }
+            if (!dom.keepDrawingsCheck.checked && state.annotations.length > 0) {
+              clearCanvas(true);
+            }
+            if (state.ytPlayer && state.ytReady && typeof state.ytPlayer.playVideo === 'function') {
+              state.ytPendingSeekPause = null;
+              state.ytPlayer.playVideo();
+              updatePlayPauseButtonUI(false);
+            } else {
+              showToast('Click the YouTube player or wait 1s for API');
+            }
+            return;
+          }
+
           if (!this.hasPlayableVideo()) {
-            showToast('Load a YouTube or local video to play');
+            showToast('Load a YouTube video, local file, or capture a tab first');
             return;
           }
           if (!dom.keepDrawingsCheck.checked && state.annotations.length > 0) {
             clearCanvas(true);
           }
-          if (state.stageMode === 'youtube') {
-            state.ytPendingSeekPause = null;
-            state.ytPlayer.playVideo();
-            updatePlayPauseButtonUI(false);
-          } else {
-            dom.video.play().catch(() => {});
-          }
+          dom.video.play().catch(() => {});
         },
 
         pause() {
-          if (state.stageMode === 'youtube' && state.ytPlayer && state.ytReady) {
-            state.ytPlayer.pauseVideo();
-            updatePlayPauseButtonUI(true);
-          } else if (state.stageMode === 'media' && state.mediaType === 'video') {
+          if (state.stageMode === 'youtube') {
+            if (state.ytPlayer && state.ytReady && typeof state.ytPlayer.pauseVideo === 'function') {
+              state.ytPlayer.pauseVideo();
+              updatePlayPauseButtonUI(true);
+            }
+            return;
+          }
+          if (state.stageMode === 'media' && (state.mediaType === 'video' || state.mediaType === 'screen')) {
             dom.video.pause();
           }
         },
 
         togglePlay() {
-          if (!this.hasPlayableVideo()) {
-            showToast('Load a YouTube or local video first');
-            return;
-          }
           if (this.isPaused()) {
             this.play();
           } else {
@@ -1135,7 +1263,7 @@
         seekTo(seconds) {
           const dur = this.getDuration();
           const target = dur > 0 ? Math.max(0, Math.min(dur, seconds)) : Math.max(0, seconds);
-          if (state.stageMode === 'youtube' && state.ytPlayer && state.ytReady) {
+          if (state.stageMode === 'youtube' && state.ytPlayer && state.ytReady && typeof state.ytPlayer.seekTo === 'function') {
             state.ytPlayer.seekTo(target, true);
           } else if (state.stageMode === 'media' && state.mediaType === 'video') {
             dom.video.currentTime = target;
@@ -1167,7 +1295,7 @@
         },
 
         toggleMute() {
-          if (state.stageMode === 'youtube' && state.ytPlayer && state.ytReady) {
+          if (state.stageMode === 'youtube' && state.ytPlayer && state.ytReady && typeof state.ytPlayer.isMuted === 'function') {
             if (state.ytPlayer.isMuted()) {
               state.ytPlayer.unMute();
               dom.muteIcon.textContent = '🔊';
@@ -1185,10 +1313,29 @@
         },
       };
 
-      // ---------- YouTube IFrame Player API Loader & Sync ----------
+      // ---------- Resilient Dual-Layer YouTube Embed + IFrame API Attachment ----------
+      function buildYouTubeEmbedUrl(videoId, startSeconds = 0) {
+        const params = new URLSearchParams({
+          enablejsapi: '1',
+          controls: '1',
+          rel: '0',
+          modestbranding: '1',
+          playsinline: '1',
+          iv_load_policy: '3',
+        });
+        if (startSeconds > 0) {
+          params.set('start', String(Math.floor(startSeconds)));
+        }
+        // Only append origin when running over real http/https — never pass origin=null in sandboxed iframes
+        if (typeof window.location.origin === 'string' && /^https?:\/\//i.test(window.location.origin)) {
+          params.set('origin', window.location.origin);
+        }
+        return `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
+      }
+
       function ensureYouTubeApiScript() {
         if (window.YT && window.YT.Player) {
-          initOrUpdateYouTubePlayer();
+          attachYouTubePlayerController();
           return;
         }
         if (!state.ytApiRequested) {
@@ -1201,93 +1348,73 @@
       }
 
       window.onYouTubeIframeAPIReady = function () {
-        initOrUpdateYouTubePlayer();
+        attachYouTubePlayerController();
       };
 
-      function initOrUpdateYouTubePlayer() {
-        const pending = state.ytPendingLoad;
-        if (!pending) return;
+      function attachYouTubePlayerController() {
+        const iframeEl = document.getElementById('youtubeIframe');
+        if (!iframeEl || !window.YT || !window.YT.Player) return;
 
-        if (!state.ytPlayer) {
-          const playerVars = {
-            enablejsapi: 1,
-            playsinline: 1,
-            rel: 0,
-            modestbranding: 1,
-            iv_load_policy: 3,
-          };
-          if (window.location.origin && window.location.origin !== 'null' && window.location.origin.startsWith('http')) {
-            playerVars.origin = window.location.origin;
-          }
+        if (state.ytPlayer && typeof state.ytPlayer.destroy === 'function') {
+          try { state.ytPlayer.destroy(); } catch {}
+          state.ytPlayer = null;
+          state.ytReady = false;
+        }
 
-          state.ytPlayer = new window.YT.Player('youtubePlayer', {
-            videoId: pending.videoId,
-            width: '100%',
-            height: '100%',
-            playerVars,
-            events: {
-              onReady: () => {
-                state.ytReady = true;
-                applyPendingYouTubeLoad();
-                startYouTubeSyncLoop();
-              },
-              onStateChange: (event) => {
-                if (!window.YT) return;
-                if (event.data === window.YT.PlayerState.PLAYING) {
-                  updatePlayPauseButtonUI(false);
-                  if (state.ytPendingSeekPause !== null) {
-                    const seekTarget = state.ytPendingSeekPause;
-                    state.ytPendingSeekPause = null;
-                    state.ytPlayer.seekTo(seekTarget, true);
-                    state.ytPlayer.pauseVideo();
-                    updatePlayPauseButtonUI(true);
-                  }
-                  renderTimelineBookmarks();
-                  updateLoopUI();
-                } else if (event.data === window.YT.PlayerState.PAUSED || event.data === window.YT.PlayerState.ENDED || event.data === window.YT.PlayerState.CUED) {
-                  updatePlayPauseButtonUI(true);
-                  updateTimelineUI();
-                  renderTimelineBookmarks();
-                }
-              },
-              onError: (e) => {
-                const code = e && e.data;
-                if (code === 101 || code === 150) {
-                  showToast('YouTube owner blocked embedding for this video');
-                } else {
-                  showToast('Could not load YouTube video (check ID/URL)');
-                }
-              },
+        state.ytPlayer = new window.YT.Player('youtubeIframe', {
+          events: {
+            onReady: () => {
+              state.ytReady = true;
+              const speed = parseFloat(document.querySelector('.speed-pill.bg-sky-500\\/20')?.dataset?.speed || '1') || 1;
+              MediaController.setPlaybackRate(speed);
+              if (state.ytPendingSeekPause !== null) {
+                const seekTarget = state.ytPendingSeekPause;
+                state.ytPendingSeekPause = null;
+                state.ytPlayer.seekTo(seekTarget, true);
+                state.ytPlayer.pauseVideo();
+                updatePlayPauseButtonUI(true);
+              }
+              updateTimelineUI();
+              renderTimelineBookmarks();
+              updateLoopUI();
+              startYouTubeSyncLoop();
             },
-          });
-        } else if (state.ytReady) {
-          applyPendingYouTubeLoad();
-        }
-      }
-
-      function applyPendingYouTubeLoad() {
-        const pending = state.ytPendingLoad;
-        if (!pending || !state.ytPlayer || !state.ytReady) return;
-        state.ytPendingLoad = null;
-
-        if (pending.autoPause) {
-          state.ytPendingSeekPause = pending.seekSeconds || 0;
-          state.ytPlayer.loadVideoById({
-            videoId: pending.videoId,
-            startSeconds: pending.seekSeconds || 0,
-          });
-        } else {
-          state.ytPendingSeekPause = null;
-          state.ytPlayer.loadVideoById({
-            videoId: pending.videoId,
-            startSeconds: pending.seekSeconds || 0,
-          });
-        }
-        setTimeout(() => {
-          updateTimelineUI();
-          renderTimelineBookmarks();
-          updateLoopUI();
-        }, 450);
+            onStateChange: (event) => {
+              if (!window.YT) return;
+              if (event.data === window.YT.PlayerState.PLAYING) {
+                updatePlayPauseButtonUI(false);
+                if (state.ytPendingSeekPause !== null) {
+                  const seekTarget = state.ytPendingSeekPause;
+                  state.ytPendingSeekPause = null;
+                  state.ytPlayer.seekTo(seekTarget, true);
+                  state.ytPlayer.pauseVideo();
+                  updatePlayPauseButtonUI(true);
+                }
+                renderTimelineBookmarks();
+                updateLoopUI();
+              } else if (
+                event.data === window.YT.PlayerState.PAUSED ||
+                event.data === window.YT.PlayerState.ENDED ||
+                event.data === window.YT.PlayerState.CUED
+              ) {
+                updatePlayPauseButtonUI(true);
+                updateTimelineUI();
+                renderTimelineBookmarks();
+              }
+            },
+            onError: (e) => {
+              const code = e && e.data;
+              if (code === 101 || code === 150) {
+                dom.ytErrorText.textContent = 'This video owner disabled external embedding (Error ' + code + '). Try another YouTube URL or click "Capture Tab / Screen" to telestrate over it live.';
+              } else if (code === 100) {
+                dom.ytErrorText.textContent = 'YouTube video not found or set to private (Error 100).';
+              } else {
+                dom.ytErrorText.textContent = 'Unable to play YouTube video (Error ' + (code || 'unknown') + '). Check the URL or use Tab Capture.';
+              }
+              dom.ytErrorBanner.classList.remove('hidden');
+            },
+          },
+        });
       }
 
       function startYouTubeSyncLoop() {
@@ -1307,13 +1434,17 @@
         state.ytSyncRaf = requestAnimationFrame(tick);
       }
 
-      function loadYouTubeSource(rawInput, seekSeconds = 0, autoPause = false) {
-        const videoId = parseYouTubeId(rawInput);
-        if (!videoId) {
+      function loadYouTubeSource(rawInput, overrideSeekSeconds = null, autoPause = false) {
+        const parsed = parseYouTubeInput(rawInput);
+        if (!parsed) {
           showToast('Enter a valid YouTube URL or 11-char ID');
           return false;
         }
 
+        const { videoId, startSeconds } = parsed;
+        const targetStart = overrideSeekSeconds !== null ? overrideSeekSeconds : startSeconds;
+
+        dom.ytErrorBanner.classList.add('hidden');
         state.youtubeId = videoId;
         state.youtubeUrl = `https://www.youtube.com/watch?v=${videoId}`;
         dom.youtubeUrlInput.value = videoId;
@@ -1321,14 +1452,82 @@
         dom.loadedFileName.textContent = `YT: ${videoId}`;
         dom.loadedFileName.title = state.youtubeUrl;
 
-        // Reset previous loop points if switching to a different video
         clearLoopPoints(true);
 
-        state.ytPendingLoad = { videoId, seekSeconds, autoPause };
+        // Destroy any previous YT.Player instance cleanly before replacing the iframe
+        if (state.ytPlayer && typeof state.ytPlayer.destroy === 'function') {
+          try { state.ytPlayer.destroy(); } catch {}
+          state.ytPlayer = null;
+        }
+        state.ytReady = false;
+        state.ytPendingSeekPause = autoPause ? targetStart : null;
+
+        // Layer 1: Immediately inject the real YouTube embed iframe so video appears instantly even in sandboxed frames
+        dom.youtubePlayerWrapper.innerHTML = '';
+        const iframe = document.createElement('iframe');
+        iframe.id = 'youtubeIframe';
+        iframe.src = buildYouTubeEmbedUrl(videoId, targetStart);
+        iframe.title = 'YouTube Tactical Video Player';
+        iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+        iframe.allowFullscreen = true;
+        iframe.style.pointerEvents = state.drawingEnabled ? 'none' : 'auto';
+        dom.youtubePlayerWrapper.appendChild(iframe);
+
         setStageMode('youtube');
+
+        // Layer 2: Attach YT.Player API controller once iframe_api script is ready
         ensureYouTubeApiScript();
-        showToast(`Loading YouTube: ${videoId}`);
+        showToast(`Loaded YouTube: ${videoId}`);
         return true;
+      }
+
+      // ---------- Live Tab / Screen Capture ----------
+      function stopScreenCaptureStream() {
+        if (state.screenStream) {
+          state.screenStream.getTracks().forEach(t => t.stop());
+          state.screenStream = null;
+        }
+        if (dom.video.srcObject) {
+          dom.video.srcObject = null;
+        }
+      }
+
+      async function startScreenCapture() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+          showToast('Screen/Tab capture not supported in this browser');
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getDisplayMedia({
+            video: { preferCurrentTab: false },
+            audio: false,
+          });
+          stopScreenCaptureStream();
+          state.screenStream = stream;
+          state.mediaType = 'screen';
+          state.mediaFileName = 'Live Tab / Screen';
+          dom.loadedFileName.textContent = 'Live Tab / Screen';
+          dom.imageStage.src = '';
+          dom.video.removeAttribute('src');
+          dom.video.srcObject = stream;
+          await dom.video.play();
+
+          const track = stream.getVideoTracks()[0];
+          if (track) {
+            track.addEventListener('ended', () => {
+              stopScreenCaptureStream();
+              state.mediaType = null;
+              dom.loadedFileName.textContent = 'No media loaded';
+              setStageMode('media');
+              showToast('Screen capture ended');
+            });
+          }
+
+          setStageMode('media');
+          showToast('Live Tab / Screen Capture active!');
+        } catch {
+          showToast('Screen capture cancelled');
+        }
       }
 
       // ---------- High-DPI Canvas Resize & Synchronization ----------
@@ -1358,8 +1557,7 @@
         c.save();
         c.clearRect(0, 0, w, h);
 
-        if (state.stageMode === 'media') {
-          // Subtle studio grid backdrop behind media
+        if (state.stageMode === 'media' || state.stageMode === 'youtube') {
           c.fillStyle = '#090d16';
           c.fillRect(0, 0, w, h);
           c.restore();
@@ -1386,7 +1584,6 @@
         }
 
         if (state.stageMode === 'basketball') {
-          // Sleek dark hardwood broadcast tactical court
           const grad = c.createLinearGradient(0, 0, w, h);
           grad.addColorStop(0, '#1c1917');
           grad.addColorStop(0.5, '#292524');
@@ -1394,7 +1591,6 @@
           c.fillStyle = grad;
           c.fillRect(0, 0, w, h);
 
-          // Subtle wood plank lines
           c.strokeStyle = 'rgba(255, 255, 255, 0.03)';
           c.lineWidth = 1;
           for (let y = 0; y < h; y += h / 28) {
@@ -1406,19 +1602,16 @@
           const cw = w - padX * 2;
           const ch = h - padY * 2;
 
-          // Painted keys
           c.fillStyle = 'rgba(56, 189, 248, 0.14)';
           const keyW = cw * 0.19;
           const keyH = ch * 0.36;
           c.fillRect(padX, padY + (ch - keyH) / 2, keyW, keyH);
           c.fillRect(padX + cw - keyW, padY + (ch - keyH) / 2, keyW, keyH);
 
-          // Court lines
           c.strokeStyle = 'rgba(248, 250, 252, 0.78)';
           c.lineWidth = Math.max(2, w / 460);
           c.strokeRect(padX, padY, cw, ch);
 
-          // Half-court line & center circle
           c.beginPath();
           c.moveTo(w / 2, padY);
           c.lineTo(w / 2, padY + ch);
@@ -1428,7 +1621,6 @@
           c.arc(w / 2, h / 2, ch * 0.13, 0, Math.PI * 2);
           c.stroke();
 
-          // Left & Right Keys + Free Throw Circles
           c.strokeRect(padX, padY + (ch - keyH) / 2, keyW, keyH);
           c.strokeRect(padX + cw - keyW, padY + (ch - keyH) / 2, keyW, keyH);
 
@@ -1440,7 +1632,6 @@
           c.arc(padX + cw - keyW, h / 2, keyH / 2, Math.PI / 2, -Math.PI / 2);
           c.stroke();
 
-          // Three-point arcs
           const threeR = ch * 0.42;
           c.beginPath();
           c.arc(padX + cw * 0.055, h / 2, threeR, -Math.PI * 0.43, Math.PI * 0.43);
@@ -1450,7 +1641,6 @@
           c.arc(padX + cw - cw * 0.055, h / 2, threeR, Math.PI * 0.57, Math.PI * 1.43);
           c.stroke();
 
-          // Hoops
           c.strokeStyle = '#facc15';
           c.beginPath(); c.arc(padX + cw * 0.055, h / 2, ch * 0.022, 0, Math.PI * 2); c.stroke();
           c.beginPath(); c.arc(padX + cw - cw * 0.055, h / 2, ch * 0.022, 0, Math.PI * 2); c.stroke();
@@ -1460,7 +1650,6 @@
         }
 
         if (state.stageMode === 'soccer') {
-          // Tactical rich dark emerald pitch with subtle mowing stripes
           c.fillStyle = '#0c291e';
           c.fillRect(0, 0, w, h);
 
@@ -1482,7 +1671,6 @@
           c.lineWidth = Math.max(2, w / 460);
           c.strokeRect(padX, padY, pw, ph);
 
-          // Halfway line & center circle
           c.beginPath();
           c.moveTo(w / 2, padY);
           c.lineTo(w / 2, padY + ph);
@@ -1492,23 +1680,19 @@
           c.arc(w / 2, h / 2, ph * 0.16, 0, Math.PI * 2);
           c.stroke();
 
-          // Center spot
           c.fillStyle = '#f1f5f9';
           c.beginPath(); c.arc(w / 2, h / 2, Math.max(3, w / 350), 0, Math.PI * 2); c.fill();
 
-          // Penalty boxes (18-yard)
           const boxW = pw * 0.16;
           const boxH = ph * 0.56;
           c.strokeRect(padX, padY + (ph - boxH) / 2, boxW, boxH);
           c.strokeRect(padX + pw - boxW, padY + (ph - boxH) / 2, boxW, boxH);
 
-          // 6-yard boxes
           const sixW = pw * 0.055;
           const sixH = ph * 0.26;
           c.strokeRect(padX, padY + (ph - sixH) / 2, sixW, sixH);
           c.strokeRect(padX + pw - sixW, padY + (ph - sixH) / 2, sixW, sixH);
 
-          // Penalty arcs
           c.beginPath();
           c.arc(padX + pw * 0.11, h / 2, ph * 0.14, -Math.PI * 0.3, Math.PI * 0.3);
           c.stroke();
@@ -1521,7 +1705,6 @@
         }
 
         if (state.stageMode === 'football') {
-          // American Football Gridiron Tactical Field
           c.fillStyle = '#0d2b1d';
           c.fillRect(0, 0, w, h);
 
@@ -1529,9 +1712,8 @@
           const padY = h * 0.07;
           const fw = w - padX * 2;
           const fh = h - padY * 2;
-          const ezW = fw * 0.0833; // 10 yards out of 120
+          const ezW = fw * 0.0833;
 
-          // Endzones
           c.fillStyle = 'rgba(56, 189, 248, 0.14)';
           c.fillRect(padX, padY, ezW, fh);
           c.fillStyle = 'rgba(250, 204, 21, 0.14)';
@@ -1541,7 +1723,6 @@
           c.lineWidth = Math.max(2, w / 480);
           c.strokeRect(padX, padY, fw, fh);
 
-          // Yard lines every 10 yards (12 segments total)
           const segW = fw / 12;
           for (let i = 1; i < 12; i++) {
             const x = padX + i * segW;
@@ -1553,7 +1734,6 @@
             c.stroke();
           }
 
-          // Hash marks
           c.strokeStyle = 'rgba(241, 245, 249, 0.45)';
           c.lineWidth = Math.max(1.2, w / 800);
           const hashY1 = padY + fh * 0.36;
@@ -1572,39 +1752,43 @@
 
       // ---------- Stage Mode Switching & File Loading ----------
       function updateActiveSourceBadge() {
-        let label = 'NO MEDIA';
-        let pillClass = 'inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 tracking-wide';
+        let label = 'READY';
+        let pillClass = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 tracking-wide whitespace-nowrap';
         let dotClass = 'w-1.5 h-1.5 rounded-full bg-slate-400';
 
         if (state.stageMode === 'youtube') {
           label = state.youtubeId ? `YOUTUBE • ${state.youtubeId}` : 'YOUTUBE';
-          pillClass = 'inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/40 tracking-wide';
+          pillClass = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/40 tracking-wide whitespace-nowrap';
           dotClass = 'w-1.5 h-1.5 rounded-full bg-rose-400';
         } else if (state.stageMode === 'media') {
           if (state.mediaType === 'video') {
             label = 'LOCAL VIDEO';
-            pillClass = 'inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/40 tracking-wide';
+            pillClass = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/40 tracking-wide whitespace-nowrap';
             dotClass = 'w-1.5 h-1.5 rounded-full bg-sky-400';
+          } else if (state.mediaType === 'screen') {
+            label = 'LIVE TAB';
+            pillClass = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 tracking-wide whitespace-nowrap';
+            dotClass = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
           } else if (state.mediaType === 'image') {
-            label = 'LOCAL IMAGE';
-            pillClass = 'inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 tracking-wide';
+            label = 'IMAGE';
+            pillClass = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 tracking-wide whitespace-nowrap';
             dotClass = 'w-1.5 h-1.5 rounded-full bg-cyan-400';
           }
         } else if (state.stageMode === 'basketball') {
-          label = 'BASKETBALL COURT';
-          pillClass = 'inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40 tracking-wide';
+          label = 'BASKETBALL';
+          pillClass = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40 tracking-wide whitespace-nowrap';
           dotClass = 'w-1.5 h-1.5 rounded-full bg-amber-400';
         } else if (state.stageMode === 'soccer') {
-          label = 'SOCCER PITCH';
-          pillClass = 'inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 tracking-wide';
+          label = 'SOCCER';
+          pillClass = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 tracking-wide whitespace-nowrap';
           dotClass = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
         } else if (state.stageMode === 'football') {
-          label = 'FOOTBALL FIELD';
-          pillClass = 'inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-green-500/15 text-green-300 border border-green-500/40 tracking-wide';
+          label = 'FOOTBALL';
+          pillClass = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-green-500/15 text-green-300 border border-green-500/40 tracking-wide whitespace-nowrap';
           dotClass = 'w-1.5 h-1.5 rounded-full bg-green-400';
         } else if (state.stageMode === 'darkboard') {
           label = 'DARK BOARD';
-          pillClass = 'inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/40 tracking-wide';
+          pillClass = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/40 tracking-wide whitespace-nowrap';
           dotClass = 'w-1.5 h-1.5 rounded-full bg-indigo-400';
         }
 
@@ -1618,8 +1802,8 @@
         document.querySelectorAll('.stage-preset-btn').forEach(btn => {
           const active = btn.dataset.stage === mode;
           btn.className = active
-            ? 'stage-preset-btn min-h-[32px] px-2.5 py-1 rounded-md text-xs font-semibold transition-colors bg-sky-500/20 text-sky-300 border border-sky-500/40 whitespace-nowrap flex items-center gap-1'
-            : 'stage-preset-btn min-h-[32px] px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors border border-transparent whitespace-nowrap flex items-center gap-1';
+            ? 'stage-preset-btn min-h-[34px] px-2.5 py-1 rounded-md text-xs font-semibold transition-colors bg-sky-500/20 text-sky-300 border border-sky-500/40 whitespace-nowrap flex items-center gap-1 shrink-0'
+            : 'stage-preset-btn min-h-[34px] px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors border border-transparent whitespace-nowrap flex items-center gap-1 shrink-0';
         });
 
         updateActiveSourceBadge();
@@ -1642,7 +1826,7 @@
           }
           dom.youtubePlayerWrapper.classList.add('hidden');
           dom.courtBgCanvas.classList.add('hidden');
-          if (state.mediaType === 'video') {
+          if (state.mediaType === 'video' || state.mediaType === 'screen') {
             dom.video.classList.remove('hidden');
             dom.imageStage.classList.add('hidden');
             dom.emptyMediaOverlay.classList.add('hidden');
@@ -1676,6 +1860,7 @@
 
       function handleMediaFile(file) {
         if (!file) return;
+        stopScreenCaptureStream();
         const url = URL.createObjectURL(file);
         state.mediaFileName = file.name;
         dom.loadedFileName.textContent = file.name;
@@ -1703,12 +1888,12 @@
         }
       }
 
-      // ---------- Drawing Mode, Tools, Brush, Color, Stroke Size ----------
+      // ---------- Drawing Mode vs. Interact Mode ----------
       function setDrawingEnabled(enabled) {
         state.drawingEnabled = enabled;
-        const ytIframe = dom.youtubePlayerWrapper.querySelector('iframe');
+        const ytIframe = document.getElementById('youtubeIframe');
         if (enabled) {
-          dom.modeToggleBtn.className = 'min-h-[40px] px-3 py-1.5 rounded-lg font-bold text-xs tracking-wide flex items-center gap-2 transition-all border cursor-pointer bg-amber-400/15 text-amber-300 border-amber-400/50 drawing-mode-glow';
+          dom.modeToggleBtn.className = 'min-h-[40px] px-3 py-1.5 rounded-lg font-bold text-xs tracking-wide flex items-center gap-2 transition-all border cursor-pointer bg-amber-400/15 text-amber-300 border-amber-400/50 drawing-mode-glow whitespace-nowrap shrink-0';
           dom.modeDot.className = 'w-2 h-2 rounded-full bg-amber-400';
           dom.modeLabel.textContent = 'DRAWING';
           dom.sidebarDrawToggleBtn.className = 'min-h-[42px] px-2 py-1.5 rounded-lg bg-amber-400/20 border border-amber-400/60 text-amber-300 font-bold text-xs flex flex-col items-center justify-center gap-0.5 transition-colors';
@@ -1716,9 +1901,9 @@
           if (ytIframe) ytIframe.style.pointerEvents = 'none';
           updateCanvasCursor();
         } else {
-          dom.modeToggleBtn.className = 'min-h-[40px] px-3 py-1.5 rounded-lg font-bold text-xs tracking-wide flex items-center gap-2 transition-all border cursor-pointer bg-slate-800/90 text-sky-300 border-slate-700';
+          dom.modeToggleBtn.className = 'min-h-[40px] px-3 py-1.5 rounded-lg font-bold text-xs tracking-wide flex items-center gap-2 transition-all border cursor-pointer bg-slate-800/90 text-sky-300 border-slate-700 whitespace-nowrap shrink-0';
           dom.modeDot.className = 'w-2 h-2 rounded-full bg-sky-400';
-          dom.modeLabel.textContent = 'VIEWING';
+          dom.modeLabel.textContent = 'INTERACT';
           dom.sidebarDrawToggleBtn.className = 'min-h-[42px] px-2 py-1.5 rounded-lg bg-[#0b0f17] hover:bg-slate-800 border border-[#1e293b] text-slate-400 font-bold text-xs flex flex-col items-center justify-center gap-0.5 transition-colors';
           dom.canvas.style.pointerEvents = 'none';
           if (ytIframe) ytIframe.style.pointerEvents = 'auto';
@@ -1789,7 +1974,6 @@
       function selectBrush(brushName, silent = false) {
         state.brush = brushName;
         if (!state.drawingEnabled) setDrawingEnabled(true);
-        // If currently on eraser or select, switch back to freehand/arrow so brush change is immediately usable
         if (state.tool === 'eraser' || state.tool === 'select') {
           selectTool('freehand', true);
         }
@@ -1820,7 +2004,6 @@
           btn.classList.toggle('ring-offset-[#182130]', active);
         });
 
-        // If an object is currently selected in Move mode, update its color live!
         if (state.selectedAnnotationId) {
           const target = state.annotations.find(a => a.id === state.selectedAnnotationId);
           if (target) {
@@ -1836,7 +2019,7 @@
       }
 
       function setStrokeSize(newSize, silent = false) {
-        const clamped = Math.max(2, Math.min(24, Math.round(newSize)));
+        const clamped = Math.max(2, Math.min(16, Math.round(newSize)));
         state.strokeSize = clamped;
         dom.strokeSizeSlider.value = clamped;
         dom.strokeSizeLabel.textContent = `${clamped}px`;
@@ -1914,7 +2097,7 @@
       // ---------- Vector Annotation Rendering Engine ----------
       function drawSingleAnnotation(c, item, w, h, isSelected = false, isEraseHover = false) {
         c.save();
-        const scale = w / 1280; // Reference width 1280px so thicknesses scale identically on mobile, 1080p, 4K
+        const scale = w / 1280;
         const baseLW = Math.max(2, item.size * scale);
 
         if (item.brush === 'highlighter') {
@@ -1966,7 +2149,6 @@
               c.setLineDash([baseLW * 2.4, baseLW * 1.8]);
             }
 
-            // Stop line shaft slightly before arrow tip so tip is sharp
             const len = Math.hypot(dx, dy);
             const shaftEndX = len > headLen ? x2 - Math.cos(angle) * (headLen * 0.65) : x2;
             const shaftEndY = len > headLen ? y2 - Math.sin(angle) * (headLen * 0.65) : y2;
@@ -1976,7 +2158,6 @@
             c.lineTo(shaftEndX, shaftEndY);
             c.stroke();
 
-            // Solid Arrowhead
             c.setLineDash([]);
             c.beginPath();
             c.moveTo(x2, y2);
@@ -2014,7 +2195,6 @@
           }
 
           case 'spotlight': {
-            // Broadcast player spotlight halo with vertical light cone & glowing ground ring
             const x1 = item.x1 * w, y1 = item.y1 * h;
             const x2 = item.x2 * w, y2 = item.y2 * h;
             const cx = (x1 + x2) / 2;
@@ -2022,7 +2202,6 @@
             const rx = Math.max(20 * scale, Math.abs(x2 - x1) / 2);
             const ry = Math.max(9 * scale, rx * 0.36);
 
-            // Vertical broadcast beam gradient above ring
             const beamH = rx * 2.35;
             const beamGrad = c.createLinearGradient(cx, cy - beamH, cx, cy);
             beamGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
@@ -2037,14 +2216,12 @@
             c.closePath();
             c.fill();
 
-            // Inner glowing disc
             c.fillStyle = hexToRgba(isEraseHover ? '#fb7185' : item.color, 0.25);
             c.beginPath();
             c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
             c.fill();
             c.restore();
 
-            // Outer double tactical ring
             c.lineWidth = Math.max(2.5, baseLW * 0.95);
             c.beginPath();
             c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
@@ -2068,10 +2245,9 @@
             c.fill();
 
             c.lineWidth = Math.max(2, 2.5 * scale);
-            c.strokeStyle = '#0b0f17';
+            c.strokeStyle = isLightColor(item.color) ? '#0b0f17' : '#ffffff';
             c.stroke();
 
-            // Contrasting number text
             c.fillStyle = isLightColor(item.color) ? '#0b0f17' : '#ffffff';
             c.font = `800 ${Math.round(radius * 1.15)}px Inter, sans-serif`;
             c.textAlign = 'center';
@@ -2094,7 +2270,7 @@
             const boxH = fontSize + padY * 2;
 
             c.globalAlpha = 0.92;
-            c.fillStyle = '#0b0f17';
+            c.fillStyle = isLightColor(item.color) ? '#0b0f17' : '#f8fafc';
             roundRectPath(c, tx - padX, ty - boxH / 2, boxW, boxH, 7 * scale);
             c.fill();
 
@@ -2111,7 +2287,6 @@
           }
         }
 
-        // Draw selection bounding box if selected in Move (V) mode
         if (isSelected) {
           const bounds = getAnnotationNormBounds(item);
           if (bounds) {
@@ -2164,7 +2339,7 @@
         const r = (num >> 16) & 255;
         const g = (num >> 8) & 255;
         const b = num & 255;
-        return (r * 299 + g * 587 + b * 114) / 1000 > 155;
+        return (r * 299 + g * 587 + b * 114) / 1000 > 130;
       }
 
       function renderAnnotations() {
@@ -2172,7 +2347,6 @@
         const h = dom.canvas.height;
         ctx.clearRect(0, 0, w, h);
 
-        // Collect active spotlights to render darkened broadcast vignette with punched-out spotlight holes
         const allItems = state.activeStroke ? [...state.annotations, state.activeStroke] : state.annotations;
         const spotlights = allItems.filter(it => it.type === 'spotlight');
         if (spotlights.length > 0 && w > 0 && h > 0) {
@@ -2298,8 +2472,6 @@
 
       // ---------- Unified Pointer Events for Drawing, Moving, Erasing & Panning ----------
       function getNormalizedPointerPos(e) {
-        // Because getBoundingClientRect() on dom.canvas already reflects CSS transform scale & translate,
-        // dividing (clientX - rect.left) / rect.width gives exact 0..1 normalized coordinates even when zoomed/panned!
         const rect = dom.canvas.getBoundingClientRect();
         const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
         const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
@@ -2307,7 +2479,6 @@
       }
 
       dom.canvas.addEventListener('pointerdown', (e) => {
-        // Middle mouse button or Space+Drag pans the zoomed stage
         if (e.button === 1 || (e.button === 0 && state.spacePressed)) {
           e.preventDefault();
           state.isPanning = true;
@@ -2319,20 +2490,18 @@
 
         if (e.button !== 0 || !state.drawingEnabled) return;
 
-        // Auto-Pause video (Local OR YouTube) on draw if enabled
+        // Auto-Pause video on draw if enabled
         if (dom.autoPauseCheck.checked && MediaController.hasPlayableVideo() && !MediaController.isPaused()) {
           MediaController.pause();
         }
 
         const pos = getNormalizedPointerPos(e);
 
-        // Text Callout Tool (T)
         if (state.tool === 'text') {
           openTextCallout(pos);
           return;
         }
 
-        // Numbered Marker Stamp (N)
         if (state.tool === 'marker') {
           pushUndoSnapshot();
           state.annotations.push({
@@ -2350,7 +2519,6 @@
           return;
         }
 
-        // Object Eraser (E)
         if (state.tool === 'eraser') {
           state.isDrawing = true;
           state.erasedDuringDrag = false;
@@ -2359,7 +2527,6 @@
           return;
         }
 
-        // Select / Move (V)
         if (state.tool === 'select') {
           const hit = hitTestAnnotation(pos.x, pos.y);
           state.selectedAnnotationId = hit ? hit.id : null;
@@ -2373,7 +2540,6 @@
           return;
         }
 
-        // Standard Drawing Tools (freehand, arrow, dashed, circle, rect, spotlight)
         dom.canvas.setPointerCapture(e.pointerId);
         state.isDrawing = true;
         state.dragStartNorm = pos;
@@ -2413,7 +2579,6 @@
 
         const pos = getNormalizedPointerPos(e);
 
-        // Hover feedback when not dragging in Select or Eraser mode
         if (!state.isDrawing && (state.tool === 'select' || state.tool === 'eraser')) {
           const hit = hitTestAnnotation(pos.x, pos.y);
           const nextHoverId = hit ? hit.id : null;
@@ -2450,14 +2615,13 @@
           let x2 = pos.x;
           let y2 = pos.y;
 
-          // Hold Shift to snap Arrow / Dashed line to 15° increments!
           if (e.shiftKey && (state.activeStroke.type === 'arrow' || state.activeStroke.type === 'dashed')) {
             const rect = dom.canvas.getBoundingClientRect();
             const dxPx = (x2 - state.activeStroke.x1) * rect.width;
             const dyPx = (y2 - state.activeStroke.y1) * rect.height;
             const distPx = Math.hypot(dxPx, dyPx);
             const rawAngle = Math.atan2(dyPx, dxPx);
-            const snapStep = Math.PI / 12; // 15 degrees
+            const snapStep = Math.PI / 12;
             const snappedAngle = Math.round(rawAngle / snapStep) * snapStep;
             x2 = Math.max(0, Math.min(1, state.activeStroke.x1 + (Math.cos(snappedAngle) * distPx) / rect.width));
             y2 = Math.max(0, Math.min(1, state.activeStroke.y1 + (Math.sin(snappedAngle) * distPx) / rect.height));
@@ -2469,7 +2633,7 @@
         renderAnnotations();
       });
 
-      function finishPointerInteraction(e) {
+      function finishPointerInteraction() {
         if (state.isPanning) {
           state.isPanning = false;
           updateCanvasCursor();
@@ -2479,7 +2643,6 @@
         state.isDrawing = false;
 
         if (state.activeStroke) {
-          // Avoid accidental zero-length clicks for drag shapes
           let isValid = true;
           if (state.activeStroke.type !== 'freehand') {
             const dist = Math.hypot(state.activeStroke.x2 - state.activeStroke.x1, state.activeStroke.y2 - state.activeStroke.y1);
@@ -2564,7 +2727,7 @@
         }
       });
 
-      // ---------- Zoom & Pan Controls (Mouse Wheel + Space+Drag + 0 Reset) ----------
+      // ---------- Zoom & Pan Controls ----------
       function applyZoomTransform() {
         if (state.zoom <= 1) {
           state.zoom = 1;
@@ -2572,7 +2735,6 @@
           state.panY = 0;
           dom.zoomBadgeBtn.classList.add('hidden');
         } else {
-          // Clamp pan so stage never gets lost off-screen
           const rect = dom.stageContainer.getBoundingClientRect();
           const maxPanX = rect.width * (state.zoom - 1);
           const maxPanY = rect.height * (state.zoom - 1);
@@ -2603,7 +2765,6 @@
         const nextZoom = Math.min(4, Math.max(1, Number((prevZoom + delta).toFixed(2))));
         if (nextZoom === prevZoom) return;
 
-        // Zoom toward pointer position
         const ratio = nextZoom / prevZoom;
         state.panX = pointerX - (pointerX - state.panX) * ratio;
         state.panY = pointerY - (pointerY - state.panY) * ratio;
@@ -2632,8 +2793,8 @@
         document.querySelectorAll('.speed-pill').forEach(btn => {
           const isMatch = parseFloat(btn.dataset.speed) === rate;
           btn.className = isMatch
-            ? 'speed-pill min-h-[30px] px-2 py-1 rounded text-[11px] font-mono font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition-colors'
-            : 'speed-pill min-h-[30px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors';
+            ? 'speed-pill min-h-[32px] px-2 py-1 rounded text-[11px] font-mono font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition-colors whitespace-nowrap'
+            : 'speed-pill min-h-[32px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors whitespace-nowrap';
         });
         if (!silent) showToast(`Speed: ${rate}x`);
       }
@@ -2650,7 +2811,6 @@
         MediaController.toggleMute();
       }
 
-      // A-B Loop Management
       function setLoopInPoint() {
         if (!MediaController.hasPlayableVideo()) {
           showToast('Load a video first to set Loop In');
@@ -2708,9 +2868,9 @@
         }
 
         if (state.loopActive) {
-          dom.clearLoopBtn.className = 'min-h-[32px] px-2 py-1 rounded bg-amber-400/25 border border-amber-400 text-[11px] font-bold text-amber-300 flex items-center gap-1 transition-colors';
+          dom.clearLoopBtn.className = 'min-h-[34px] px-2 py-1 rounded bg-amber-400/25 border border-amber-400 text-[11px] font-bold text-amber-300 flex items-center gap-1 transition-colors whitespace-nowrap';
         } else {
-          dom.clearLoopBtn.className = 'min-h-[32px] px-2 py-1 rounded bg-[#182130] hover:bg-slate-700 border border-transparent text-[11px] font-semibold text-slate-300 flex items-center gap-1 transition-colors';
+          dom.clearLoopBtn.className = 'min-h-[34px] px-2 py-1 rounded bg-[#182130] hover:bg-slate-700 border border-transparent text-[11px] font-semibold text-slate-300 flex items-center gap-1 transition-colors whitespace-nowrap';
         }
       }
 
@@ -2735,7 +2895,6 @@
         }
       }
 
-      // Video Event Listeners
       dom.video.addEventListener('play', () => updatePlayPauseButtonUI(false));
       dom.video.addEventListener('pause', () => updatePlayPauseButtonUI(true));
       dom.video.addEventListener('loadedmetadata', () => {
@@ -2752,7 +2911,6 @@
         updateTimelineUI();
       });
 
-      // Timeline Interactive Scrubbing & Hover Preview
       let isScrubbingTimeline = false;
       function scrubTimelineFromPointer(e) {
         const dur = MediaController.getDuration();
@@ -2791,12 +2949,12 @@
         isScrubbingTimeline = false;
       });
 
-      // ---------- High-Resolution Composite Screenshot Export (X) ----------
+      // ---------- High-Resolution Composite Screenshot Export (X) & Standalone HTML Export ----------
       function buildCompositeCanvas() {
         let outW = 1920;
         let outH = 1080;
 
-        if (state.stageMode === 'media' && state.mediaType === 'video' && dom.video.videoWidth > 0) {
+        if (state.stageMode === 'media' && (state.mediaType === 'video' || state.mediaType === 'screen') && dom.video.videoWidth > 0) {
           outW = dom.video.videoWidth;
           outH = dom.video.videoHeight;
         } else if (state.stageMode === 'media' && state.mediaType === 'image' && dom.imageStage.naturalWidth > 0) {
@@ -2809,11 +2967,10 @@
         off.height = outH;
         const octx = off.getContext('2d');
 
-        // 1. Background Layer
         if (state.stageMode === 'media') {
           octx.fillStyle = '#000000';
           octx.fillRect(0, 0, outW, outH);
-          if (state.mediaType === 'video' && dom.video.readyState >= 2) {
+          if ((state.mediaType === 'video' || state.mediaType === 'screen') && dom.video.readyState >= 2) {
             octx.drawImage(dom.video, 0, 0, outW, outH);
           } else if (state.mediaType === 'image' && dom.imageStage.complete) {
             octx.drawImage(dom.imageStage, 0, 0, outW, outH);
@@ -2822,12 +2979,30 @@
           renderBackgroundCanvas(octx, outW, outH);
         }
 
-        // 2. Vector Telestrations Layer
+        // Render spotlight vignette if present
+        const spotlights = state.annotations.filter(it => it.type === 'spotlight');
+        if (spotlights.length > 0) {
+          octx.save();
+          octx.fillStyle = 'rgba(4, 8, 16, 0.44)';
+          octx.beginPath();
+          octx.rect(0, 0, outW, outH);
+          const scale = outW / 1280;
+          for (const sp of spotlights) {
+            const cx = ((sp.x1 + sp.x2) / 2) * outW;
+            const cy = ((sp.y1 + sp.y2) / 2) * outH;
+            const rx = Math.max(20 * scale, (Math.abs(sp.x2 - sp.x1) / 2) * outW);
+            const ry = Math.max(9 * scale, rx * 0.36);
+            octx.moveTo(cx + rx, cy);
+            octx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2, true);
+          }
+          octx.fill('evenodd');
+          octx.restore();
+        }
+
         for (const item of state.annotations) {
           drawSingleAnnotation(octx, item, outW, outH, false, false);
         }
 
-        // 3. Optional Active Play Title Broadcast Pill (top-left)
         const scale = outW / 1280;
         if (state.activePlayTitle) {
           octx.save();
@@ -2848,7 +3023,6 @@
           octx.restore();
         }
 
-        // 4. Subtle TIU Corner Watermark (bottom-right)
         octx.save();
         const wmSize = Math.round(16 * scale);
         octx.font = `800 ${wmSize}px Inter, sans-serif`;
@@ -2900,7 +3074,6 @@
           ? formatTimecode(MediaController.getCurrentTime()).replace(/[:.]/g, '-')
           : Date.now();
 
-        // Special YouTube composite capture via getDisplayMedia with automatic transparent PNG fallback
         if (state.stageMode === 'youtube') {
           const ytTag = state.youtubeId || 'YouTube';
           try {
@@ -2950,6 +3123,25 @@
         }
       }
 
+      function downloadStandaloneHtml() {
+        try {
+          const doctype = '<!DOCTYPE html>\n';
+          const htmlContent = doctype + document.documentElement.outerHTML;
+          const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'TIU_Analyst_Suite_PRO.html';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('Downloaded TIU_Analyst_Suite_PRO.html');
+        } catch {
+          showToast('Could not export standalone HTML');
+        }
+      }
+
       function generateThumbnailDataUrl() {
         try {
           const thumb = document.createElement('canvas');
@@ -2958,24 +3150,20 @@
           const tctx = thumb.getContext('2d');
 
           if (state.stageMode === 'youtube') {
-            // Styled broadcast YouTube play-card thumbnail with ID badge, timecode, and vector overlay
             const grad = tctx.createLinearGradient(0, 0, 240, 135);
             grad.addColorStop(0, '#0f172a');
             grad.addColorStop(1, '#1e1b4b');
             tctx.fillStyle = grad;
             tctx.fillRect(0, 0, 240, 135);
 
-            // Subtle court/film grid
             tctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
             tctx.lineWidth = 1;
             tctx.strokeRect(8, 8, 224, 119);
 
-            // Render vector telestrations onto the play card
             for (const item of state.annotations) {
               drawSingleAnnotation(tctx, item, 240, 135, false, false);
             }
 
-            // Top-left YouTube ID pill
             tctx.fillStyle = 'rgba(225, 29, 72, 0.92)';
             roundRectPath(tctx, 8, 8, 96, 18, 4);
             tctx.fill();
@@ -2985,7 +3173,6 @@
             tctx.textBaseline = 'middle';
             tctx.fillText(`▶ YT ${state.youtubeId || ''}`, 13, 17);
 
-            // Bottom-right exact timecode badge
             const tcLabel = formatTimecode(MediaController.getCurrentTime()).slice(0, 7);
             tctx.fillStyle = 'rgba(11, 15, 23, 0.88)';
             roundRectPath(tctx, 176, 111, 56, 16, 4);
@@ -3080,7 +3267,7 @@
         const targetTs = Number(play.timestamp) || 0;
 
         if (play.sourceType === 'youtube' || play.youtubeId) {
-          const ytId = play.youtubeId || parseYouTubeId(play.youtubeUrl);
+          const ytId = play.youtubeId || (parseYouTubeInput(play.youtubeUrl)?.videoId);
           if (ytId) {
             if (state.stageMode !== 'youtube' || state.youtubeId !== ytId) {
               loadYouTubeSource(ytId, targetTs, true);
@@ -3116,7 +3303,6 @@
         if (!Number.isFinite(dur) || dur <= 0) return;
 
         for (const play of state.savedPlays) {
-          // Only show pins belonging to the active video source
           if (state.stageMode === 'youtube') {
             if ((play.sourceType !== 'youtube' && !play.youtubeId) || play.youtubeId !== state.youtubeId) continue;
           } else if (state.stageMode === 'media' && state.mediaType === 'video') {
@@ -3154,7 +3340,6 @@
           const card = document.createElement('div');
           card.className = 'bg-[#0b0f17] border border-[#1e293b] hover:border-sky-500/50 rounded-lg p-2 flex gap-2.5 transition-colors group';
 
-          // Thumbnail preview (clickable to load play)
           const thumbBtn = document.createElement('button');
           thumbBtn.type = 'button';
           thumbBtn.className = 'w-20 h-12 rounded bg-slate-900 border border-slate-800 overflow-hidden shrink-0 relative cursor-pointer';
@@ -3178,7 +3363,6 @@
           thumbBtn.appendChild(badge);
           thumbBtn.addEventListener('click', () => loadSavedPlay(play.id));
 
-          // Details column (inline editable title + note)
           const info = document.createElement('div');
           info.className = 'flex-1 min-w-0 flex flex-col justify-between';
 
@@ -3200,7 +3384,6 @@
             renderTimelineBookmarks();
           });
 
-          // Inline Delete (Two-click confirmation without browser confirm())
           const delBtn = document.createElement('button');
           delBtn.type = 'button';
           const isConfirming = state.confirmDeletePlayId === play.id;
@@ -3280,7 +3463,6 @@
             const parsed = JSON.parse(String(reader.result));
             const incoming = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.plays) ? parsed.plays : null);
             if (!incoming) throw new Error('Invalid playbook format');
-            // Normalize IDs to avoid collisions
             const sanitized = incoming.map(p => ({
               id: generateId(),
               title: String(p.title || 'Imported Play'),
@@ -3306,12 +3488,12 @@
         reader.readAsText(file);
       }
 
-      // ---------- Fullscreen (Native + iOS CSS Pseudo-Fullscreen Fallback) & Cinema View ----------
+      // ---------- Fullscreen (Native + CSS Pseudo-Fullscreen Fallback), Cinema Mode & Mobile Drawer ----------
       function toggleCinemaMode() {
         document.body.classList.toggle('cinema-mode');
         const isCinema = document.body.classList.contains('cinema-mode');
         setTimeout(resizeCanvases, 50);
-        showToast(isCinema ? 'Cinema Focus Mode: ON (Q)' : 'Cinema Focus Mode: OFF (Q)');
+        showToast(isCinema ? 'Cinema Mode: ON (Q)' : 'Cinema Mode: OFF (Q)');
       }
 
       function toggleFullscreen() {
@@ -3345,6 +3527,13 @@
 
       document.addEventListener('fullscreenchange', () => setTimeout(resizeCanvases, 60));
 
+      function toggleMobileDrawer() {
+        state.mobileDrawerOpen = !state.mobileDrawerOpen;
+        dom.rightSidebar.classList.toggle('hidden', !state.mobileDrawerOpen);
+        dom.mobileDrawerChevron.textContent = state.mobileDrawerOpen ? '▾' : '▸';
+        setTimeout(resizeCanvases, 50);
+      }
+
       // ---------- Shortcuts Modal ----------
       function toggleShortcutsModal(forceOpen = null) {
         const isCurrentlyHidden = dom.shortcutsModal.classList.contains('hidden');
@@ -3354,7 +3543,6 @@
 
       // ---------- Complete Keyboard Hotkey System ----------
       document.addEventListener('keydown', (e) => {
-        // Always allow Escape to close modal, cancel text input, or deselect
         if (e.key === 'Escape') {
           if (!dom.textCalloutBox.classList.contains('hidden')) {
             e.preventDefault();
@@ -3379,10 +3567,8 @@
           return;
         }
 
-        // Disable all hotkeys while typing in any input/textbox
         if (isTypingTarget(e.target)) return;
 
-        // Track Space key for Space+Drag panning
         if (e.code === 'Space' && !e.repeat) {
           state.spacePressed = true;
           updateCanvasCursor();
@@ -3391,14 +3577,12 @@
         const key = e.key.toLowerCase();
         const mod = e.ctrlKey || e.metaKey;
 
-        // Shortcuts Cheat Sheet (? or /)
         if (e.key === '?' || e.key === '/') {
           e.preventDefault();
           toggleShortcutsModal();
           return;
         }
 
-        // Ctrl/Cmd combos
         if (mod) {
           if (key === 'z' && !e.shiftKey) {
             e.preventDefault();
@@ -3423,14 +3607,12 @@
           return;
         }
 
-        // Play / Pause: Space or K
         if (e.code === 'Space' || key === 'k') {
           e.preventDefault();
           togglePlayPause();
           return;
         }
 
-        // Frame Stepping & ±5s Jump
         if (e.key === 'ArrowLeft' || key === ',') {
           e.preventDefault();
           if (e.shiftKey) {
@@ -3461,7 +3643,6 @@
           return;
         }
 
-        // Playback Speed (- / =)
         if (e.key === '-' || e.key === '_') {
           e.preventDefault();
           cyclePlaybackSpeed(-1);
@@ -3473,7 +3654,6 @@
           return;
         }
 
-        // A-B Loop (I / U / \)
         if (key === 'i') {
           e.preventDefault();
           setLoopInPoint();
@@ -3490,23 +3670,20 @@
           return;
         }
 
-        // Mute (M)
         if (key === 'm') {
           e.preventDefault();
           toggleMute();
           return;
         }
 
-        // Toggle Drawing / Viewing Mode (D or Tab)
         if (key === 'd' || e.key === 'Tab') {
           e.preventDefault();
           const next = !state.drawingEnabled;
           setDrawingEnabled(next);
-          showToast(next ? 'Mode: DRAWING (D)' : 'Mode: VIEWING (D)');
+          showToast(next ? 'Mode: DRAWING (D)' : 'Mode: INTERACT (D)');
           return;
         }
 
-        // Tools & Brushes
         if (key === 'v') { e.preventDefault(); selectTool('select'); return; }
         if (key === 'p') { e.preventDefault(); selectBrush('pen'); return; }
         if (key === 'h') { e.preventDefault(); selectBrush('highlighter'); return; }
@@ -3520,7 +3697,6 @@
         if (key === 'n') { e.preventDefault(); selectTool('marker'); return; }
         if (key === 't') { e.preventDefault(); selectTool('text'); return; }
 
-        // Color Swatches 1-8
         if (['1', '2', '3', '4', '5', '6', '7', '8'].includes(e.key)) {
           e.preventDefault();
           const idx = parseInt(e.key, 10) - 1;
@@ -3528,7 +3704,6 @@
           return;
         }
 
-        // Stroke Size ([ / ])
         if (e.key === '[') {
           e.preventDefault();
           setStrokeSize(state.strokeSize - 2);
@@ -3540,7 +3715,6 @@
           return;
         }
 
-        // Undo / Redo / Clear / Delete Selected
         if (key === 'z') { e.preventDefault(); undoAction(); return; }
         if (key === 'y') { e.preventDefault(); redoAction(); return; }
         if (key === 'c') { e.preventDefault(); clearCanvas(); return; }
@@ -3558,7 +3732,6 @@
           return;
         }
 
-        // Save Play (B), Screenshot (X), Reset Zoom (0), Cinema (Q), Fullscreen (F)
         if (key === 'b') { e.preventDefault(); saveCurrentFrameToPlaybook(); return; }
         if (key === 'x') { e.preventDefault(); downloadScreenshot(); return; }
         if (e.key === '0') { e.preventDefault(); resetZoom(); return; }
@@ -3599,17 +3772,32 @@
         if (file) handleMediaFile(file);
       });
 
-      // ---------- Wire Up UI Event Listeners ----------
-      // Mode & Stage Presets
+      // ---------- Wire Up All UI Event Listeners ----------
       dom.modeToggleBtn.addEventListener('click', () => {
         const next = !state.drawingEnabled;
         setDrawingEnabled(next);
-        showToast(next ? 'Mode: DRAWING (D)' : 'Mode: VIEWING (D)');
+        showToast(next ? 'Mode: DRAWING (D)' : 'Mode: INTERACT (D)');
       });
       dom.sidebarDrawToggleBtn.addEventListener('click', () => {
         const next = !state.drawingEnabled;
         setDrawingEnabled(next);
-      // YouTube Input & Load Buttons (Sidebar + Hero Stage)
+        showToast(next ? 'Mode: DRAWING (D)' : 'Mode: INTERACT (D)');
+      });
+
+      // Stage Background Preset Buttons
+      document.querySelectorAll('.stage-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setStageMode(btn.dataset.stage);
+        });
+      });
+
+      document.querySelectorAll('[data-quick-board]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setStageMode(btn.dataset.quickBoard);
+        });
+      });
+
+      // YouTube Input & Load Buttons (Sidebar + Hero Stage + Sample)
       dom.loadYoutubeBtn.addEventListener('click', () => loadYouTubeSource(dom.youtubeUrlInput.value));
       dom.youtubeUrlInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
@@ -3626,7 +3814,19 @@
         }
       });
 
-      // Media File Inputs
+      dom.heroSampleYtBtn.addEventListener('click', () => loadYouTubeSource(SAMPLE_YOUTUBE_ID));
+      dom.sidebarSampleYtBtn.addEventListener('click', () => loadYouTubeSource(SAMPLE_YOUTUBE_ID));
+
+      // YouTube Error Banner Buttons
+      dom.ytErrorCaptureBtn.addEventListener('click', () => {
+        dom.ytErrorBanner.classList.add('hidden');
+        startScreenCapture();
+      });
+      dom.ytErrorDismissBtn.addEventListener('click', () => {
+        dom.ytErrorBanner.classList.add('hidden');
+      });
+
+      // Local File Inputs & Live Tab Capture
       dom.heroLoadMediaBtn.addEventListener('click', () => dom.mediaFileInput.click());
       dom.sidebarLoadMediaBtn.addEventListener('click', () => dom.mediaFileInput.click());
       dom.mediaFileInput.addEventListener('change', (e) => {
@@ -3634,6 +3834,9 @@
         if (file) handleMediaFile(file);
         e.target.value = '';
       });
+
+      dom.heroCaptureScreenBtn.addEventListener('click', startScreenCapture);
+      dom.sidebarCaptureScreenBtn.addEventListener('click', startScreenCapture);
 
       // Header Actions
       dom.openShortcutsBtn.addEventListener('click', () => toggleShortcutsModal(true));
@@ -3644,6 +3847,7 @@
       });
       dom.cinemaToggleBtn.addEventListener('click', toggleCinemaMode);
       dom.fullscreenToggleBtn.addEventListener('click', toggleFullscreen);
+      dom.mobileDrawerToggleBtn.addEventListener('click', toggleMobileDrawer);
 
       // Transport Controls
       dom.playPauseBtn.addEventListener('click', togglePlayPause);
@@ -3688,6 +3892,7 @@
       dom.strokeSizeSlider.addEventListener('change', (e) => setStrokeSize(parseInt(e.target.value, 10), false));
 
       dom.downloadScreenshotBtn.addEventListener('click', downloadScreenshot);
+      dom.downloadHtmlBtn.addEventListener('click', downloadStandaloneHtml);
 
       // Playbook & Banner
       dom.savePlayBtn.addEventListener('click', saveCurrentFrameToPlaybook);
