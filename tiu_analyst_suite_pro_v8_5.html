@@ -308,6 +308,9 @@
             <!-- HTML5 Video Element (Local Video & Live Tab/Screen Capture) -->
             <video id="videoPlayer" class="w-full h-full object-contain bg-black hidden" playsinline preload="metadata"></video>
 
+            <!-- Hidden Secondary Video Decoder for Smooth Timeline Hover Previews -->
+            <video id="previewVideo" class="hidden" muted playsinline preload="auto"></video>
+
             <!-- Static Loaded Image Element -->
             <img id="imageStage" alt="Loaded Tactical Frame" class="w-full h-full object-contain bg-black hidden" />
 
@@ -440,6 +443,36 @@
 
             <div id="timelineHoverTooltip" class="hidden pointer-events-none absolute -top-7 -translate-x-1/2 px-2 py-0.5 rounded bg-[#0b0f17] border border-slate-700 font-mono text-[11px] text-slate-200 shadow-lg whitespace-nowrap z-20">
               00:00.00
+            </div>
+          </div>
+
+          <!-- Floating Seek-Bar Frame Preview Popover (Clamped to Viewport) -->
+          <div id="seekPreviewPopover" class="hidden fixed z-50 pointer-events-none w-[204px] rounded-xl bg-[#0b0f17]/95 border border-slate-700/90 shadow-2xl backdrop-blur-md overflow-hidden transition-colors duration-100">
+            <!-- Saved Playbook Bookmark Banner (Shown when hovering near a saved play) -->
+            <div id="previewBookmarkBanner" class="hidden px-2.5 py-1 bg-amber-400/20 border-b border-amber-400/40 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
+              <span id="previewBookmarkTitle" class="text-[10px] font-bold text-amber-300 truncate">Play #1</span>
+            </div>
+
+            <!-- 16:9 Thumbnail / Live Decoded Frame Stage -->
+            <div class="relative w-[192px] h-[108px] mx-auto mt-1.5 rounded-lg overflow-hidden bg-slate-950 border border-slate-800/90 flex items-center justify-center">
+              <canvas id="previewCanvas" width="192" height="108" class="w-full h-full block hidden"></canvas>
+              <img id="previewYtThumb" alt="YouTube Seek Preview" class="w-full h-full object-cover hidden" />
+              <div id="previewLoadingPlaceholder" class="text-[10px] font-mono text-slate-400">Decoding frame...</div>
+              <span id="previewSourceTag" class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/75 font-mono text-[9px] font-bold text-sky-300">FRAME</span>
+            </div>
+
+            <!-- Mini Scrub Progress Bar Inside Preview Card -->
+            <div class="px-2 pt-1.5">
+              <div class="w-full h-1 rounded-full bg-slate-800 overflow-hidden">
+                <div id="previewCardProgressFill" class="h-full bg-gradient-to-r from-sky-400 to-cyan-300 rounded-full" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Timestamp (MM:SS) & Delta From Playhead (+0:12 / -0:05) -->
+            <div class="px-2.5 py-1.5 flex items-center justify-between font-mono text-[11px]">
+              <span id="previewTimeText" class="font-bold text-white">00:00</span>
+              <span id="previewDeltaText" class="font-semibold text-slate-400">0:00</span>
             </div>
           </div>
 
@@ -831,13 +864,15 @@
       </div>
 
       <!-- SIDEBAR FOOTER -->
-      <footer class="border-t border-[#1e293b] bg-[#0f1520] px-3.5 py-2.5 text-[11px] text-slate-400 flex items-center justify-between gap-2 shrink-0">
-        <span id="footerAutoSaveStatus" class="text-emerald-400/90 font-medium">Auto-save ready.</span>
-        <div class="flex items-center gap-1.5">
-          <span>Enjoying the app?</span>
-          <a href="https://buymeacoffee.com/anthonytiu" target="_blank" rel="noopener noreferrer"
-             class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-300 font-bold transition-colors">
-            <span>Buy me a coffee! @tiu2000</span>
+      <footer class="border-t border-[#1e293b] bg-[#0f1520] px-3 py-2.5 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <span id="footerAutoSaveStatus" class="text-emerald-400/90 font-medium whitespace-nowrap">Auto-save ready.</span>
+        <div class="flex items-center gap-1.5 ml-auto">
+          <span class="whitespace-nowrap">Enjoying the app? Buy me a drink!</span>
+          <a href="https://cash.app/$AnthonyTiu" target="_blank" rel="noopener noreferrer"
+             title="Support @AnthonyTiu on Cash App"
+             class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#00D632]/15 hover:bg-[#00D632]/25 border border-[#00D632]/50 text-[#00D632] font-bold transition-colors whitespace-nowrap shadow-sm">
+            <span class="w-4 h-4 rounded-[4px] bg-[#00D632] text-slate-950 font-extrabold text-[11px] leading-none inline-flex items-center justify-center shrink-0">$</span>
+            <span>$AnthonyTiu</span>
           </a>
         </div>
       </footer>
@@ -960,6 +995,8 @@
         loopIn: null,
         loopOut: null,
         loopActive: false,
+        // Seek preview decoder queue state
+        pendingPreviewTime: null,
         // Playbook state
         savedPlays: [],
         activePlayTitle: '',
@@ -978,6 +1015,7 @@
         ytErrorCaptureBtn: document.getElementById('ytErrorCaptureBtn'),
         ytErrorDismissBtn: document.getElementById('ytErrorDismissBtn'),
         video: document.getElementById('videoPlayer'),
+        previewVideo: document.getElementById('previewVideo'),
         imageStage: document.getElementById('imageStage'),
         courtBgCanvas: document.getElementById('courtBgCanvas'),
         canvas: document.getElementById('telestrationCanvas'),
@@ -1020,6 +1058,16 @@
         timelineBookmarks: document.getElementById('timelineBookmarks'),
         timelineThumb: document.getElementById('timelineThumb'),
         timelineHoverTooltip: document.getElementById('timelineHoverTooltip'),
+        seekPreviewPopover: document.getElementById('seekPreviewPopover'),
+        previewBookmarkBanner: document.getElementById('previewBookmarkBanner'),
+        previewBookmarkTitle: document.getElementById('previewBookmarkTitle'),
+        previewCanvas: document.getElementById('previewCanvas'),
+        previewYtThumb: document.getElementById('previewYtThumb'),
+        previewLoadingPlaceholder: document.getElementById('previewLoadingPlaceholder'),
+        previewSourceTag: document.getElementById('previewSourceTag'),
+        previewCardProgressFill: document.getElementById('previewCardProgressFill'),
+        previewTimeText: document.getElementById('previewTimeText'),
+        previewDeltaText: document.getElementById('previewDeltaText'),
         rewind5Btn: document.getElementById('rewind5Btn'),
         prevFrameBtn: document.getElementById('prevFrameBtn'),
         playPauseBtn: document.getElementById('playPauseBtn'),
@@ -1078,6 +1126,7 @@
 
       const ctx = dom.canvas.getContext('2d');
       const bgCtx = dom.courtBgCanvas.getContext('2d');
+      const previewCtx = dom.previewCanvas.getContext('2d');
 
       // ---------- Utility Functions ----------
       let toastTimer = null;
@@ -1100,8 +1149,25 @@
         return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}`;
       }
 
-      function deepClone(obj) {
-        return JSON.parse(JSON.stringify(obj));
+      function formatShortTimecode(seconds) {
+        if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
+        const totalSecs = Math.floor(seconds);
+        const hrs = Math.floor(totalSecs / 3600);
+        const mins = Math.floor((totalSecs % 3600) / 60);
+        const secs = totalSecs % 60;
+        if (hrs > 0) {
+          return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      }
+
+      function formatSignedDelta(deltaSeconds) {
+        if (!Number.isFinite(deltaSeconds) || Math.abs(deltaSeconds) < 0.4) return '0:00';
+        const sign = deltaSeconds > 0 ? '+' : '-';
+        const absSecs = Math.round(Math.abs(deltaSeconds));
+        const mins = Math.floor(absSecs / 60);
+        const secs = absSecs % 60;
+        return `${sign}${mins}:${String(secs).padStart(2, '0')}`;
       }
 
       function generateId() {
@@ -1490,6 +1556,9 @@
         if (dom.video.srcObject) {
           dom.video.srcObject = null;
         }
+        dom.previewVideo.removeAttribute('src');
+        dom.previewVideo.load();
+        state.pendingPreviewTime = null;
       }
 
       async function startScreenCapture() {
@@ -1871,12 +1940,18 @@
           dom.imageStage.src = '';
           dom.video.src = url;
           dom.video.load();
+          dom.previewVideo.src = url;
+          dom.previewVideo.load();
+          state.pendingPreviewTime = null;
           setStageMode('media');
           showToast(`Loaded Video: ${file.name}`);
         } else if (file.type.startsWith('image/')) {
           state.mediaType = 'image';
           dom.video.pause();
           dom.video.removeAttribute('src');
+          dom.previewVideo.removeAttribute('src');
+          dom.previewVideo.load();
+          state.pendingPreviewTime = null;
           dom.imageStage.src = url;
           dom.imageStage.onload = () => {
             setStageMode('media');
@@ -2715,201 +2790,196 @@
         state.pendingTextNorm = null;
       }
 
-      dom.textCalloutCommitBtn.addEventListener('click', commitTextCallout);
-      dom.textCalloutCancelBtn.addEventListener('click', closeTextCallout);
-      dom.textCalloutInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          commitTextCallout();
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          closeTextCallout();
-        }
-      });
+      // ---------- Seek-Bar Hover Frame Preview Controller ----------
+      function renderLocalVideoPreviewFrame() {
+        if (!dom.previewVideo || dom.previewVideo.readyState < 2 || dom.previewVideo.videoWidth <= 0) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const logicalW = 192;
+        const logicalH = 108;
+        const targetW = Math.round(logicalW * dpr);
+        const targetH = Math.round(logicalH * dpr);
 
-      // ---------- Zoom & Pan Controls ----------
-      function applyZoomTransform() {
-        if (state.zoom <= 1) {
-          state.zoom = 1;
-          state.panX = 0;
-          state.panY = 0;
-          dom.zoomBadgeBtn.classList.add('hidden');
-        } else {
-          const rect = dom.stageContainer.getBoundingClientRect();
-          const maxPanX = rect.width * (state.zoom - 1);
-          const maxPanY = rect.height * (state.zoom - 1);
-          state.panX = Math.min(0, Math.max(-maxPanX, state.panX));
-          state.panY = Math.min(0, Math.max(-maxPanY, state.panY));
-          dom.zoomBadgeText.textContent = `${Math.round(state.zoom * 100)}%`;
-          dom.zoomBadgeBtn.classList.remove('hidden');
-        }
-        dom.stageViewport.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
-      }
-
-      function resetZoom(silent = false) {
-        state.zoom = 1;
-        state.panX = 0;
-        state.panY = 0;
-        applyZoomTransform();
-        if (!silent) showToast('Zoom Reset: 100% (0)');
-      }
-
-      dom.stageContainer.addEventListener('wheel', (e) => {
-        e.preventDefault();
-        const rect = dom.stageContainer.getBoundingClientRect();
-        const pointerX = e.clientX - rect.left;
-        const pointerY = e.clientY - rect.top;
-
-        const prevZoom = state.zoom;
-        const delta = e.deltaY < 0 ? 0.25 : -0.25;
-        const nextZoom = Math.min(4, Math.max(1, Number((prevZoom + delta).toFixed(2))));
-        if (nextZoom === prevZoom) return;
-
-        const ratio = nextZoom / prevZoom;
-        state.panX = pointerX - (pointerX - state.panX) * ratio;
-        state.panY = pointerY - (pointerY - state.panY) * ratio;
-        state.zoom = nextZoom;
-        applyZoomTransform();
-      }, { passive: false });
-
-      dom.zoomBadgeBtn.addEventListener('click', () => resetZoom(false));
-
-      // ---------- Video Transport, Frame Stepping, Speed & A-B Loop ----------
-      function updatePlayPauseButtonUI(isPaused) {
-        dom.playPauseIcon.textContent = isPaused ? '▶' : '⏸';
-        dom.playPauseLabel.textContent = isPaused ? 'Play' : 'Pause';
-      }
-
-      function togglePlayPause() {
-        MediaController.togglePlay();
-      }
-
-      function stepVideoTime(deltaSeconds, label = null) {
-        MediaController.stepBy(deltaSeconds, label);
-      }
-
-      function setPlaybackSpeed(rate, silent = false) {
-        MediaController.setPlaybackRate(rate);
-        document.querySelectorAll('.speed-pill').forEach(btn => {
-          const isMatch = parseFloat(btn.dataset.speed) === rate;
-          btn.className = isMatch
-            ? 'speed-pill min-h-[32px] px-2 py-1 rounded text-[11px] font-mono font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition-colors whitespace-nowrap'
-            : 'speed-pill min-h-[32px] px-2 py-1 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors whitespace-nowrap';
-        });
-        if (!silent) showToast(`Speed: ${rate}x`);
-      }
-
-      function cyclePlaybackSpeed(direction) {
-        const current = MediaController.getPlaybackRate();
-        let idx = SPEEDS.findIndex(s => Math.abs(s - current) < 0.01);
-        if (idx === -1) idx = 3;
-        const nextIdx = Math.max(0, Math.min(SPEEDS.length - 1, idx + direction));
-        setPlaybackSpeed(SPEEDS[nextIdx]);
-      }
-
-      function toggleMute() {
-        MediaController.toggleMute();
-      }
-
-      function setLoopInPoint() {
-        if (!MediaController.hasPlayableVideo()) {
-          showToast('Load a video first to set Loop In');
-          return;
-        }
-        state.loopIn = MediaController.getCurrentTime();
-        if (state.loopOut !== null && state.loopOut <= state.loopIn) {
-          state.loopOut = null;
-          dom.loopOutLabel.textContent = 'Out';
-        }
-        dom.loopInLabel.textContent = `A: ${formatTimecode(state.loopIn).slice(0, 5)}`;
-        updateLoopUI();
-        showToast(`Loop A set: ${formatTimecode(state.loopIn)} (I)`);
-      }
-
-      function setLoopOutPoint() {
-        if (!MediaController.hasPlayableVideo()) {
-          showToast('Load a video first to set Loop Out');
-          return;
-        }
-        state.loopOut = MediaController.getCurrentTime();
-        if (state.loopIn === null || state.loopOut <= state.loopIn) {
-          state.loopIn = Math.max(0, state.loopOut - 3);
-          dom.loopInLabel.textContent = `A: ${formatTimecode(state.loopIn).slice(0, 5)}`;
-        }
-        state.loopActive = true;
-        dom.loopOutLabel.textContent = `B: ${formatTimecode(state.loopOut).slice(0, 5)}`;
-        updateLoopUI();
-        showToast(`Loop B set: ${formatTimecode(state.loopOut)} — Looping`);
-      }
-
-      function clearLoopPoints(silent = false) {
-        const hadLoop = state.loopIn !== null || state.loopOut !== null || state.loopActive;
-        state.loopIn = null;
-        state.loopOut = null;
-        state.loopActive = false;
-        dom.loopInLabel.textContent = 'In';
-        dom.loopOutLabel.textContent = 'Out';
-        updateLoopUI();
-        if (!silent) {
-          showToast(hadLoop ? 'A-B Loop Cleared (\\)' : 'No active A-B Loop');
-        }
-      }
-
-      function updateLoopUI() {
-        const dur = MediaController.getDuration();
-        if (state.loopIn !== null && state.loopOut !== null && dur > 0) {
-          const leftPct = (state.loopIn / dur) * 100;
-          const widthPct = Math.max(0.5, ((state.loopOut - state.loopIn) / dur) * 100);
-          dom.timelineLoopRange.style.left = `${leftPct}%`;
-          dom.timelineLoopRange.style.width = `${widthPct}%`;
-          dom.timelineLoopRange.classList.remove('hidden');
-        } else {
-          dom.timelineLoopRange.classList.add('hidden');
+        if (dom.previewCanvas.width !== targetW || dom.previewCanvas.height !== targetH) {
+          dom.previewCanvas.width = targetW;
+          dom.previewCanvas.height = targetH;
         }
 
-        if (state.loopActive) {
-          dom.clearLoopBtn.className = 'min-h-[34px] px-2 py-1 rounded bg-amber-400/25 border border-amber-400 text-[11px] font-bold text-amber-300 flex items-center gap-1 transition-colors whitespace-nowrap';
-        } else {
-          dom.clearLoopBtn.className = 'min-h-[34px] px-2 py-1 rounded bg-[#182130] hover:bg-slate-700 border border-transparent text-[11px] font-semibold text-slate-300 flex items-center gap-1 transition-colors whitespace-nowrap';
-        }
+        previewCtx.save();
+        previewCtx.fillStyle = '#020617';
+        previewCtx.fillRect(0, 0, targetW, targetH);
+
+        const vw = dom.previewVideo.videoWidth;
+        const vh = dom.previewVideo.videoHeight;
+        const scale = Math.min(targetW / vw, targetH / vh);
+        const drawW = vw * scale;
+        const drawH = vh * scale;
+        const offsetX = (targetW - drawW) / 2;
+        const offsetY = (targetH - drawH) / 2;
+
+        previewCtx.drawImage(dom.previewVideo, offsetX, offsetY, drawW, drawH);
+        previewCtx.restore();
+
+        dom.previewLoadingPlaceholder.classList.add('hidden');
+        dom.previewYtThumb.classList.add('hidden');
+        dom.previewCanvas.classList.remove('hidden');
       }
 
-      function updateTimelineUI() {
-        const cur = MediaController.getCurrentTime();
-        const dur = MediaController.getDuration();
-        dom.currentTimeDisplay.textContent = formatTimecode(cur);
-        dom.durationDisplay.textContent = formatTimecode(dur);
+      function requestLocalPreviewSeek(targetTime) {
+        if (!dom.previewVideo || !dom.previewVideo.src) return;
+        state.pendingPreviewTime = targetTime;
 
-        const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
-        dom.timelineProgress.style.width = `${pct}%`;
-        dom.timelineThumb.style.left = `${pct}%`;
-
-        if (state.stageMode === 'youtube' && state.ytPlayer && state.ytReady && typeof state.ytPlayer.getVideoLoadedFraction === 'function') {
-          const frac = state.ytPlayer.getVideoLoadedFraction() || 0;
-          dom.timelineBuffered.style.width = `${Math.min(100, frac * 100)}%`;
-        } else if (dom.video.buffered && dom.video.buffered.length > 0 && dur > 0) {
-          const bufEnd = dom.video.buffered.end(dom.video.buffered.length - 1);
-          dom.timelineBuffered.style.width = `${Math.min(100, (bufEnd / dur) * 100)}%`;
-        } else {
-          dom.timelineBuffered.style.width = '0%';
-        }
-      }
-
-      dom.video.addEventListener('play', () => updatePlayPauseButtonUI(false));
-      dom.video.addEventListener('pause', () => updatePlayPauseButtonUI(true));
-      dom.video.addEventListener('loadedmetadata', () => {
-        updateTimelineUI();
-        updateLoopUI();
-        renderTimelineBookmarks();
-      });
-      dom.video.addEventListener('timeupdate', () => {
-        if (state.loopActive && state.loopIn !== null && state.loopOut !== null) {
-          if (dom.video.currentTime >= state.loopOut || dom.video.currentTime < state.loopIn - 0.15) {
-            dom.video.currentTime = state.loopIn;
+        if (!dom.previewVideo.seeking && dom.previewVideo.readyState >= 1) {
+          if (Math.abs(dom.previewVideo.currentTime - targetTime) > 0.03) {
+            try {
+              dom.previewVideo.currentTime = targetTime;
+            } catch {}
+          } else if (dom.previewVideo.readyState >= 2) {
+            renderLocalVideoPreviewFrame();
           }
         }
-        updateTimelineUI();
+      }
+
+      dom.previewVideo.addEventListener('loadeddata', () => {
+        if (state.pendingPreviewTime !== null) {
+          requestLocalPreviewSeek(state.pendingPreviewTime);
+        } else {
+          renderLocalVideoPreviewFrame();
+        }
       });
+
+      dom.previewVideo.addEventListener('seeked', () => {
+        renderLocalVideoPreviewFrame();
+        if (
+          state.pendingPreviewTime !== null &&
+          Math.abs(state.pendingPreviewTime - dom.previewVideo.currentTime) > 0.04
+        ) {
+          const nextTarget = state.pendingPreviewTime;
+          try {
+            dom.previewVideo.currentTime = nextTarget;
+          } catch {}
+        } else {
+          state.pendingPreviewTime = null;
+        }
+      });
+
+      function findNearbyBookmark(hoverTime, dur) {
+        if (!Number.isFinite(dur) || dur <= 0 || state.savedPlays.length === 0) return null;
+        const threshold = Math.max(1.25, dur * 0.018);
+        let closest = null;
+        let minDiff = Infinity;
+
+        for (const play of state.savedPlays) {
+          if (state.stageMode === 'youtube') {
+            if ((play.sourceType !== 'youtube' && !play.youtubeId) || play.youtubeId !== state.youtubeId) continue;
+          } else if (state.stageMode === 'media' && state.mediaType === 'video') {
+            if (play.sourceType === 'youtube' || play.youtubeId) continue;
+          } else {
+            continue;
+          }
+
+          if (!Number.isFinite(play.timestamp)) continue;
+          const diff = Math.abs(play.timestamp - hoverTime);
+          if (diff <= threshold && diff < minDiff) {
+            minDiff = diff;
+            closest = play;
+          }
+        }
+        return closest;
+      }
+
+      function hideSeekPreviewPopover() {
+        dom.seekPreviewPopover.classList.add('hidden');
+        dom.timelineHoverTooltip.classList.add('hidden');
+      }
+
+      function updateSeekPreviewPopover(e) {
+        const dur = MediaController.getDuration();
+        if (!Number.isFinite(dur) || dur <= 0) {
+          hideSeekPreviewPopover();
+          return;
+        }
+
+        const isYouTube = state.stageMode === 'youtube' && Boolean(state.youtubeId);
+        const isLocalVideo = state.stageMode === 'media' && state.mediaType === 'video' && Boolean(dom.video.src);
+
+        if (!isYouTube && !isLocalVideo) {
+          hideSeekPreviewPopover();
+          return;
+        }
+
+        const rect = dom.timelineContainer.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const hoverTime = ratio * dur;
+        const curTime = MediaController.getCurrentTime();
+        const delta = hoverTime - curTime;
+
+        // Hide simple text tooltip when rich preview popover is visible
+        dom.timelineHoverTooltip.classList.add('hidden');
+
+        // Update timestamp & delta readouts
+        dom.previewTimeText.textContent = formatShortTimecode(hoverTime);
+        dom.previewDeltaText.textContent = formatSignedDelta(delta);
+        if (Math.abs(delta) < 0.4) {
+          dom.previewDeltaText.className = 'font-semibold text-slate-400';
+        } else if (delta > 0) {
+          dom.previewDeltaText.className = 'font-semibold text-emerald-400';
+        } else {
+          dom.previewDeltaText.className = 'font-semibold text-amber-400';
+        }
+
+        // Update mini scrub bar inside preview card
+        dom.previewCardProgressFill.style.width = `${(ratio * 100).toFixed(2)}%`;
+
+        // Highlight saved Playbook bookmark if cursor hovers near a timeline pin
+        const nearbyPlay = findNearbyBookmark(hoverTime, dur);
+        if (nearbyPlay) {
+          dom.previewBookmarkTitle.textContent = nearbyPlay.title;
+          dom.previewBookmarkBanner.classList.remove('hidden');
+          dom.seekPreviewPopover.classList.remove('border-slate-700/90');
+          dom.seekPreviewPopover.classList.add('border-amber-400', 'ring-1', 'ring-amber-400/50');
+        } else {
+          dom.previewBookmarkBanner.classList.add('hidden');
+          dom.seekPreviewPopover.classList.remove('border-amber-400', 'ring-1', 'ring-amber-400/50');
+          dom.seekPreviewPopover.classList.add('border-slate-700/90');
+        }
+
+        // Render source-specific preview visual (YouTube Thumbnail vs. Local Video Frame)
+        if (isYouTube) {
+          const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(state.youtubeId)}/mqdefault.jpg`;
+          if (dom.previewYtThumb.dataset.videoId !== state.youtubeId) {
+            dom.previewYtThumb.dataset.videoId = state.youtubeId;
+            dom.previewYtThumb.src = thumbUrl;
+          }
+          dom.previewCanvas.classList.add('hidden');
+          dom.previewLoadingPlaceholder.classList.add('hidden');
+          dom.previewYtThumb.classList.remove('hidden');
+          dom.previewSourceTag.textContent = 'YOUTUBE';
+          dom.previewSourceTag.className = 'absolute top-1 left-1 px-1.5 py-0.5 rounded bg-rose-600/90 font-mono text-[9px] font-bold text-white';
+        } else if (isLocalVideo) {
+          dom.previewYtThumb.classList.add('hidden');
+          dom.previewSourceTag.textContent = 'FRAME';
+          dom.previewSourceTag.className = 'absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/75 font-mono text-[9px] font-bold text-sky-300';
+          if (dom.previewVideo.readyState < 2) {
+            dom.previewCanvas.classList.add('hidden');
+            dom.previewLoadingPlaceholder.classList.remove('hidden');
+          }
+          requestLocalPreviewSeek(hoverTime);
+        }
+
+        // Reveal & smoothly clamp popover within viewport bounds so it never clips off-screen
+        dom.seekPreviewPopover.classList.remove('hidden');
+        const cardW = dom.seekPreviewPopover.offsetWidth || 204;
+        const cardH = dom.seekPreviewPopover.offsetHeight || 156;
+        const margin = 8;
+        const clampedLeft = Math.max(
+          margin,
+          Math.min(window.innerWidth - cardW - margin, e.clientX - cardW / 2)
+        );
+        const clampedTop = Math.max(margin, rect.top - cardH - 10);
+
+        dom.seekPreviewPopover.style.left = `${Math.round(clampedLeft)}px`;
+        dom.seekPreviewPopover.style.top = `${Math.round(clampedTop)}px`;
+      }
 
       let isScrubbingTimeline = false;
       function scrubTimelineFromPointer(e) {
@@ -2925,28 +2995,33 @@
         isScrubbingTimeline = true;
         dom.timelineContainer.setPointerCapture(e.pointerId);
         scrubTimelineFromPointer(e);
+        updateSeekPreviewPopover(e);
       });
 
       dom.timelineContainer.addEventListener('pointermove', (e) => {
-        const rect = dom.timelineContainer.getBoundingClientRect();
-        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        const dur = MediaController.getDuration();
-        if (dur > 0) {
-          dom.timelineHoverTooltip.textContent = formatTimecode(ratio * dur);
-          dom.timelineHoverTooltip.style.left = `${ratio * 100}%`;
-          dom.timelineHoverTooltip.classList.remove('hidden');
-        }
+        updateSeekPreviewPopover(e);
         if (isScrubbingTimeline) {
           scrubTimelineFromPointer(e);
         }
       });
 
+      dom.timelineContainer.addEventListener('mousemove', (e) => {
+        updateSeekPreviewPopover(e);
+      });
+
       dom.timelineContainer.addEventListener('pointerleave', () => {
-        dom.timelineHoverTooltip.classList.add('hidden');
+        if (!isScrubbingTimeline) {
+          hideSeekPreviewPopover();
+        }
       });
 
       dom.timelineContainer.addEventListener('pointerup', () => {
         isScrubbingTimeline = false;
+      });
+
+      dom.timelineContainer.addEventListener('pointercancel', () => {
+        isScrubbingTimeline = false;
+        hideSeekPreviewPopover();
       });
 
       // ---------- High-Resolution Composite Screenshot Export (X) & Standalone HTML Export ----------
