@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personal Check Printer</title>
+<style>
+  :root { --ink:#172033; --blue:#2457a7; --line:#d7deea; --paper:#fff; --muted:#5b6475; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial,Helvetica,sans-serif; color:var(--ink); background:#f3f5f9; }
+  header { background:#172b4d; color:white; padding:20px 24px; }
+  header h1 { margin:0 0 5px; font-size:1.45rem; }
+  header p { margin:0; color:#dce6f7; font-size:.95rem; }
+  main { max-width:1100px; margin:22px auto; padding:0 16px 40px; display:grid; grid-template-columns:minmax(280px,390px) 1fr; gap:20px; align-items:start; }
+  .panel { background:white; border:1px solid var(--line); border-radius:12px; padding:18px; box-shadow:0 2px 10px #1720330a; }
+  h2 { margin:0 0 14px; font-size:1.08rem; }
+  label { display:block; font-size:.88rem; font-weight:700; margin:12px 0 5px; }
+  input, textarea, select { width:100%; border:1px solid #bfc9d8; border-radius:7px; padding:10px; font:inherit; color:var(--ink); background:white; }
+  input:focus, textarea:focus, select:focus { outline:2px solid #8bb5f3; border-color:var(--blue); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:17px; }
+  button { border:0; border-radius:8px; padding:11px 15px; font-weight:700; cursor:pointer; background:var(--blue); color:white; }
+  button.secondary { background:#e9eef7; color:#1b3155; }
+  button:hover { filter:brightness(.96); }
+  .note { color:var(--muted); font-size:.83rem; line-height:1.45; }
+  .warning { background:#fff8e7; border:1px solid #f0d48b; border-radius:8px; padding:10px 12px; font-size:.84rem; line-height:1.45; margin-top:14px; }
+  .preview-wrap { overflow:auto; padding:12px; background:#edf0f5; border-radius:9px; }
+  .check { position:relative; width:6in; height:2.75in; min-width:6in; background:var(--paper); border:1px dashed #aeb8c7; color:#111; overflow:hidden; }
+  .check:before { content:"CHECK PRINT PREVIEW — alignment guide only"; position:absolute; top:5px; left:8px; color:#a1a8b3; font-size:8px; letter-spacing:.4px; }
+  .field { position:absolute; white-space:pre-wrap; overflow-wrap:anywhere; font-family:"Courier New",monospace; font-size:12pt; color:#111; }
+  #pDate { top:.38in; right:.35in; width:1.55in; text-align:left; }
+  #pPayee { top:.82in; left:1.05in; width:4.45in; }
+  #pNumeric { top:.82in; right:.35in; width:1.15in; text-align:right; }
+  #pWords { top:1.28in; left:.42in; width:5.15in; }
+  #pMemo { top:2.08in; left:.8in; width:3.1in; font-size:10pt; }
+  .preview-title { display:flex; justify-content:space-between; gap:10px; align-items:center; margin-bottom:12px; }
+  .preview-title span { color:var(--muted); font-size:.82rem; }
+  details { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; }
+  summary { cursor:pointer; font-weight:700; }
+  .cal-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; }
+  .cal-grid label { margin-top:8px; }
+  .cal-grid input { padding:8px; }
+  @media(max-width:800px) { main { grid-template-columns:1fr; } }
+  @media print {
+    @page { size: letter portrait; margin:0; }
+    body { background:white; }
+    header, main > .panel:first-child, .preview-title, .screen-only { display:none !important; }
+    main { display:block; margin:0; padding:0; max-width:none; }
+    main > .panel:last-child { border:0; box-shadow:none; padding:0; margin:0; }
+    .preview-wrap { padding:0; background:white; overflow:visible; border-radius:0; }
+    .check { border:0; margin:0; }
+    .check:before { display:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Personal Check Printer</h1>
+  <p>Type the details, line them up with your check, and print the text directly onto your check stock.</p>
+</header>
+<main>
+  <section class="panel">
+    <h2>Check details</h2>
+    <label for="payee">Pay to the order of</label>
+    <input id="payee" autocomplete="off" placeholder="Person or business name">
+    <div class="two">
+      <div><label for="amount">Amount ($)</label><input id="amount" inputmode="decimal" placeholder="125.50"></div>
+      <div><label for="date">Date</label><input id="date" type="text" placeholder="MM/DD/YYYY"></div>
+    </div>
+    <label for="memo">Memo (optional)</label>
+    <input id="memo" autocomplete="off" placeholder="What the payment is for">
+    <div class="actions">
+      <button id="printBtn" type="button">Print check</button>
+      <button class="secondary" id="clearBtn" type="button">Clear fields</button>
+    </div>
+    <p class="note">The app converts the numeric amount into words automatically. The date starts as today's date; you can change it.</p>
+    <div class="warning"><strong>Important:</strong> This app only prints the payee, date, amount, and memo. It does not create a check, access your bank, or print your signature, account number, or routing number. Use genuine checks issued by your bank.</div>
+    <details>
+      <summary>Printer alignment settings</summary>
+      <p class="note">Check layouts and printer feeds vary. Adjust these values in inches, then print a test on plain paper. Hold it behind a check against a light to compare alignment. Positive left/top moves text right/down.</p>
+      <div class="cal-grid">
+        <div><label for="shiftX">Move all text left/right</label><input id="shiftX" type="number" step="0.01" value="0"></div>
+        <div><label for="shiftY">Move all text up/down</label><input id="shiftY" type="number" step="0.01" value="0"></div>
+        <div><label for="payeeX">Payee left/right</label><input id="payeeX" type="number" step="0.01" value="0"></div>
+        <div><label for="payeeY">Payee up/down</label><input id="payeeY" type="number" step="0.01" value="0"></div>
+        <div><label for="amountX">Numeric amount left/right</label><input id="amountX" type="number" step="0.01" value="0"></div>
+        <div><label for="amountY">Numeric amount up/down</label><input id="amountY" type="number" step="0.01" value="0"></div>
+        <div><label for="wordsX">Amount in words left/right</label><input id="wordsX" type="number" step="0.01" value="0"></div>
+        <div><label for="wordsY">Amount in words up/down</label><input id="wordsY" type="number" step="0.01" value="0"></div>
+        <div><label for="memoX">Memo left/right</label><input id="memoX" type="number" step="0.01" value="0"></div>
+        <div><label for="memoY">Memo up/down</label><input id="memoY" type="number" step="0.01" value="0"></div>
+      </div>
+      <div class="actions">
+        <button class="secondary" id="resetBtn" type="button">Reset alignment</button>
+        <button class="secondary" id="saveSettingsBtn" type="button">Save alignment settings</button>
+      </div>
+      <p class="note" id="saveStatus" aria-live="polite">Alignment settings can be saved in this browser and restored next time.</p>
+    </details>
+  </section>
+
+  <section class="panel">
+    <div class="preview-title"><h2>Check preview</h2><span>Standard 6 × 2.75 inch check area</span></div>
+    <div class="preview-wrap">
+      <div class="check" id="check">
+        <div class="field" id="pDate"></div>
+        <div class="field" id="pPayee"></div>
+        <div class="field" id="pNumeric"></div>
+        <div class="field" id="pWords"></div>
+        <div class="field" id="pMemo"></div>
+      </div>
+    </div>
+    <p class="note screen-only">The preview is a positioning guide, not a replica of your bank's check design. Only the typed information is printed; the check's preprinted design remains visible.</p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const fields = ["payee","amount","date","memo"];
+const positions = {
+  pDate:{x:0,y:0,baseX:0,baseY:0}, pPayee:{x:0,y:0,baseX:1.05,baseY:.82},
+  pNumeric:{x:0,y:0,baseX:0,baseY:0}, pWords:{x:0,y:0,baseX:.42,baseY:1.28},
+  pMemo:{x:0,y:0,baseX:.8,baseY:2.08}
+};
+function numberToWords(n) {
+  const ones=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"];
+  const tens=["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"];
+  function under1000(v) {
+    let s="";
+    if(v>=100){s=ones[Math.floor(v/100)]+" hundred";v%=100;if(v)s+=" ";}
+    if(v>=20){s+=tens[Math.floor(v/10)];if(v%10)s+="-"+ones[v%10];}
+    else if(v>0||!s)s+=ones[v];
+    return s;
+  }
+  function whole(v) {
+    if(v<1000)return under1000(v);
+    if(v<1000000)return under1000(Math.floor(v/1000))+" thousand"+(v%1000?" "+under1000(v%1000):"");
+    if(v<1000000000)return under1000(Math.floor(v/1000000))+" million"+(v%1000000?" "+whole(v%1000000):"");
+    return String(v);
+  }
+  const dollars=Math.floor(n), cents=Math.round((n-dollars)*100);
+  return (whole(dollars)+" and "+String(cents).padStart(2,"0")+"/100").toUpperCase()+" DOLLARS";
+}
+function parsedAmount() {
+  const raw=$("amount").value.trim().replace(/[$,\s]/g,"");
+  if(!raw) return null;
+  if(!/^\d+(\.\d{0,2})?$/.test(raw)) return NaN;
+  const v=Number(raw);
+  return Number.isFinite(v)&&v>=0&&v<=999999999 ? Math.round(v*100)/100 : NaN;
+}
+function update() {
+  $("pDate").textContent=$("date").value;
+  $("pPayee").textContent=$("payee").value;
+  $("pMemo").textContent=$("memo").value ? "MEMO: "+$("memo").value : "";
+  const n=parsedAmount();
+  $("pNumeric").textContent=n===null||Number.isNaN(n)?"":n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  $("pWords").textContent=n===null||Number.isNaN(n)?"":numberToWords(n);
+  applyPositions();
+}
+function val(id){return Number($(id).value)||0;}
+function applyPositions(){
+  const sx=val("shiftX"), sy=val("shiftY");
+  const map={
+    pDate:[5.0+sx,.38+sy], pPayee:[1.05+sx+val("payeeX"),.82+sy+val("payeeY")],
+    pNumeric:[4.85+sx+val("amountX"),.82+sy+val("amountY")],
+    pWords:[.42+sx+val("wordsX"),1.28+sy+val("wordsY")], pMemo:[.8+sx+val("memoX"),2.08+sy+val("memoY")]
+  };
+  for(const [id,[x,y]] of Object.entries(map)){
+    $(id).style.left=x+"in"; $(id).style.top=y+"in";
+    if(id==="pDate") {$(id).style.left="auto";$(id).style.right=(.35-sx)+"in";}
+    if(id==="pNumeric") {$(id).style.left="auto";$(id).style.right=(.35-sx-val("amountX"))+"in";}
+  }
+}
+fields.forEach(id=>$(id).addEventListener("input",update));
+const alignmentIds = ["shiftX","shiftY","payeeX","payeeY","amountX","amountY","wordsX","wordsY","memoX","memoY"];
+alignmentIds.forEach(id=>$(id).addEventListener("input",update));
+$("date").value=new Date().toLocaleDateString("en-US");
+
+// Save only printer alignment preferences in this browser.
+// Payment details (payee, amount, date and memo) are deliberately not persisted.
+const ALIGNMENT_STORAGE_KEY = "personalCheckPrinterAlignment_v2";
+function saveAlignment() {
+  const settings = {};
+  alignmentIds.forEach(id => settings[id] = $(id).value);
+  try {
+    localStorage.setItem(ALIGNMENT_STORAGE_KEY, JSON.stringify(settings));
+    $("saveStatus").textContent = "Alignment settings saved in this browser.";
+  } catch (e) {
+    $("saveStatus").textContent = "Could not save settings in this browser. They will apply until you close this page.";
+  }
+}
+function loadAlignment() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ALIGNMENT_STORAGE_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      alignmentIds.forEach(id => {
+        if (saved[id] !== undefined && Number.isFinite(Number(saved[id]))) $(id).value = saved[id];
+      });
+      $("saveStatus").textContent = "Saved alignment settings restored.";
+    }
+  } catch (e) {
+    $("saveStatus").textContent = "Saved settings could not be read; using default alignment.";
+  }
+}
+loadAlignment();
+$("saveSettingsBtn").addEventListener("click", saveAlignment);
+$("printBtn").addEventListener("click",()=>{
+  const n=parsedAmount();
+  if(!$("payee").value.trim()){alert("Enter the payee name first.");$("payee").focus();return;}
+  if(n===null||Number.isNaN(n)){alert("Enter a valid amount, such as 125.50.");$("amount").focus();return;}
+  if(!/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test($("date").value.trim())){alert("Enter the date as MM/DD/YYYY.");$("date").focus();return;}
+  window.print();
+});
+$("clearBtn").addEventListener("click",()=>{fields.forEach(id=>$(id).value="");$("date").value=new Date().toLocaleDateString("en-US");update();});
+$("resetBtn").addEventListener("click",()=>{alignmentIds.forEach(id=>$(id).value="0");saveAlignment();update();});
+update();
+</script>
+</body>
+</html>

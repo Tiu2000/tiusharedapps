@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Personal Check Printer Pro</title>
+<style>
+  :root {
+    --ink: #172033;
+    --blue: #2457a7;
+    --blue-dark: #172b4d;
+    --line: #d7deea;
+    --paper: #ffffff;
+    --muted: #5b6475;
+    --bg: #f3f5f9;
+    --danger: #b42318;
+    --ok: #067647;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    overscroll-behavior-y: contain;
+  }
+
+  header {
+    background: var(--blue-dark);
+    color: #fff;
+    padding: 16px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  header h1 { margin: 0 0 4px; font-size: 1.35rem; }
+  header p { margin: 0; color: #dce6f7; font-size: 0.9rem; }
+  .badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.14);
+    color: #e6eefc;
+    white-space: nowrap;
+  }
+
+  main {
+    max-width: 1180px;
+    margin: 18px auto;
+    padding: 0 14px calc(36px + env(safe-area-inset-bottom, 0px));
+    display: grid;
+    grid-template-columns: minmax(300px, 410px) 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+
+  .panel {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 2px 10px rgba(23, 32, 51, 0.05);
+  }
+
+  h2 { margin: 0 0 12px; font-size: 1.05rem; }
+  h3 { margin: 14px 0 8px; font-size: 0.92rem; color: #263654; }
+
+  label {
+    display: block;
+    font-size: 0.84rem;
+    font-weight: 700;
+    margin: 10px 0 4px;
+  }
+
+  input[type="text"], input[type="number"], input[type="date"], select {
+    width: 100%;
+    min-height: 40px;
+    border: 1px solid #bfc9d8;
+    border-radius: 7px;
+    padding: 8px 10px;
+    font: inherit;
+    font-size: 0.94rem;
+    color: var(--ink);
+    background: #fff;
+  }
+  input:focus, select:focus {
+    outline: 2px solid #8bb5f3;
+    border-color: var(--blue);
+  }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+  .date-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  button {
+    min-height: 40px;
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    background: var(--blue);
+    color: #fff;
+    touch-action: manipulation;
+  }
+  button.secondary { background: #e9eef7; color: #1b3155; }
+  button.ghost { background: #f6f8fc; color: #2b3d5c; border: 1px solid #d2dbea; }
+  button.small { min-height: 34px; padding: 6px 10px; font-size: 0.8rem; }
+  button:hover { filter: brightness(0.96); }
+  button:active { transform: translateY(1px); }
+
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 0.84rem;
+    cursor: pointer;
+    user-select: none;
+  }
+  .check-row input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--blue);
+  }
+
+  .note { color: var(--muted); font-size: 0.81rem; line-height: 1.42; margin: 8px 0 0; }
+  .warning {
+    background: #fff8e7;
+    border: 1px solid #f0d48b;
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-size: 0.81rem;
+    line-height: 1.42;
+    margin-top: 12px;
+  }
+  .alert-banner {
+    display: none;
+    background: #fef3f2;
+    border: 1px solid #fecdca;
+    color: var(--danger);
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-size: 0.81rem;
+    margin-bottom: 10px;
+    font-weight: 700;
+  }
+  .alert-banner.show { display: block; }
+
+  details {
+    margin-top: 14px;
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.92rem;
+    padding: 4px 0;
+    user-select: none;
+  }
+
+  .cal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .cal-grid label { margin-top: 6px; font-size: 0.79rem; }
+  .cal-grid input { min-height: 36px; padding: 6px 8px; font-size: 0.88rem; }
+
+  /* Nudge Pad */
+  .nudge-box {
+    background: #f7f9fc;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 10px;
+    margin-top: 8px;
+  }
+  .nudge-controls {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    align-items: center;
+  }
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(3, 36px);
+    gap: 4px;
+    justify-content: center;
+  }
+  .dpad button {
+    min-height: 36px;
+    padding: 0;
+    font-size: 0.95rem;
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid #c3cede;
+  }
+  .dpad button:hover { background: #eaf0fa; }
+  .dpad .center-dot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  /* Preview Area */
+  .preview-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .preview-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .preview-wrap {
+    overflow: auto;
+    padding: 16px;
+    background: #e8ecf3;
+    border-radius: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .check {
+    position: relative;
+    width: 6in;
+    height: 2.75in;
+    min-width: 6in;
+    min-height: 2.75in;
+    background: var(--paper);
+    border: 1px solid #9aa6b8;
+    box-shadow: 0 4px 14px rgba(16, 24, 40, 0.12);
+    color: #111;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .check.voucher {
+    width: 8in;
+    min-width: 8in;
+  }
+
+  /* Screen-only Wireframe Guide Overlay */
+  .guide-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+  }
+  .check.hide-guides .guide-layer { opacity: 0; }
+
+  .g-banner {
+    position: absolute;
+    top: 4px;
+    left: 8px;
+    font-size: 7.5px;
+    letter-spacing: 0.4px;
+    color: #8c98ab;
+    font-weight: 700;
+  }
+  .g-line {
+    position: absolute;
+    border-bottom: 1px solid #c5d0e0;
+    font-size: 7px;
+    color: #7b889c;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+  #gDateLine { top: 0.63in; left: 3.92in; width: 1.85in; }
+  #gDateLine span { position: relative; top: -9px; }
+
+  #gPayeeLine { top: 1.07in; left: 0.35in; width: 4.30in; }
+  #gPayeeLine span { display: inline-block; width: 0.72in; line-height: 1.05; position: relative; top: -4px; }
+
+  #gDollarBox {
+    position: absolute;
+    top: 0.83in;
+    left: 4.78in;
+    width: 1.00in;
+    height: 0.25in;
+    border: 1px solid #c5d0e0;
+    background: rgba(240, 244, 250, 0.55);
+  }
+  #gDollarBox:before {
+    content: "$";
+    position: absolute;
+    left: -11px;
+    top: 3px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #6b788e;
+  }
+
+  #gWordsLine { top: 1.52in; left: 0.35in; width: 4.55in; }
+  #gWordsLine:after {
+    content: "DOLLARS";
+    position: absolute;
+    right: -46px;
+    top: -8px;
+    font-size: 7.5px;
+    font-weight: 700;
+    color: #7b889c;
+  }
+
+  #gMemoLine { top: 2.21in; left: 0.35in; width: 2.75in; }
+  #gMemoLine span { position: relative; top: -8px; }
+
+  #gSigLine { top: 2.21in; left: 3.35in; width: 2.42in; }
+  #gSigLine span { position: relative; top: -8px; font-style: italic; }
+
+  #gMicrZone {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 0.42in;
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba(217, 45, 32, 0.05),
+      rgba(217, 45, 32, 0.05) 6px,
+      rgba(217, 45, 32, 0.11) 6px,
+      rgba(217, 45, 32, 0.11) 12px
+    );
+    border-top: 1px dashed rgba(217, 45, 32, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 7.5px;
+    font-weight: 700;
+    color: #b42318;
+    letter-spacing: 0.5px;
+  }
+
+  /* Optional Ephemeral Background Image */
+  #bgPhoto {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    opacity: 0.45;
+    pointer-events: none;
+    display: none;
+  }
+
+  /* Calibration Grid Layer (Used for Plain Paper Ruler Test) */
+  .cal-grid-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, rgba(36, 87, 167, 0.22) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(36, 87, 167, 0.22) 1px, transparent 1px),
+      linear-gradient(to right, rgba(36, 87, 167, 0.48) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(36, 87, 167, 0.48) 1px, transparent 1px);
+    background-size: 0.1in 0.1in, 0.1in 0.1in, 0.5in 0.5in, 0.5in 0.5in;
+  }
+  .check.calibration-mode .cal-grid-overlay { display: block; }
+  .check.calibration-mode .field {
+    outline: 1px dashed #2457a7;
+    background: rgba(36, 87, 167, 0.06);
+  }
+  .check.calibration-mode .field:before {
+    content: "+";
+    position: absolute;
+    left: -4px;
+    top: -7px;
+    color: #d92d20;
+    font-family: Arial, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  /* Printable Text Fields */
+  .field {
+    position: absolute;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: clip;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 11.5pt;
+    line-height: 1.15;
+    color: #111111;
+    padding: 1px 2px;
+    border-radius: 3px;
+    cursor: grab;
+    touch-action: none;
+    z-index: 2;
+  }
+  .check.locked .field { cursor: default; }
+  .field:hover { outline: 1px dashed #6b93d6; }
+  .check.locked .field:hover { outline: none; }
+  .field.selected { outline: 1.5px solid #2457a7; background: rgba(36, 87, 167, 0.06); }
+  .field.dragging { cursor: grabbing; outline: 1.5px solid #067647; background: rgba(6, 118, 71, 0.08); }
+  .field.warn-overlap { outline: 1.5px solid #d92d20 !important; background: rgba(217, 45, 32, 0.08); }
+
+  #pDate    { top: 0.44in; left: 4.30in; width: 1.45in; }
+  #pPayee   { top: 0.88in; left: 1.08in; width: 3.55in; }
+  #pNumeric { top: 0.88in; left: 4.82in; width: 0.94in; text-align: left; }
+  #pWords   { top: 1.32in; left: 0.38in; width: 4.48in; }
+  #pMemo    { top: 2.02in; left: 0.82in; width: 2.25in; font-size: 9.5pt; }
+
+  .legend-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .pill-btn {
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    border-radius: 999px;
+    background: #eef2f8;
+    color: #1e3254;
+    border: 1px solid #cfd9e8;
+  }
+  .pill-btn.active {
+    background: var(--blue);
+    color: #fff;
+    border-color: var(--blue);
+  }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .preview-wrap { justify-content: flex-start; }
+  }
+
+  @media (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
+    header { padding: 8px 14px; }
+    header h1 { font-size: 1.05rem; }
+    header p { display: none; }
+    main { grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px auto; }
+  }
+
+  /* PRINT STYLES: Exact physical inches, zero UI chrome */
+  @media print {
+    @page { size: letter portrait; margin: 0; }
+    html, body {
+      width: 8.5in;
+      height: 11in;
+      background: #fff !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: visible !important;
+    }
+    header,
+    main > .panel:first-child,
+    .preview-header,
+    .preview-toolbar,
+    .legend-pills,
+    .screen-only,
+    .guide-layer,
+    #bgPhoto,
+    .alert-banner {
+      display: none !important;
+    }
+    main {
+      display: block !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      max-width: none !important;
+    }
+    main > .panel:last-child {
+      border: 0 !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      background: transparent !important;
+    }
+    .preview-wrap {
+      display: block !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      background: transparent !important;
+      overflow: visible !important;
+    }
+    .check {
+      position: fixed !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      margin: 0 !important;
+    }
+    .field {
+      outline: none !important;
+      background: transparent !important;
+      padding: 0 !important;
+    }
+    .check.calibration-mode .cal-grid-overlay {
+      display: block !important;
+    }
+    .check.calibration-mode .field:before {
+      display: inline !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Personal Check Printer Pro</h1>
+    <p>Align visually on screen, test on plain paper, and print cleanly onto pre-printed check stock.</p>
+  </div>
+  <span class="badge">TIU</span>
+</header>
+
+<main>
+  <!-- LEFT PANEL: Check Details & Calibration -->
+  <section class="panel">
+    <h2>1. Check Details</h2>
+
+    <label for="payee">Pay to the order of</label>
+    <input id="payee" type="text" autocomplete="off" placeholder="Person or business name">
+
+    <div class="two">
+      <div>
+        <label for="amount">Amount ($)</label>
+        <input id="amount" type="text" inputmode="decimal" placeholder="125.50">
+      </div>
+      <div>
+        <label for="date">Date (MM/DD/YYYY)</label>
+        <div class="date-row">
+          <input id="date" type="text" autocomplete="off" placeholder="MM/DD/YYYY">
+          <button type="button" class="secondary small" id="todayBtn" title="Set to today">Today</button>
+        </div>
+      </div>
+    </div>
+
+    <label for="memo">Memo (optional)</label>
+    <input id="memo" type="text" autocomplete="off" placeholder="What this payment is for">
+
+    <div class="actions">
+      <button id="printBtn" type="button">Print Check</button>
+      <button class="secondary" id="calTestBtn" type="button">Print Calibration Grid</button>
+      <button class="ghost" id="clearBtn" type="button">Clear</button>
+    </div>
+
+    <p class="note">Dollar amounts automatically convert into legal words. Payment details are never saved in browser storage.</p>
+
+    <!-- Paper Tray & Formatting Options -->
+    <details open>
+      <summary>2. Check Stock &amp; Paper Feed</summary>
+      <label for="stockPreset">Check Layout &amp; Tray Position</label>
+      <select id="stockPreset">
+        <option value="single-left">Single Wallet Check (6" × 2.75") — Top-Left Tray</option>
+        <option value="single-center">Single Wallet Check (6" × 2.75") — Top-Center Tray</option>
+        <option value="single-right">Single Wallet Check (6" × 2.75") — Top-Right Tray</option>
+        <option value="three-top">3-Per-Page Personal Sheet — Top Check</option>
+        <option value="three-mid">3-Per-Page Personal Sheet — Middle Check</option>
+        <option value="three-bot">3-Per-Page Personal Sheet — Bottom Check</option>
+        <option value="voucher-top">Top-Voucher Sheet (8" × 2.75") — Top Check</option>
+      </select>
+
+      <div class="two">
+        <div>
+          <label for="feedRotation">Printer Feed Orientation</label>
+          <select id="feedRotation">
+            <option value="0">Standard Horizontal (0°)</option>
+            <option value="90-left">Sideways Bypass — Left Edge (90°)</option>
+            <option value="90-center">Sideways Bypass — Center Tray (90°)</option>
+          </select>
+        </div>
+        <div>
+          <label for="fontFamily">Check Font</label>
+          <select id="fontFamily">
+            <option value="'Courier New', Courier, monospace">Courier New (Classic)</option>
+            <option value="Arial, Helvetica, sans-serif">Arial (Clean Sans)</option>
+            <option value="'Times New Roman', Times, serif">Times New Roman</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="two">
+        <div>
+          <label for="fontSize">Font Size (pt)</label>
+          <select id="fontSize">
+            <option value="10">10 pt</option>
+            <option value="11">11 pt</option>
+            <option value="11.5" selected>11.5 pt (Default)</option>
+            <option value="12">12 pt</option>
+            <option value="12.5">12.5 pt</option>
+          </select>
+        </div>
+        <div style="padding-top: 22px;">
+          <label class="check-row"><input type="checkbox" id="optSecurityDashes" checked> Fill words line with <code>---</code></label>
+        </div>
+      </div>
+
+      <div class="two">
+        <label class="check-row"><input type="checkbox" id="optStarPrefix" checked> Prefix amount with <code>**</code></label>
+        <label class="check-row"><input type="checkbox" id="optUpperPayee"> UPPERCASE payee</label>
+      </div>
+    </details>
+
+    <!-- Fine Alignment Calibration -->
+    <details>
+      <summary>3. Fine Alignment Offsets (Inches)</summary>
+      <p class="note">Drag fields directly on the preview, use the nudge pad, or enter offsets in inches (+X = right, +Y = down).</p>
+
+      <div class="nudge-box">
+        <div class="nudge-controls">
+          <div>
+            <label for="nudgeTarget" style="margin-top:0;">Selected Target</label>
+            <select id="nudgeTarget">
+              <option value="all">All Fields Together</option>
+              <option value="date">Date</option>
+              <option value="payee">Payee</option>
+              <option value="amount">Numeric Amount ($)</option>
+              <option value="words">Amount in Words</option>
+              <option value="memo">Memo</option>
+            </select>
+            <label for="nudgeStep" style="margin-top:6px;">Step Size</label>
+            <select id="nudgeStep">
+              <option value="0.01" selected>0.01" (Fine)</option>
+              <option value="0.03">0.03" (Medium)</option>
+              <option value="0.05">0.05" (Coarse)</option>
+            </select>
+          </div>
+          <div class="dpad" aria-label="Directional Nudge Controls">
+            <span></span>
+            <button type="button" data-dx="0" data-dy="-1" title="Nudge Up">▲</button>
+            <span></span>
+            <button type="button" data-dx="-1" data-dy="0" title="Nudge Left">◀</button>
+            <span class="center-dot">MOVE</span>
+            <button type="button" data-dx="1" data-dy="0" title="Nudge Right">▶</button>
+            <span></span>
+            <button type="button" data-dx="0" data-dy="1" title="Nudge Down">▼</button>
+            <span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cal-grid">
+        <div><label for="shiftX">Global X (L/R)</label><input id="shiftX" type="number" step="0.01" value="0"></div>
+        <div><label for="shiftY">Global Y (U/D)</label><input id="shiftY" type="number" step="0.01" value="0"></div>
+        <div><label for="dateX">Date X (L/R)</label><input id="dateX" type="number" step="0.01" value="0"></div>
+        <div><label for="dateY">Date Y (U/D)</label><input id="dateY" type="number" step="0.01" value="0"></div>
+        <div><label for="payeeX">Payee X (L/R)</label><input id="payeeX" type="number" step="0.01" value="0"></div>
+        <div><label for="payeeY">Payee Y (U/D)</label><input id="payeeY" type="number" step="0.01" value="0"></div>
+        <div><label for="amountX">Amount X (L/R)</label><input id="amountX" type="number" step="0.01" value="0"></div>
+        <div><label for="amountY">Amount Y (U/D)</label><input id="amountY" type="number" step="0.01" value="0"></div>
+        <div><label for="wordsX">Words X (L/R)</label><input id="wordsX" type="number" step="0.01" value="0"></div>
+        <div><label for="wordsY">Words Y (U/D)</label><input id="wordsY" type="number" step="0.01" value="0"></div>
+        <div><label for="memoX">Memo X (L/R)</label><input id="memoX" type="number" step="0.01" value="0"></div>
+        <div><label for="memoY">Memo Y (U/D)</label><input id="memoY" type="number" step="0.01" value="0"></div>
+      </div>
+
+      <div class="actions">
+        <button class="secondary small" id="saveSettingsBtn" type="button">Save Offsets</button>
+        <button class="ghost small" id="resetBtn" type="button">Reset</button>
+        <button class="ghost small" id="exportBtn" type="button">Export JSON</button>
+        <button class="ghost small" id="importBtn" type="button">Import JSON</button>
+        <input id="importFile" type="file" accept=".json" style="display:none;">
+      </div>
+      <p class="note" id="saveStatus" aria-live="polite">Offsets can be saved locally in this browser.</p>
+    </details>
+
+    <div class="warning">
+      <strong>Important:</strong> Only the Date, Payee, Amount, and Memo are printed onto genuine pre-printed checks issued by your bank. Always test on plain paper first and sign by hand.
+    </div>
+  </section>
+
+  <!-- RIGHT PANEL: Interactive Live Check Preview -->
+  <section class="panel">
+    <div class="preview-header">
+      <h2 style="margin:0;">Live Check Alignment Preview</h2>
+      <span class="note" id="dimLabel" style="margin:0;">6.00" × 2.75" Personal Check</span>
+    </div>
+
+    <div class="alert-banner" id="collisionWarn"></div>
+
+    <div class="preview-toolbar screen-only">
+      <label class="check-row" style="margin:0;"><input type="checkbox" id="toggleGuides" checked> Show layout wireframe</label>
+      <label class="check-row" style="margin:0;"><input type="checkbox" id="toggleLock"> Lock field dragging</label>
+      <button type="button" class="ghost small" id="uploadPhotoBtn">Overlay Check Photo</button>
+      <button type="button" class="ghost small" id="clearPhotoBtn" style="display:none;">Remove Photo</button>
+      <input id="photoInput" type="file" accept="image/*" style="display:none;">
+    </div>
+
+    <div class="preview-toolbar screen-only" id="photoControls" style="display:none;">
+      <label style="margin:0; font-size:0.78rem;">Photo Opacity:
+        <input type="range" id="photoOpacity" min="0.1" max="0.9" step="0.05" value="0.45" style="width:110px; vertical-align:middle;">
+      </label>
+    </div>
+
+    <div class="preview-wrap">
+      <div class="check" id="check">
+        <img id="bgPhoto" alt="Temporary check reference overlay">
+
+        <!-- Screen-Only Layout Guide Wireframe -->
+        <div class="guide-layer" aria-hidden="true">
+          <div class="g-banner">SCREEN ALIGNMENT GUIDE — DOES NOT PRINT</div>
+          <div class="g-line" id="gDateLine"><span>DATE</span></div>
+          <div class="g-line" id="gPayeeLine"><span>PAY TO THE ORDER OF</span></div>
+          <div id="gDollarBox"></div>
+          <div class="g-line" id="gWordsLine"></div>
+          <div class="g-line" id="gMemoLine"><span>MEMO</span></div>
+          <div class="g-line" id="gSigLine"><span>AUTHORIZED SIGNATURE</span></div>
+          <div id="gMicrZone">MICR ROUTING / ACCOUNT ZONE — KEEP CLEAR</div>
+        </div>
+
+        <!-- Calibration Ruler Grid (Prints only when Print Calibration Grid is clicked) -->
+        <div class="cal-grid-overlay" aria-hidden="true"></div>
+
+        <!-- Printable Text Fields -->
+        <div class="field" id="pDate" data-target="date" title="Drag to adjust Date position"></div>
+        <div class="field" id="pPayee" data-target="payee" title="Drag to adjust Payee position"></div>
+        <div class="field" id="pNumeric" data-target="amount" title="Drag to adjust Numeric Amount position"></div>
+        <div class="field" id="pWords" data-target="words" title="Drag to adjust Written Amount position"></div>
+        <div class="field" id="pMemo" data-target="memo" title="Drag to adjust Memo position"></div>
+      </div>
+    </div>
+
+    <div class="legend-pills screen-only">
+      <button type="button" class="pill-btn active" data-select="all">All Fields</button>
+      <button type="button" class="pill-btn" data-select="date">Date</button>
+      <button type="button" class="pill-btn" data-select="payee">Payee</button>
+      <button type="button" class="pill-btn" data-select="amount">Amount ($)</button>
+      <button type="button" class="pill-btn" data-select="words">Words</button>
+      <button type="button" class="pill-btn" data-select="memo">Memo</button>
+    </div>
+
+    <p class="note screen-only">
+      <strong>Tip:</strong> Click <em>Print Calibration Grid</em> on plain paper first. Hold the printed grid behind a real check up to a light to read exact <code>0.01"</code> offsets, then save your settings.
+    </p>
+
+    <style id="dynamicPrintStyle"></style>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  const BASE = {
+    date:   { el: "pDate",    x: 4.30, y: 0.44, w: 1.45 },
+    payee:  { el: "pPayee",   x: 1.08, y: 0.88, w: 3.55 },
+    amount: { el: "pNumeric", x: 4.82, y: 0.88, w: 0.94 },
+    words:  { el: "pWords",   x: 0.38, y: 1.32, w: 4.48 },
+    memo:   { el: "pMemo",    x: 0.82, y: 2.02, w: 2.25 }
+  };
+
+  const alignmentIds = [
+    "shiftX", "shiftY",
+    "dateX", "dateY",
+    "payeeX", "payeeY",
+    "amountX", "amountY",
+    "wordsX", "wordsY",
+    "memoX", "memoY"
+  ];
+
+  const settingIds = [
+    ...alignmentIds,
+    "stockPreset", "feedRotation", "fontFamily", "fontSize",
+    "optSecurityDashes", "optStarPrefix", "optUpperPayee"
+  ];
+
+  function numberToWords(n) {
+    const ones = [
+      "zero","one","two","three","four","five","six","seven","eight","nine",
+      "ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen",
+      "seventeen","eighteen","nineteen"
+    ];
+    const tens = ["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"];
+
+    function under1000(v) {
+      let s = "";
+      if (v >= 100) {
+        s = ones[Math.floor(v / 100)] + " hundred";
+        v %= 100;
+        if (v) s += " ";
+      }
+      if (v >= 20) {
+        s += tens[Math.floor(v / 10)];
+        if (v % 10) s += "-" + ones[v % 10];
+      } else if (v > 0 || !s) {
+        s += ones[v];
+      }
+      return s;
+    }
+
+    function whole(v) {
+      if (v < 1000) return under1000(v);
+      if (v < 1000000) {
+        return under1000(Math.floor(v / 1000)) + " thousand" + (v % 1000 ? " " + under1000(v % 1000) : "");
+      }
+      if (v < 1000000000) {
+        return under1000(Math.floor(v / 1000000)) + " million" + (v % 1000000 ? " " + whole(v % 1000000) : "");
+      }
+      return String(v);
+    }
+
+    const totalCents = Math.round(n * 100);
+    const dollars = Math.floor(totalCents / 100);
+    const cents = totalCents % 100;
+    let text = (whole(dollars) + " and " + String(cents).padStart(2, "0") + "/100").toUpperCase();
+    if ($("optSecurityDashes").checked) {
+      text += " " + "-".repeat(48);
+    }
+    return text;
+  }
+
+  function parsedAmount() {
+    const raw = $("amount").value.trim().replace(/[$,\s]/g, "");
+    if (!raw) return null;
+    if (!/^\d+(\.\d{0,2})?$/.test(raw)) return NaN;
+    const v = Number(raw);
+    return Number.isFinite(v) && v > 0 && v <= 999999999 ? Math.round(v * 100) / 100 : NaN;
+  }
+
+  function numVal(id) {
+    const v = parseFloat($(id).value);
+    return Number.isFinite(v) ? v : 0;
+  }
+
+  function round2(v) {
+    return Math.round(v * 100) / 100;
+  }
+
+  function updatePrintPlacementCSS() {
+    const preset = $("stockPreset").value;
+    const rot = $("feedRotation").value;
+    const isVoucher = preset === "voucher-top";
+    $("check").classList.toggle("voucher", isVoucher);
+    $("dimLabel").textContent = isVoucher ? '8.00" × 2.75" Top-Voucher Check' : '6.00" × 2.75" Personal Check';
+
+    let leftIn = 0;
+    let topIn = 0;
+    if (preset === "single-center") { leftIn = 1.25; topIn = 0; }
+    else if (preset === "single-right") { leftIn = 2.50; topIn = 0; }
+    else if (preset === "three-top") { leftIn = 1.25; topIn = 0.25; }
+    else if (preset === "three-mid") { leftIn = 1.25; topIn = 3.00; }
+    else if (preset === "three-bot") { leftIn = 1.25; topIn = 5.75; }
+    else if (preset === "voucher-top") { leftIn = 0.25; topIn = 0.45; }
+
+    let css = "";
+    if (rot === "0") {
+      css = `@media print { .check { left: ${leftIn}in !important; top: ${topIn}in !important; transform: none !important; } }`;
+    } else if (rot === "90-left") {
+      css = `@media print { .check { left: 0in !important; top: 0in !important; transform-origin: top left !important; transform: translate(2.75in, 0in) rotate(90deg) !important; } }`;
+    } else if (rot === "90-center") {
+      css = `@media print { .check { left: 0in !important; top: 0in !important; transform-origin: top left !important; transform: translate(5.625in, 0in) rotate(90deg) !important; } }`;
+    }
+    $("dynamicPrintStyle").textContent = css;
+  }
+
+  function checkBoundaries() {
+    const warnings = [];
+    const checkH = 2.75;
+    const micrTop = 2.33;
+
+    for (const [key, cfg] of Object.entries(BASE)) {
+      const el = $(cfg.el);
+      el.classList.remove("warn-overlap");
+      const topIn = parseFloat(el.style.top) || cfg.y;
+      const leftIn = parseFloat(el.style.left) || cfg.x;
+
+      if (topIn + 0.18 > micrTop && el.textContent.trim()) {
+        el.classList.add("warn-overlap");
+        warnings.push(`${key.toUpperCase()} is entering the bottom MICR routing zone.`);
+      } else if (topIn < 0.05 || leftIn < 0.05 || topIn > checkH - 0.1) {
+        el.classList.add("warn-overlap");
+        warnings.push(`${key.toUpperCase()} is near or outside the check edge.`);
+      }
+    }
+
+    const banner = $("collisionWarn");
+    if (warnings.length) {
+      banner.textContent = "Alignment warning: " + warnings[0];
+      banner.classList.add("show");
+    } else {
+      banner.classList.remove("show");
+    }
+  }
+
+  function applyPositions() {
+    const sx = numVal("shiftX");
+    const sy = numVal("shiftY");
+    const fontFam = $("fontFamily").value;
+    const fontPt = parseFloat($("fontSize").value) || 11.5;
+
+    for (const [key, cfg] of Object.entries(BASE)) {
+      const el = $(cfg.el);
+      const x = round2(cfg.x + sx + numVal(key + "X"));
+      const y = round2(cfg.y + sy + numVal(key + "Y"));
+      el.style.left = x + "in";
+      el.style.top = y + "in";
+      el.style.fontFamily = fontFam;
+      el.style.fontSize = (key === "memo" ? Math.max(8.5, fontPt - 2) : fontPt) + "pt";
+    }
+    checkBoundaries();
+  }
+
+  function update(calibrationSample = false) {
+    const dateStr = $("date").value.trim();
+    let payeeStr = $("payee").value.trim();
+    if ($("optUpperPayee").checked) payeeStr = payeeStr.toUpperCase();
+    const memoStr = $("memo").value.trim();
+    const n = parsedAmount();
+
+    if (calibrationSample) {
+      $("pDate").textContent = dateStr || "11/30/2026";
+      $("pPayee").textContent = payeeStr || "SAMPLE PAYEE NAME";
+      $("pNumeric").textContent = ($("optStarPrefix").checked ? "**" : "") + "125.50";
+      $("pWords").textContent = numberToWords(125.50);
+      $("pMemo").textContent = memoStr || "Sample Memo Line";
+    } else {
+      $("pDate").textContent = dateStr;
+      $("pPayee").textContent = payeeStr;
+      $("pMemo").textContent = memoStr;
+      if (n !== null && !Number.isNaN(n)) {
+        const formatted = n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        $("pNumeric").textContent = ($("optStarPrefix").checked ? "**" : "") + formatted;
+        $("pWords").textContent = numberToWords(n);
+      } else {
+        $("pNumeric").textContent = "";
+        $("pWords").textContent = "";
+      }
+    }
+
+    applyPositions();
+    updatePrintPlacementCSS();
+  }
+
+  // Selection highlight & Nudge Pad
+  function setSelectedTarget(target) {
+    $("nudgeTarget").value = target;
+    document.querySelectorAll(".pill-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.select === target);
+    });
+    document.querySelectorAll(".field").forEach(f => {
+      f.classList.toggle("selected", target === "all" ? false : f.dataset.target === target);
+    });
+  }
+
+  document.querySelectorAll(".pill-btn").forEach(btn => {
+    btn.addEventListener("click", () => setSelectedTarget(btn.dataset.select));
+  });
+  $("nudgeTarget").addEventListener("change", e => setSelectedTarget(e.target.value));
+
+  document.querySelectorAll(".dpad button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = $("nudgeTarget").value;
+      const step = parseFloat($("nudgeStep").value) || 0.01;
+      const dx = Number(btn.dataset.dx) * step;
+      const dy = Number(btn.dataset.dy) * step;
+      const xId = target === "all" ? "shiftX" : target + "X";
+      const yId = target === "all" ? "shiftY" : target + "Y";
+      $(xId).value = round2(numVal(xId) + dx).toFixed(2);
+      $(yId).value = round2(numVal(yId) + dy).toFixed(2);
+      update();
+    });
+  });
+
+  // Unified Pointer Dragging (Mouse + Touch)
+  let activeDrag = null;
+  document.querySelectorAll(".field").forEach(fieldEl => {
+    fieldEl.addEventListener("pointerdown", e => {
+      if ($("toggleLock").checked) return;
+      e.preventDefault();
+      const target = fieldEl.dataset.target;
+      setSelectedTarget(target);
+      fieldEl.setPointerCapture(e.pointerId);
+      fieldEl.classList.add("dragging");
+
+      const rect = $("check").getBoundingClientRect();
+      const checkWidthInches = $("stockPreset").value === "voucher-top" ? 8.0 : 6.0;
+      const pxPerInch = rect.width / checkWidthInches;
+
+      activeDrag = {
+        pointerId: e.pointerId,
+        target,
+        startX: e.clientX,
+        startY: e.clientY,
+        origOffsetX: numVal(target + "X"),
+        origOffsetY: numVal(target + "Y"),
+        pxPerInch,
+        el: fieldEl
+      };
+    });
+
+    fieldEl.addEventListener("pointermove", e => {
+      if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+      const dxIn = (e.clientX - activeDrag.startX) / activeDrag.pxPerInch;
+      const dyIn = (e.clientY - activeDrag.startY) / activeDrag.pxPerInch;
+      $(activeDrag.target + "X").value = round2(activeDrag.origOffsetX + dxIn).toFixed(2);
+      $(activeDrag.target + "Y").value = round2(activeDrag.origOffsetY + dyIn).toFixed(2);
+      update();
+    });
+
+    const stopDrag = e => {
+      if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+      activeDrag.el.classList.remove("dragging");
+      activeDrag = null;
+    };
+    fieldEl.addEventListener("pointerup", stopDrag);
+    fieldEl.addEventListener("pointercancel", stopDrag);
+  });
+
+  // Wireframe & Lock Toggles
+  $("toggleGuides").addEventListener("change", e => {
+    $("check").classList.toggle("hide-guides", !e.target.checked);
+  });
+  $("toggleLock").addEventListener("change", e => {
+    $("check").classList.toggle("locked", e.target.checked);
+  });
+
+  // Ephemeral Check Photo Overlay (Memory Only)
+  $("uploadPhotoBtn").addEventListener("click", () => $("photoInput").click());
+  $("photoInput").addEventListener("change", e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      $("bgPhoto").src = ev.target.result;
+      $("bgPhoto").style.display = "block";
+      $("photoControls").style.display = "flex";
+      $("clearPhotoBtn").style.display = "inline-block";
+    };
+    reader.readAsDataURL(file);
+  });
+  $("photoOpacity").addEventListener("input", e => {
+    $("bgPhoto").style.opacity = e.target.value;
+  });
+  $("clearPhotoBtn").addEventListener("click", () => {
+    $("bgPhoto").src = "";
+    $("bgPhoto").style.display = "none";
+    $("photoControls").style.display = "none";
+    $("clearPhotoBtn").style.display = "none";
+    $("photoInput").value = "";
+  });
+
+  // Persistence for Printer Offsets Only (Never Payment Details)
+  const STORAGE_KEY = "personalCheckPrinterPro_v1";
+
+  function saveSettings() {
+    const data = {};
+    settingIds.forEach(id => {
+      const el = $(id);
+      data[id] = el.type === "checkbox" ? el.checked : el.value;
+    });
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      $("saveStatus").textContent = "Alignment offsets & formatting preferences saved in this browser.";
+    } catch (_) {
+      $("saveStatus").textContent = "Browser storage unavailable; settings apply for this session.";
+    }
+  }
+
+  function loadSettings(obj) {
+    if (!obj || typeof obj !== "object") return false;
+    settingIds.forEach(id => {
+      if (obj[id] === undefined) return;
+      const el = $(id);
+      if (el.type === "checkbox") el.checked = Boolean(obj[id]);
+      else el.value = obj[id];
+    });
+    return true;
+  }
+
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw && loadSettings(JSON.parse(raw))) {
+      $("saveStatus").textContent = "Saved alignment offsets restored.";
+    }
+  } catch (_) {}
+
+  $("saveSettingsBtn").addEventListener("click", saveSettings);
+
+  $("resetBtn").addEventListener("click", () => {
+    alignmentIds.forEach(id => $(id).value = "0");
+    saveSettings();
+    update();
+  });
+
+  $("exportBtn").addEventListener("click", () => {
+    const data = {};
+    settingIds.forEach(id => {
+      const el = $(id);
+      data[id] = el.type === "checkbox" ? el.checked : el.value;
+    });
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "check-printer-alignment.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  $("importBtn").addEventListener("click", () => $("importFile").click());
+  $("importFile").addEventListener("change", e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        if (loadSettings(JSON.parse(ev.target.result))) {
+          saveSettings();
+          update();
+          $("saveStatus").textContent = "Imported alignment profile successfully.";
+        }
+      } catch (_) {
+        alert("Invalid alignment JSON file.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  });
+
+  // Event Listeners
+  ["payee", "amount", "date", "memo", ...settingIds].forEach(id => {
+    $(id).addEventListener("input", () => update());
+    $(id).addEventListener("change", () => update());
+  });
+
+  function setToday() {
+    $("date").value = new Date().toLocaleDateString("en-US");
+    update();
+  }
+  $("todayBtn").addEventListener("click", setToday);
+  setToday();
+
+  $("clearBtn").addEventListener("click", () => {
+    ["payee", "amount", "memo"].forEach(id => $(id).value = "");
+    setToday();
+  });
+
+  $("printBtn").addEventListener("click", () => {
+    const n = parsedAmount();
+    if (!$("payee").value.trim()) {
+      alert("Enter the Payee name first.");
+      $("payee").focus();
+      return;
+    }
+    if (n === null || Number.isNaN(n) || n <= 0) {
+      alert("Enter a valid dollar amount greater than $0.00 (for example: 125.50).");
+      $("amount").focus();
+      return;
+    }
+    if (!/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test($("date").value.trim())) {
+      alert("Enter a valid date formatted as MM/DD/YYYY.");
+      $("date").focus();
+      return;
+    }
+    $("check").classList.remove("calibration-mode");
+    update(false);
+    window.print();
+  });
+
+  $("calTestBtn").addEventListener("click", () => {
+    $("check").classList.add("calibration-mode");
+    update(true);
+    const cleanup = () => {
+      $("check").classList.remove("calibration-mode");
+      update(false);
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    setTimeout(() => window.print(), 60);
+  });
+
+  update();
+})();
+</script>
+</body>
+</html>
