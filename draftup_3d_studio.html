@@ -1,0 +1,2582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>DraftUp — 3D Architectural Modeling Studio</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    :root {
+      --bg-panel: rgba(248, 249, 251, 0.92);
+      --bg-panel-solid: #f8f9fb;
+      --border-subtle: #d8dde6;
+      --ink-primary: #161b22;
+      --ink-secondary: #57606a;
+      --accent: #1a63e8;
+      --accent-soft: rgba(26, 99, 232, 0.12);
+      --danger: #cf222e;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--ink-primary);
+      background-color: #dce7f3;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Full-bleed 3D Canvas */
+    #viewport-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    #viewport-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Frosted Architectural UI Surfaces */
+    .studio-panel {
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 4px 16px rgba(22, 27, 34, 0.08);
+    }
+
+    /* Explicit transitions */
+    .studio-btn {
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;
+    }
+    .studio-btn:active {
+      transform: scale(0.97);
+    }
+    .studio-btn.active {
+      background-color: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .studio-btn.active svg {
+      stroke: #ffffff;
+    }
+
+    .inspector-drawer {
+      transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .studio-btn,
+      .inspector-drawer {
+        transition: none !important;
+      }
+    }
+
+    /* Custom Scrollbars */
+    .thin-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: #c7ced8;
+      border-radius: 999px;
+    }
+
+    /* Floating 3D Guide Labels */
+    #guide-labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+    .guide-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(22, 27, 34, 0.88);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+    }
+
+    /* Tooltips on Desktop */
+    @media (min-width: 769px) {
+      .tool-btn-wrap {
+        position: relative;
+      }
+      .tool-btn-wrap:hover .tool-tip {
+        opacity: 1;
+        pointer-events: none;
+        transform: translateX(0);
+      }
+      .tool-tip {
+        position: absolute;
+        left: calc(100% + 10px);
+        top: 50%;
+        transform: translate(-4px, -50%);
+        background: #161b22;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 500;
+        padding: 5px 9px;
+        border-radius: 6px;
+        white-space: nowrap;
+        opacity: 0;
+        pointer-events: none;
+        z-index: 60;
+        transition: opacity 120ms ease, transform 120ms ease;
+      }
+    }
+    @media (max-width: 768px) {
+      .tool-tip {
+        display: none !important;
+      }
+    }
+
+    /* Range Slider Styling */
+    input[type="range"] {
+      accent-color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Viewport -->
+  <div id="viewport-container">
+    <canvas id="viewport-canvas"></canvas>
+  </div>
+
+  <!-- 3D Guide / Tape Measure Labels Layer -->
+  <div id="guide-labels-layer"></div>
+
+  <!-- TOP SLIM STUDIO BAR -->
+  <header class="fixed top-2 left-2 right-2 z-30 flex items-center justify-between gap-2 pointer-events-none">
+    <!-- Left: Brand + Undo/Redo -->
+    <div class="studio-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 pointer-events-auto">
+      <div class="flex items-center gap-2 pr-2 border-r border-[#d8dde6]">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" stroke="#1a63e8" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M12 22V12M12 12L3 7M12 12l9-5" stroke="#161b22" stroke-width="1.75" stroke-linejoin="round"/>
+        </svg>
+        <span class="text-[15px] font-semibold tracking-tight text-[#161b22]">DraftUp</span>
+      </div>
+
+      <button id="btn-undo" title="Undo (Ctrl+Z)" class="studio-btn w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-[#161b22] hover:bg-black/5 disabled:opacity-35" disabled>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+      </button>
+      <button id="btn-redo" title="Redo (Ctrl+Y)" class="studio-btn w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-[#161b22] hover:bg-black/5 disabled:opacity-35" disabled>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+      </button>
+    </div>
+
+    <!-- Center/Right: Views, Model Menu, Inspector Toggle -->
+    <div class="studio-panel rounded-xl px-2 py-1.5 flex items-center gap-1.5 pointer-events-auto relative">
+      <!-- Camera Views Dropdown -->
+      <div class="relative">
+        <button id="btn-views-menu" class="studio-btn h-9 md:h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-[13px] font-medium text-[#161b22] hover:bg-black/5">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span class="hidden sm:inline">Views</span>
+        </button>
+        <div id="menu-views" class="hidden absolute right-0 top-11 w-48 studio-panel rounded-xl p-1.5 z-50 flex flex-col gap-0.5">
+          <button data-view="iso" class="view-opt studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5">Isometric</button>
+          <button data-view="top" class="view-opt studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5">Top (Plan)</button>
+          <button data-view="front" class="view-opt studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5">Front</button>
+          <button data-view="right" class="view-opt studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5">Right</button>
+          <button data-view="left" class="view-opt studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5">Left</button>
+          <button data-view="back" class="view-opt studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5">Back</button>
+          <div class="h-px bg-[#d8dde6] my-1"></div>
+          <button id="btn-zoom-extents" class="studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5 font-medium text-[#1a63e8]">Zoom Extents</button>
+          <button id="btn-toggle-proj" class="studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5 flex items-center justify-between">
+            <span>Projection</span>
+            <span id="proj-label" class="text-[#57606a]">Perspective</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Model Menu Dropdown -->
+      <div class="relative">
+        <button id="btn-model-menu" class="studio-btn h-9 md:h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-[13px] font-medium text-[#161b22] hover:bg-black/5">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="hidden sm:inline">Model</span>
+        </button>
+        <div id="menu-model" class="hidden absolute right-0 top-11 w-52 studio-panel rounded-xl p-1.5 z-50 flex flex-col gap-0.5">
+          <button id="btn-new-blank" class="studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5">New Blank Scene</button>
+          <button id="btn-load-sample" class="studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5">Load Sample Pavilion</button>
+          <div class="h-px bg-[#d8dde6] my-1"></div>
+          <button id="btn-export-json" class="studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5">Save Model (.json)</button>
+          <button id="btn-import-json" class="studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5">Open Model (.json)</button>
+          <div class="h-px bg-[#d8dde6] my-1"></div>
+          <button id="btn-export-obj" class="studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5 font-medium text-[#1a63e8]">Export 3D Mesh (.obj)</button>
+          <button id="btn-export-png" class="studio-btn text-left px-3 py-2 rounded-lg text-[13px] hover:bg-black/5">Export Snapshot (.png)</button>
+        </div>
+        <input type="file" id="input-import-json" accept=".json" class="hidden" />
+      </div>
+
+      <!-- Inspector Toggle -->
+      <button id="btn-inspector-toggle" class="studio-btn h-9 md:h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-[13px] font-medium text-[#161b22] hover:bg-black/5 border border-transparent">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+        <span class="hidden sm:inline">Inspector</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- DESKTOP LEFT TOOL RAIL (>= 769px) & MOBILE BOTTOM TOOL DOCK (<= 768px) -->
+  <nav id="tool-rail" aria-label="Modeling Tools"
+    class="fixed z-30 studio-panel
+           md:left-2 md:top-16 md:bottom-14 md:w-[54px] md:rounded-xl md:flex md:flex-col md:items-center md:py-2 md:gap-1 md:overflow-y-auto md:overflow-x-visible
+           bottom-2 left-2 right-2 rounded-2xl flex flex-row items-center gap-1 p-1.5 overflow-x-auto thin-scroll">
+    <!-- Tool buttons populated by JS for single source of truth -->
+  </nav>
+
+  <!-- RIGHT INSPECTOR DRAWER (Desktop Side Drawer / Mobile Bottom Sheet) -->
+  <aside id="inspector-drawer"
+    class="inspector-drawer fixed z-40 studio-panel flex flex-col
+           md:top-16 md:right-2 md:bottom-14 md:w-[290px] md:rounded-xl
+           inset-x-2 bottom-20 max-h-[62dvh] md:max-h-none rounded-2xl translate-y-[120%] md:translate-y-0 md:translate-x-[115%] opacity-0 pointer-events-none">
+    <!-- Inspector Header Tabs -->
+    <div class="flex items-center justify-between px-3 pt-2.5 pb-2 border-b border-[#d8dde6]">
+      <div class="flex items-center gap-1">
+        <button data-tab="entity" class="insp-tab studio-btn px-2.5 py-1.5 rounded-lg text-[13px] font-medium active">Entity</button>
+        <button data-tab="materials" class="insp-tab studio-btn px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#57606a] hover:bg-black/5">Paint</button>
+        <button data-tab="sun" class="insp-tab studio-btn px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#57606a] hover:bg-black/5">Sun</button>
+        <button data-tab="styles" class="insp-tab studio-btn px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#57606a] hover:bg-black/5">Style</button>
+      </div>
+      <button id="btn-close-inspector" class="studio-btn w-7 h-7 rounded-lg flex items-center justify-center text-[#57606a] hover:bg-black/5" aria-label="Close Inspector">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <!-- Inspector Content Scroll Area -->
+    <div class="flex-1 overflow-y-auto thin-scroll p-3 space-y-4 text-[13px]">
+
+      <!-- TAB 1: ENTITY INFO -->
+      <section id="tab-entity" class="space-y-3">
+        <div id="entity-empty" class="text-[#57606a] py-4 text-center">
+          Select a face, 3D solid, or edge to inspect its dimensions and properties.
+        </div>
+        <div id="entity-details" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[#57606a]">Type</span>
+            <span id="ent-type" class="font-medium text-[#161b22]">3D Solid</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 bg-white/70 p-2.5 rounded-xl border border-[#d8dde6] tabular">
+            <div>
+              <div class="text-[#57606a]">Width</div>
+              <div id="ent-w" class="font-semibold text-[#161b22]">0.00 m</div>
+            </div>
+            <div>
+              <div class="text-[#57606a]">Depth</div>
+              <div id="ent-d" class="font-semibold text-[#161b22]">0.00 m</div>
+            </div>
+            <div>
+              <div class="text-[#57606a]">Height</div>
+              <div id="ent-h" class="font-semibold text-[#161b22]">0.00 m</div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between tabular">
+            <span class="text-[#57606a]">Area / Volume</span>
+            <span id="ent-metrics" class="font-medium text-[#161b22]">0.00 m²</span>
+          </div>
+          <div id="ent-height-edit-wrap" class="space-y-1.5 pt-1 border-t border-[#d8dde6]">
+            <label for="ent-height-input" class="block text-[#57606a]">Extrusion height</label>
+            <div class="flex gap-1.5">
+              <input id="ent-height-input" type="number" step="0.1" class="tabular flex-1 h-9 px-2.5 rounded-lg border border-[#d8dde6] bg-white text-[#161b22] focus:outline-none focus:border-[#1a63e8]" />
+              <button id="btn-apply-height" class="studio-btn px-3 h-9 rounded-lg bg-[#1a63e8] text-white font-medium">Set</button>
+            </div>
+          </div>
+          <div class="flex gap-2 pt-2 border-t border-[#d8dde6]">
+            <button id="btn-ent-duplicate" class="studio-btn flex-1 h-9 rounded-lg border border-[#d8dde6] bg-white hover:bg-black/5 font-medium">Duplicate</button>
+            <button id="btn-ent-delete" class="studio-btn flex-1 h-9 rounded-lg border border-[#f5c2c7] bg-[#fff5f5] text-[#cf222e] hover:bg-[#ffe3e6] font-medium">Delete</button>
+          </div>
+        </div>
+        <div class="pt-3 border-t border-[#d8dde6] flex items-center justify-between">
+          <span class="text-[#57606a]">Tape guides</span>
+          <button id="btn-clear-guides" class="studio-btn px-2.5 py-1.5 rounded-lg border border-[#d8dde6] bg-white hover:bg-black/5 text-[13px]">Clear all</button>
+        </div>
+      </section>
+
+      <!-- TAB 2: MATERIALS / PAINT -->
+      <section id="tab-materials" class="hidden space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="font-medium text-[#161b22]">Active material</span>
+          <span id="active-mat-name" class="text-[#57606a]">White Plaster</span>
+        </div>
+        <div id="material-swatches" class="grid grid-cols-3 gap-2">
+          <!-- Populated by JS -->
+        </div>
+        <div class="pt-2 border-t border-[#d8dde6] space-y-1.5">
+          <label for="custom-color-picker" class="block text-[#57606a]">Custom paint color</label>
+          <div class="flex items-center gap-2">
+            <input id="custom-color-picker" type="color" value="#3b82f6" class="w-10 h-9 rounded-lg border border-[#d8dde6] cursor-pointer bg-white p-0.5" />
+            <button id="btn-apply-custom-color" class="studio-btn flex-1 h-9 rounded-lg border border-[#d8dde6] bg-white hover:bg-black/5 font-medium">Use custom color</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SHADOWS & SUN -->
+      <section id="tab-sun" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <span class="font-medium text-[#161b22]">Cast shadows</span>
+          <input id="toggle-shadows" type="checkbox" checked class="w-4 h-4 accent-[#1a63e8] cursor-pointer" />
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex justify-between tabular">
+            <span class="text-[#57606a]">Time of day</span>
+            <span id="sun-time-val" class="font-medium">14:30</span>
+          </div>
+          <input id="slider-sun-time" type="range" min="6" max="19" step="0.25" value="14.5" class="w-full" />
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex justify-between tabular">
+            <span class="text-[#57606a]">Sun azimuth</span>
+            <span id="sun-az-val" class="font-medium">135°</span>
+          </div>
+          <input id="slider-sun-az" type="range" min="0" max="360" step="5" value="135" class="w-full" />
+        </div>
+      </section>
+
+      <!-- TAB 4: STYLES & DISPLAY -->
+      <section id="tab-styles" class="hidden space-y-4">
+        <div class="space-y-1.5">
+          <span class="block text-[#57606a]">Face style</span>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-style="shaded" class="style-opt studio-btn h-9 rounded-lg border border-[#d8dde6] bg-white font-medium active">Shaded</button>
+            <button data-style="monochrome" class="style-opt studio-btn h-9 rounded-lg border border-[#d8dde6] bg-white font-medium">Monochrome</button>
+            <button data-style="xray" class="style-opt studio-btn h-9 rounded-lg border border-[#d8dde6] bg-white font-medium">X-Ray</button>
+            <button data-style="wireframe" class="style-opt studio-btn h-9 rounded-lg border border-[#d8dde6] bg-white font-medium">Wireframe</button>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="block text-[#57606a]">Display units</span>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-unit="m" class="unit-opt studio-btn h-9 rounded-lg border border-[#d8dde6] bg-white font-medium active">Meters (m)</button>
+            <button data-unit="ft" class="unit-opt studio-btn h-9 rounded-lg border border-[#d8dde6] bg-white font-medium">Feet (ft)</button>
+          </div>
+        </div>
+
+        <div class="space-y-2.5 pt-2 border-t border-[#d8dde6]">
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-[#161b22]">Grid snapping</span>
+            <input id="toggle-grid-snap" type="checkbox" checked class="w-4 h-4 accent-[#1a63e8]" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-[#161b22]">Show ground grid</span>
+            <input id="toggle-grid-vis" type="checkbox" checked class="w-4 h-4 accent-[#1a63e8]" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-[#161b22]">Show world axes</span>
+            <input id="toggle-axes-vis" type="checkbox" checked class="w-4 h-4 accent-[#1a63e8]" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-[#161b22]">Show scale figure</span>
+            <input id="toggle-figure-vis" type="checkbox" checked class="w-4 h-4 accent-[#1a63e8]" />
+          </label>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- BOTTOM STATUS & MEASUREMENTS (VCB) BAR -->
+  <footer class="fixed z-30 pointer-events-none
+                 md:bottom-2 md:left-2 md:right-2 md:flex md:items-center md:justify-between
+                 bottom-[72px] left-2 right-2 flex items-center justify-end gap-2">
+    <!-- Contextual Tool Hint (Desktop) -->
+    <div id="status-hint" class="hidden md:flex studio-panel rounded-xl px-3.5 h-10 items-center text-[13px] text-[#57606a] pointer-events-auto max-w-[60%]">
+      Select tool: Click an object to inspect it. Drag with right or middle mouse to orbit.
+    </div>
+
+    <!-- Axis Lock Pill (Visible during Move / Line) -->
+    <div id="axis-lock-bar" class="hidden studio-panel rounded-xl p-1 flex items-center gap-1 pointer-events-auto">
+      <button data-axis="free" class="axis-btn studio-btn px-2 h-8 rounded-lg text-[13px] font-medium active">Free</button>
+      <button data-axis="x" class="axis-btn studio-btn px-2 h-8 rounded-lg text-[13px] font-medium text-[#d1242f]">X</button>
+      <button data-axis="z" class="axis-btn studio-btn px-2 h-8 rounded-lg text-[13px] font-medium text-[#1a7f37]">Y</button>
+      <button data-axis="y" class="axis-btn studio-btn px-2 h-8 rounded-lg text-[13px] font-medium text-[#1a63e8]">Z</button>
+    </div>
+
+    <!-- Measurements (VCB) Input -->
+    <form id="vcb-form" class="studio-panel rounded-xl px-2.5 h-10 flex items-center gap-2 pointer-events-auto">
+      <label id="vcb-label" for="vcb-input" class="text-[13px] font-medium text-[#57606a] whitespace-nowrap">Length</label>
+      <input id="vcb-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"
+        class="tabular w-24 md:w-28 h-7 px-2 rounded-md border border-[#d8dde6] bg-white text-[13px] font-medium text-[#161b22] focus:outline-none focus:border-[#1a63e8]" />
+      <button type="submit" class="md:hidden studio-btn px-2 h-7 rounded-md bg-[#1a63e8] text-white text-[13px] font-medium">OK</button>
+    </form>
+  </footer>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-xl bg-[#161b22] text-white text-[13px] font-medium shadow-lg opacity-0 pointer-events-none" style="transition: opacity 160ms ease;">
+    Saved
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* =========================================================================
+       1. CONSTANTS, TOOLS & PROCEDURAL MATERIALS
+       ========================================================================= */
+    const EDGE_COLOR = 0x1d232a;
+    const SELECT_COLOR = 0x1a63e8;
+    const SNAP_INCREMENT = 0.25; // meters
+    const STORAGE_KEY = 'draftup_scene_v1';
+
+    const TOOLS = [
+      { id: 'select', label: 'Select', key: 'Space', hint: 'Click a face or solid to select. Delete key removes selection. Right-drag to orbit.', icon: '<path d="M5 3l14 8-6 2-2 6-6-16z"/>' },
+      { id: 'orbit', label: 'Orbit', key: 'O', hint: 'Drag to orbit around the model. Two-finger pinch to zoom, two-finger drag to pan.', icon: '<ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-25 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(25 12 12)"/>' },
+      { id: 'pan', label: 'Pan', key: 'H', hint: 'Drag to pan the camera across the workspace.', icon: '<path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10V6a2 2 0 0 0-4 0v8a6 6 0 0 0 12 0v-3a2 2 0 0 0-4 0"/>' },
+      { id: 'zoom', label: 'Zoom', key: 'Z', hint: 'Drag up or down to zoom smoothly. Scroll wheel or pinch also zooms.', icon: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>' },
+      { id: 'line', label: 'Line', key: 'L', hint: 'Click points to draw edges. Close a coplanar loop to create a 2D face. Esc ends chain.', icon: '<path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>' },
+      { id: 'rect', label: 'Rectangle', key: 'R', hint: 'Click or drag two corners on ground or any face. Type "width, depth" + Enter for exact size.', icon: '<rect x="3" y="5" width="18" height="14" rx="1"/>' },
+      { id: 'circle', label: 'Circle', key: 'C', hint: 'Click center and drag radius on ground or any face. Type radius + Enter for exact size.', icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>' },
+      { id: 'pushpull', label: 'Push / Pull', key: 'P', hint: 'Hover any face and drag along its normal to extrude or stretch. Type distance + Enter.', icon: '<path d="M4 17l8 4 8-4"/><path d="M4 12l8 4 8-4"/><path d="M12 3v9m0-9l-3 3m3-3l3 3"/>' },
+      { id: 'move', label: 'Move', key: 'M', hint: 'Click a base point on an object and drag to move. Use Arrow keys or axis bar to lock axis.', icon: '<path d="M12 2v20M2 12h20M12 2l-3 3m3-3l3 3M12 22l-3-3m3 3l3-3M2 12l3-3m-3 3l3 3M22 12l-3-3m3 3l-3 3"/>' },
+      { id: 'rotate', label: 'Rotate', key: 'Q', hint: 'Click object and drag around the protractor to rotate. Type degrees + Enter for exact angle.', icon: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>' },
+      { id: 'scale', label: 'Scale', key: 'S', hint: 'Click object and drag to scale uniformly. Type scale factor (e.g. 1.5) + Enter.', icon: '<rect x="4" y="10" width="10" height="10" rx="1"/><path d="M14 10l6-6m0 0h-5m5 0v5"/>' },
+      { id: 'paint', label: 'Paint Bucket', key: 'B', hint: 'Pick a material in the Paint panel, then click any face or 3D solid to apply it.', icon: '<path d="M19 11l-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11z"/><path d="M20 14s2 2.2 2 3.5a2 2 0 0 1-4 0c0-1.3 2-3.5 2-3.5z"/>' },
+      { id: 'eraser', label: 'Eraser', key: 'E', hint: 'Click or swipe across any solid, face, edge, or guide to delete it.', icon: '<path d="M20 20H7L3 16c-.6-.6-.6-1.5 0-2.1l9.9-9.9c.6-.6 1.5-.6 2.1 0l6 6c.6.6.6 1.5 0 2.1L13.1 20"/>' },
+      { id: 'tape', label: 'Tape Measure', key: 'T', hint: 'Click two snapped points to place a persistent 3D measurement guide.', icon: '<path d="M3 17l14-14 4 4-14 14H3v-4z"/><path d="M10 10l2 2M13 7l2 2M7 13l2 2"/>' }
+    ];
+
+    const MATERIAL_DEFS = [
+      { id: 'plaster', name: 'White Plaster', color: '#f2f1ed', roughness: 0.9, pattern: 'noise' },
+      { id: 'concrete', name: 'Warm Concrete', color: '#c8c4bc', roughness: 0.92, pattern: 'concrete' },
+      { id: 'brick', name: 'Architectural Brick', color: '#a85a47', roughness: 0.88, pattern: 'brick' },
+      { id: 'oak', name: 'Light Oak', color: '#c9a374', roughness: 0.72, pattern: 'wood' },
+      { id: 'cedar', name: 'Cedar Wood', color: '#8f5938', roughness: 0.75, pattern: 'wood' },
+      { id: 'slate', name: 'Slate Gray', color: '#6b7280', roughness: 0.85, pattern: 'noise' },
+      { id: 'charcoal', name: 'Deep Charcoal', color: '#323842', roughness: 0.8, pattern: 'noise' },
+      { id: 'glass', name: 'Tinted Glass', color: '#8ecae6', roughness: 0.12, opacity: 0.42, transparent: true },
+      { id: 'steel', name: 'Brushed Steel', color: '#aeb7c2', roughness: 0.35, metalness: 0.45, pattern: 'brushed' },
+      { id: 'terracotta', name: 'Terracotta', color: '#c86d51', roughness: 0.85, pattern: 'tile' },
+      { id: 'lawn', name: 'Lawn Green', color: '#6fa058', roughness: 0.95, pattern: 'noise' },
+      { id: 'water', name: 'Pool Water', color: '#4ea8de', roughness: 0.15, opacity: 0.68, transparent: true }
+    ];
+
+    const materialCache = new Map();
+
+    function createProceduralTexture(def) {
+      if (!def.pattern) return null;
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = def.color;
+      ctx.fillRect(0, 0, 256, 256);
+
+      if (def.pattern === 'brick') {
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        const rows = 8, cols = 4;
+        const rh = 256 / rows, cw = 256 / cols;
+        for (let r = 0; r < rows; r++) {
+          ctx.fillRect(0, r * rh, 256, 2.5);
+          const offset = (r % 2) * (cw / 2);
+          for (let col = 0; col <= cols; col++) {
+            ctx.fillRect((col * cw + offset) % 256, r * rh, 2.5, rh);
+          }
+        }
+        for (let i = 0; i < 600; i++) {
+          ctx.fillStyle = i % 2 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.05)';
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 4, 4);
+        }
+      } else if (def.pattern === 'wood') {
+        for (let y = 0; y < 256; y += 3) {
+          ctx.fillStyle = (y % 9 === 0) ? 'rgba(0,0,0,0.09)' : 'rgba(255,255,255,0.04)';
+          ctx.fillRect(0, y, 256, 2);
+        }
+        ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+        for (let i = 0; i < 12; i++) {
+          ctx.beginPath();
+          const y0 = Math.random() * 256;
+          ctx.moveTo(0, y0);
+          ctx.bezierCurveTo(85, y0 + (Math.random() - 0.5) * 14, 170, y0 + (Math.random() - 0.5) * 14, 256, y0);
+          ctx.stroke();
+        }
+      } else if (def.pattern === 'concrete') {
+        for (let i = 0; i < 1400; i++) {
+          ctx.fillStyle = i % 2 ? 'rgba(0,0,0,0.045)' : 'rgba(255,255,255,0.05)';
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+        }
+        ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+        ctx.strokeRect(1, 1, 254, 126);
+        ctx.strokeRect(1, 129, 254, 126);
+      } else if (def.pattern === 'tile') {
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i <= 256; i += 64) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+        }
+      } else if (def.pattern === 'brushed') {
+        for (let y = 0; y < 256; y += 2) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)';
+          ctx.fillRect(0, y, 256, 1);
+        }
+      } else if (def.pattern === 'noise') {
+        for (let i = 0; i < 900; i++) {
+          ctx.fillStyle = i % 2 ? 'rgba(0,0,0,0.03)' : 'rgba(255,255,255,0.035)';
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(0.5, 0.5);
+      return tex;
+    }
+
+    function getThreeMaterial(matId, styleMode) {
+      const key = `${matId}_${styleMode}`;
+      if (materialCache.has(key)) return materialCache.get(key);
+
+      let def = MATERIAL_DEFS.find(m => m.id === matId);
+      if (!def) {
+        if (matId && matId.startsWith('#')) {
+          def = { id: matId, name: matId, color: matId, roughness: 0.85 };
+        } else {
+          def = MATERIAL_DEFS[0];
+        }
+      }
+
+      if (styleMode === 'wireframe') {
+        const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0, depthWrite: false, side: THREE.DoubleSide });
+        materialCache.set(key, m);
+        return m;
+      }
+
+      const isMono = styleMode === 'monochrome';
+      const isXray = styleMode === 'xray';
+
+      const opts = {
+        color: isMono ? 0xf0f2f5 : new THREE.Color(def.color),
+        roughness: def.roughness ?? 0.85,
+        metalness: isMono ? 0.0 : (def.metalness ?? 0.04),
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1
+      };
+
+      if (!isMono && def.pattern) {
+        opts.map = createProceduralTexture(def);
+        opts.color = 0xffffff;
+      }
+
+      if (isXray) {
+        opts.transparent = true;
+        opts.opacity = 0.32;
+        opts.depthWrite = false;
+      } else if (def.transparent) {
+        opts.transparent = true;
+        opts.opacity = def.opacity ?? 0.5;
+      }
+
+      const mat = new THREE.MeshStandardMaterial(opts);
+      materialCache.set(key, mat);
+      return mat;
+    }
+
+    /* =========================================================================
+       2. APPLICATION STATE
+       ========================================================================= */
+    const state = {
+      entities: [],          // Parametric entities: face, solid, edge, guide
+      selectedId: null,
+      activeTool: 'select',
+      activeMaterial: 'plaster',
+      styleMode: 'shaded',   // shaded | monochrome | xray | wireframe
+      unit: 'm',             // m | ft
+      gridSnap: true,
+      showGrid: true,
+      showAxes: true,
+      showFigure: true,
+      shadowsEnabled: true,
+      sunTime: 14.5,
+      sunAzimuth: 135,
+      projection: 'perspective', // perspective | ortho
+      axisLock: 'free',      // free | x | y | z
+      inspectorOpen: false,
+      activeTab: 'entity',
+      undoStack: [],
+      redoStack: []
+    };
+
+    // Interactive tool runtime state
+    const op = {
+      active: false,
+      tool: null,
+      stage: 0,
+      plane: null,          // { origin: Vector3, normal: Vector3, u: Vector3, v: Vector3 }
+      startPt: null,        // Vector3
+      currentPt: null,      // Vector3
+      chainPts: [],         // For Line tool
+      targetEntityId: null,
+      targetFaceInfo: null, // For Push/Pull
+      initialSnapshot: null,
+      lastValue: null,      // Last numeric value for VCB
+      lastCompleted: null   // Allows typing exact value right after completing an op
+    };
+
+    /* =========================================================================
+       3. THREE.JS SCENE, CAMERAS, LIGHTS & STUDIO BACKDROP
+       ========================================================================= */
+    const container = document.getElementById('viewport-container');
+    const canvas = document.getElementById('viewport-canvas');
+    const guideLabelsLayer = document.getElementById('guide-labels-layer');
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+
+    const scene = new THREE.Scene();
+
+    // Procedural Sky-to-Horizon Architectural Backdrop
+    function createSkyDome() {
+      const c = document.createElement('canvas');
+      c.width = 4; c.height = 512;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0.0, '#9bc0e6');
+      grad.addColorStop(0.42, '#d5e4f2');
+      grad.addColorStop(0.50, '#eef2f6');
+      grad.addColorStop(0.51, '#e6e8eb');
+      grad.addColorStop(1.0, '#d7dbe0');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 4, 512);
+      const tex = new THREE.CanvasTexture(c);
+      const geo = new THREE.SphereGeometry(280, 24, 16);
+      const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, depthWrite: false });
+      return new THREE.Mesh(geo, mat);
+    }
+    scene.add(createSkyDome());
+
+    // Cameras (Perspective & Orthographic)
+    let perspCam = new THREE.PerspectiveCamera(45, 1, 0.05, 600);
+    let orthoCam = new THREE.OrthographicCamera(-10, 10, 10, -10, -200, 600);
+    let camera = perspCam;
+
+    // Camera Orbit State
+    const camState = {
+      target: new THREE.Vector3(0, 1.0, 0),
+      spherical: new THREE.Spherical(16, Math.PI / 3.1, Math.PI / 4.2)
+    };
+
+    function updateCameraTransform() {
+      camState.spherical.phi = Math.max(0.04, Math.min(Math.PI - 0.04, camState.spherical.phi));
+      camState.spherical.radius = Math.max(1.2, Math.min(180, camState.spherical.radius));
+
+      const offset = new THREE.Vector3().setFromSpherical(camState.spherical);
+      const pos = camState.target.clone().add(offset);
+
+      perspCam.position.copy(pos);
+      perspCam.lookAt(camState.target);
+
+      const aspect = container.clientWidth / Math.max(1, container.clientHeight);
+      const frustumH = camState.spherical.radius * 0.72;
+      orthoCam.left = -frustumH * aspect / 2;
+      orthoCam.right = frustumH * aspect / 2;
+      orthoCam.top = frustumH / 2;
+      orthoCam.bottom = -frustumH / 2;
+      orthoCam.position.copy(pos);
+      orthoCam.lookAt(camState.target);
+      orthoCam.updateProjectionMatrix();
+    }
+
+    // Lighting & Sun
+    const hemiLight = new THREE.HemisphereLight(0xf6f9fc, 0xcad0d8, 0.72);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfffaf0, 0.92);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 90;
+    const d = 24;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    function updateSun() {
+      // Map time (6..19) to elevation angle
+      const tNorm = (state.sunTime - 6) / 13; // 0..1
+      const elev = Math.sin(tNorm * Math.PI) * 1.15 + 0.14;
+      const az = THREE.MathUtils.degToRad(state.sunAzimuth);
+      const dist = 36;
+      sunLight.position.set(
+        Math.cos(elev) * Math.sin(az) * dist,
+        Math.sin(elev) * dist,
+        Math.cos(elev) * Math.cos(az) * dist
+      );
+      sunLight.castShadow = state.shadowsEnabled;
+      renderer.shadowMap.enabled = state.shadowsEnabled;
+    }
+
+    // Subtle Ground Plane (receives shadows & raycasting)
+    const groundGeo = new THREE.PlaneGeometry(240, 240);
+    groundGeo.rotateX(-Math.PI / 2);
+    const groundMat = new THREE.ShadowMaterial({ opacity: 0.16 });
+    const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+    groundMesh.receiveShadow = true;
+    groundMesh.position.y = -0.002;
+    scene.add(groundMesh);
+
+    // Invisible mathematical ground plane for raycasting
+    const mathGroundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+    // Subtle Architectural Grid
+    const gridGroup = new THREE.Group();
+    const majorGrid = new THREE.GridHelper(40, 40, 0xb7c0cc, 0xcfd6e0);
+    majorGrid.position.y = -0.001;
+    gridGroup.add(majorGrid);
+    scene.add(gridGroup);
+
+    // SketchUp World Axes (Red X, Green Depth Z, Blue Up Y)
+    const axesGroup = new THREE.Group();
+    function addAxisLine(p1, p2, color, dashed) {
+      const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+      let mat;
+      if (dashed) {
+        mat = new THREE.LineDashedMaterial({ color, dashSize: 0.35, gapSize: 0.25 });
+      } else {
+        mat = new THREE.LineBasicMaterial({ color });
+      }
+      const line = new THREE.Line(geo, mat);
+      if (dashed) line.computeLineDistances();
+      axesGroup.add(line);
+    }
+    const AX_LEN = 50;
+    addAxisLine(new THREE.Vector3(0, 0.002, 0), new THREE.Vector3(AX_LEN, 0.002, 0), 0xd93025, false);  // +X Red
+    addAxisLine(new THREE.Vector3(0, 0.002, 0), new THREE.Vector3(-AX_LEN, 0.002, 0), 0xd93025, true);  // -X Dashed
+    addAxisLine(new THREE.Vector3(0, 0.002, 0), new THREE.Vector3(0, 0.002, -AX_LEN), 0x188038, false); // +Depth Green
+    addAxisLine(new THREE.Vector3(0, 0.002, 0), new THREE.Vector3(0, 0.002, AX_LEN), 0x188038, true);   // -Depth Dashed
+    addAxisLine(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, AX_LEN, 0), 0x1a63e8, false);          // +Up Blue
+    addAxisLine(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -AX_LEN, 0), 0x1a63e8, true);          // -Down Dashed
+    scene.add(axesGroup);
+
+    // Minimal 2D/3D Architectural Scale Figure (~1.72m tall) near origin
+    function createScaleFigure() {
+      const g = new THREE.Group();
+      const shape = new THREE.Shape();
+      // Stylized clean architectural silhouette
+      shape.moveTo(-0.18, 0);
+      shape.lineTo(-0.08, 0);
+      shape.lineTo(-0.04, 0.72);
+      shape.lineTo(0.04, 0.72);
+      shape.lineTo(0.09, 0);
+      shape.lineTo(0.19, 0);
+      shape.lineTo(0.16, 0.88);
+      shape.lineTo(0.24, 0.86);
+      shape.lineTo(0.27, 1.32);
+      shape.lineTo(0.12, 1.44);
+      shape.lineTo(0.07, 1.46);
+      shape.lineTo(0.09, 1.56);
+      shape.absarc(0, 1.60, 0.11, -0.3, Math.PI + 0.3, false);
+      shape.lineTo(-0.07, 1.46);
+      shape.lineTo(-0.13, 1.44);
+      shape.lineTo(-0.26, 1.30);
+      shape.lineTo(-0.22, 0.84);
+      shape.lineTo(-0.15, 0.86);
+      shape.closePath();
+
+      const geo = new THREE.ShapeGeometry(shape);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xe9edf2, roughness: 0.9, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      g.add(mesh);
+
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: EDGE_COLOR }));
+      g.add(edges);
+
+      g.position.set(-1.8, 0, 1.4);
+      return g;
+    }
+    const scaleFigure = createScaleFigure();
+    scene.add(scaleFigure);
+
+    // Scene Entity Group & Interactive Overlays Group
+    const entitiesGroup = new THREE.Group();
+    scene.add(entitiesGroup);
+
+    const overlayGroup = new THREE.Group();
+    scene.add(overlayGroup);
+
+    // 3D Snap Indicator Dot
+    const snapDotGeo = new THREE.SphereGeometry(0.085, 14, 14);
+    const snapDotMat = new THREE.MeshBasicMaterial({ color: 0x188038, depthTest: false });
+    const snapIndicator = new THREE.Mesh(snapDotGeo, snapDotMat);
+    snapIndicator.renderOrder = 999;
+    snapIndicator.visible = false;
+    scene.add(snapIndicator);
+
+    // Inference Axis Line
+    const infLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const infLineMat = new THREE.LineDashedMaterial({ color: 0xd93025, dashSize: 0.2, gapSize: 0.15, depthTest: false });
+    const infLine = new THREE.Line(infLineGeo, infLineMat);
+    infLine.renderOrder = 998;
+    infLine.visible = false;
+    scene.add(infLine);
+
+    // Push/Pull Hover Face Preview Highlight
+    const hoverFaceMat = new THREE.MeshBasicMaterial({
+      color: SELECT_COLOR,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthTest: false
+    });
+    const hoverFaceMesh = new THREE.Mesh(new THREE.BufferGeometry(), hoverFaceMat);
+    hoverFaceMesh.renderOrder = 995;
+    hoverFaceMesh.visible = false;
+    scene.add(hoverFaceMesh);
+
+    // Protractor Ring for Rotate Tool
+    const protractorGroup = new THREE.Group();
+    const ringGeo = new THREE.RingGeometry(1.4, 1.52, 48);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: SELECT_COLOR, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthTest: false }));
+    protractorGroup.add(ringMesh);
+    protractorGroup.visible = false;
+    scene.add(protractorGroup);
+
+    /* =========================================================================
+       4. GEOMETRY & ENTITY BUILDER
+       ========================================================================= */
+    function uid() {
+      return 'e_' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function v3(arr) {
+      return new THREE.Vector3(arr[0], arr[1], arr[2]);
+    }
+
+    function arr3(v) {
+      return [Number(v.x.toFixed(4)), Number(v.y.toFixed(4)), Number(v.z.toFixed(4))];
+    }
+
+    function getPlaneBasis(normal) {
+      const n = normal.clone().normalize();
+      let ref = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+      const u = new THREE.Vector3().crossVectors(ref, n).normalize();
+      const v = new THREE.Vector3().crossVectors(n, u).normalize();
+      return { n, u, v };
+    }
+
+    function projectToPlane2D(pt, origin, u, v) {
+      const rel = pt.clone().sub(origin);
+      return [rel.dot(u), rel.dot(v)];
+    }
+
+    function unprojectFromPlane2D(uv, origin, u, v) {
+      return origin.clone().addScaledVector(u, uv[0]).addScaledVector(v, uv[1]);
+    }
+
+    function signedArea2D(pts) {
+      let a = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const [x1, y1] = pts[i];
+        const [x2, y2] = pts[(i + 1) % pts.length];
+        a += (x1 * y2 - x2 * y1);
+      }
+      return a * 0.5;
+    }
+
+    function ensureCCW(pts) {
+      return signedArea2D(pts) < 0 ? [...pts].reverse() : pts;
+    }
+
+    function buildEntityMesh(ent) {
+      const group = new THREE.Group();
+      group.userData.entityId = ent.id;
+      const isSelected = state.selectedId === ent.id;
+
+      if (ent.type === 'edge' || ent.type === 'guide') {
+        const p1 = v3(ent.p1), p2 = v3(ent.p2);
+        const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+        let mat;
+        if (ent.type === 'guide') {
+          mat = new THREE.LineDashedMaterial({ color: isSelected ? SELECT_COLOR : 0x161b22, dashSize: 0.18, gapSize: 0.12 });
+        } else {
+          mat = new THREE.LineBasicMaterial({ color: isSelected ? SELECT_COLOR : EDGE_COLOR });
+        }
+        const line = new THREE.Line(geo, mat);
+        if (ent.type === 'guide') line.computeLineDistances();
+        line.userData.entityId = ent.id;
+        group.add(line);
+        return group;
+      }
+
+      // Face or Solid
+      const origin = v3(ent.planeOrigin);
+      const normal = v3(ent.planeNormal).normalize();
+      const u = v3(ent.planeU).normalize();
+      const v = v3(ent.planeV).normalize();
+
+      const pts2D = ensureCCW(ent.points2D);
+      const shape = new THREE.Shape();
+      pts2D.forEach((p, idx) => {
+        if (idx === 0) shape.moveTo(p[0], p[1]);
+        else shape.lineTo(p[0], p[1]);
+      });
+      shape.closePath();
+
+      let geo;
+      if (ent.type === 'face') {
+        geo = new THREE.ShapeGeometry(shape);
+      } else {
+        const h = ent.height || 0.01;
+        geo = new THREE.ExtrudeGeometry(shape, {
+          depth: Math.abs(h),
+          bevelEnabled: false,
+          curveSegments: 24
+        });
+        if (h < 0) {
+          geo.translate(0, 0, h);
+        }
+      }
+
+      // Orient geometry from local XY (+Z extrude) to (u, v, normal) at origin
+      const basisMat = new THREE.Matrix4().makeBasis(u, v, normal);
+      geo.applyMatrix4(basisMat);
+      geo.translate(origin.x, origin.y, origin.z);
+      geo.computeVertexNormals();
+
+      const mat = getThreeMaterial(ent.materialId || 'plaster', state.styleMode);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = state.styleMode !== 'wireframe' && state.styleMode !== 'xray';
+      mesh.receiveShadow = true;
+      mesh.userData.entityId = ent.id;
+      group.add(mesh);
+
+      // Crisp SketchUp Charcoal Outline Edges
+      const edgesGeo = new THREE.EdgesGeometry(geo, 18);
+      const edgesMat = new THREE.LineBasicMaterial({
+        color: isSelected ? SELECT_COLOR : EDGE_COLOR,
+        linewidth: 1
+      });
+      const edgesLine = new THREE.LineSegments(edgesGeo, edgesMat);
+      edgesLine.userData.entityId = ent.id;
+      group.add(edgesLine);
+
+      // Apply entity transform
+      if (ent.transform) {
+        group.position.set(...(ent.transform.pos || [0, 0, 0]));
+        group.rotation.set(...(ent.transform.rot || [0, 0, 0]));
+        group.scale.set(...(ent.transform.scale || [1, 1, 1]));
+      }
+
+      return group;
+    }
+
+    function rebuildScene() {
+      // Clear previous meshes
+      while (entitiesGroup.children.length > 0) {
+        const child = entitiesGroup.children.pop();
+        child.traverse(obj => {
+          if (obj.geometry) obj.geometry.dispose();
+        });
+      }
+
+      for (const ent of state.entities) {
+        const meshGroup = buildEntityMesh(ent);
+        entitiesGroup.add(meshGroup);
+      }
+
+      updateEntityInspector();
+      updateGuideLabels();
+    }
+
+    /* =========================================================================
+       5. UNDO / REDO & PERSISTENCE
+       ========================================================================= */
+    function pushUndo() {
+      const snap = JSON.stringify(state.entities);
+      if (state.undoStack.length > 0 && state.undoStack[state.undoStack.length - 1] === snap) return;
+      state.undoStack.push(snap);
+      if (state.undoStack.length > 50) state.undoStack.shift();
+      state.redoStack = [];
+      updateUndoButtons();
+      saveToLocalStorage();
+    }
+
+    function undo() {
+      if (state.undoStack.length <= 1) return;
+      const current = state.undoStack.pop();
+      state.redoStack.push(current);
+      state.entities = JSON.parse(state.undoStack[state.undoStack.length - 1]);
+      state.selectedId = null;
+      rebuildScene();
+      updateUndoButtons();
+      saveToLocalStorage();
+      showToast('Undone');
+    }
+
+    function redo() {
+      if (state.redoStack.length === 0) return;
+      const next = state.redoStack.pop();
+      state.undoStack.push(next);
+      state.entities = JSON.parse(next);
+      state.selectedId = null;
+      rebuildScene();
+      updateUndoButtons();
+      saveToLocalStorage();
+      showToast('Redone');
+    }
+
+    function updateUndoButtons() {
+      document.getElementById('btn-undo').disabled = state.undoStack.length <= 1;
+      document.getElementById('btn-redo').disabled = state.redoStack.length === 0;
+    }
+
+    function saveToLocalStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.entities));
+      } catch (e) { /* ignore quota errors */ }
+    }
+
+    /* =========================================================================
+       6. SAMPLE ARCHITECTURAL PAVILION SCENE
+       ========================================================================= */
+    function loadSamplePavilion() {
+      const groundBasis = getPlaneBasis(new THREE.Vector3(0, 1, 0));
+      const mkBox = (cx, cz, w, d, y0, h, matId) => {
+        const hw = w / 2, hd = d / 2;
+        return {
+          id: uid(),
+          type: 'solid',
+          shape: 'box',
+          planeOrigin: [cx, y0, cz],
+          planeNormal: [0, 1, 0],
+          planeU: arr3(groundBasis.u),
+          planeV: arr3(groundBasis.v),
+          points2D: [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]],
+          height: h,
+          materialId: matId,
+          transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }
+        };
+      };
+
+      state.entities = [
+        // Concrete Plinth Base
+        mkBox(0, 0, 8.0, 6.0, 0, 0.35, 'concrete'),
+        // Main White Plaster Volume
+        mkBox(-1.4, -0.4, 4.4, 4.2, 0.35, 3.0, 'plaster'),
+        // Cedar Wood Accent Wall
+        mkBox(1.8, -1.6, 2.8, 1.4, 0.35, 3.2, 'cedar'),
+        // Cantilevered Roof Slab
+        mkBox(0.3, -0.3, 7.6, 5.2, 3.35, 0.32, 'charcoal'),
+        // Tinted Glass Curtain Wall
+        mkBox(2.2, 0.7, 2.2, 0.14, 0.35, 3.0, 'glass'),
+        // Shallow Reflecting Pool
+        mkBox(2.1, 1.8, 2.6, 1.6, 0.35, 0.12, 'water')
+      ];
+
+      state.selectedId = null;
+      state.undoStack = [JSON.stringify(state.entities)];
+      state.redoStack = [];
+      updateUndoButtons();
+      rebuildScene();
+      saveToLocalStorage();
+      setCameraView('iso');
+    }
+
+    /* =========================================================================
+       7. SMART 3D INFERENCE & SNAPPING ENGINE
+       ========================================================================= */
+    const raycaster = new THREE.Raycaster();
+    raycaster.params.Line.threshold = 0.2;
+
+    function getNDC(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+      );
+    }
+
+    function collectSnapVertices() {
+      const pts = [];
+      for (const ent of state.entities) {
+        if (ent.type === 'edge' || ent.type === 'guide') {
+          pts.push({ pt: v3(ent.p1), kind: 'endpoint' });
+          pts.push({ pt: v3(ent.p2), kind: 'endpoint' });
+          pts.push({ pt: v3(ent.p1).add(v3(ent.p2)).multiplyScalar(0.5), kind: 'midpoint' });
+        } else if (ent.points2D) {
+          const origin = v3(ent.planeOrigin);
+          const normal = v3(ent.planeNormal).normalize();
+          const u = v3(ent.planeU).normalize();
+          const v = v3(ent.planeV).normalize();
+          const pos = ent.transform ? v3(ent.transform.pos) : new THREE.Vector3();
+          const h = ent.type === 'solid' ? (ent.height || 0) : 0;
+
+          const base3D = ent.points2D.map(uv => unprojectFromPlane2D(uv, origin, u, v).add(pos));
+          for (let i = 0; i < base3D.length; i++) {
+            const a = base3D[i];
+            const b = base3D[(i + 1) % base3D.length];
+            pts.push({ pt: a, kind: 'endpoint' });
+            pts.push({ pt: a.clone().add(b).multiplyScalar(0.5), kind: 'midpoint' });
+            if (h !== 0) {
+              const at = a.clone().addScaledVector(normal, h);
+              const bt = b.clone().addScaledVector(normal, h);
+              pts.push({ pt: at, kind: 'endpoint' });
+              pts.push({ pt: at.clone().add(bt).multiplyScalar(0.5), kind: 'midpoint' });
+            }
+          }
+        }
+      }
+      return pts;
+    }
+
+    function raycastPoint(clientX, clientY, lockPlane = null) {
+      const ndc = getNDC(clientX, clientY);
+      raycaster.setFromCamera(ndc, camera);
+
+      let hitPt = null;
+      let hitNormal = new THREE.Vector3(0, 1, 0);
+      let hitKind = 'grid';
+      let hitEntityId = null;
+
+      if (lockPlane) {
+        const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(lockPlane.normal, lockPlane.origin);
+        const target = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(pl, target)) {
+          hitPt = target;
+          hitNormal = lockPlane.normal.clone();
+        }
+      } else {
+        const hits = raycaster.intersectObjects(entitiesGroup.children, true).filter(h => h.object.isMesh);
+        if (hits.length > 0) {
+          const h = hits[0];
+          hitPt = h.point.clone();
+          hitNormal = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).normalize() : new THREE.Vector3(0, 1, 0);
+          hitEntityId = h.object.userData.entityId;
+          hitKind = 'face';
+        } else {
+          const target = new THREE.Vector3();
+          if (raycaster.ray.intersectPlane(mathGroundPlane, target)) {
+            hitPt = target;
+            hitNormal = new THREE.Vector3(0, 1, 0);
+            hitKind = 'grid';
+          }
+        }
+      }
+
+      if (!hitPt) return null;
+
+      // 1. Vertex / Midpoint Snap
+      const snapRadius = camState.spherical.radius * 0.028;
+      let bestDist = snapRadius;
+      const snapPts = collectSnapVertices();
+      for (const sp of snapPts) {
+        const d = sp.pt.distanceTo(hitPt);
+        if (d < bestDist) {
+          bestDist = d;
+          hitPt = sp.pt.clone();
+          hitKind = sp.kind;
+        }
+      }
+
+      // 2. Grid Snap (if not snapped to vertex/midpoint)
+      if (state.gridSnap && (hitKind === 'grid' || hitKind === 'face')) {
+        if (Math.abs(hitNormal.y) > 0.9) {
+          hitPt.x = Math.round(hitPt.x / SNAP_INCREMENT) * SNAP_INCREMENT;
+          hitPt.z = Math.round(hitPt.z / SNAP_INCREMENT) * SNAP_INCREMENT;
+        }
+      }
+
+      // 3. Axis Inference from op.startPt
+      infLine.visible = false;
+      if (op.startPt && (state.activeTool === 'line' || state.activeTool === 'move' || state.activeTool === 'tape')) {
+        const diff = hitPt.clone().sub(op.startPt);
+        const lock = state.axisLock;
+        const thresh = 0.22;
+        let lockedAxis = null;
+
+        if (lock === 'x' || (lock === 'free' && Math.abs(diff.x) > 0.2 && Math.abs(diff.y) < thresh && Math.abs(diff.z) < thresh)) {
+          hitPt.y = op.startPt.y;
+          hitPt.z = op.startPt.z;
+          lockedAxis = 'x';
+        } else if (lock === 'z' || (lock === 'free' && Math.abs(diff.z) > 0.2 && Math.abs(diff.x) < thresh && Math.abs(diff.y) < thresh)) {
+          hitPt.x = op.startPt.x;
+          hitPt.y = op.startPt.y;
+          lockedAxis = 'z';
+        } else if (lock === 'y' || (lock === 'free' && Math.abs(diff.y) > 0.2 && Math.abs(diff.x) < thresh && Math.abs(diff.z) < thresh)) {
+          hitPt.x = op.startPt.x;
+          hitPt.z = op.startPt.z;
+          lockedAxis = 'y';
+        }
+
+        if (lockedAxis) {
+          const colors = { x: 0xd93025, z: 0x188038, y: 0x1a63e8 };
+          infLine.material.color.setHex(colors[lockedAxis]);
+          infLine.geometry.setFromPoints([op.startPt, hitPt]);
+          infLine.computeLineDistances();
+          infLine.visible = true;
+        }
+      }
+
+      // Update 3D Snap Indicator
+      snapIndicator.position.copy(hitPt);
+      const scale = Math.max(0.4, camState.spherical.radius * 0.055);
+      snapIndicator.scale.setScalar(scale);
+      const colorMap = { endpoint: 0x188038, midpoint: 0x06b6d4, face: 0x1a63e8, grid: 0x57606a };
+      snapIndicator.material.color.setHex(colorMap[hitKind] || 0x188038);
+      snapIndicator.visible = true;
+
+      return { point: hitPt, normal: hitNormal, kind: hitKind, entityId: hitEntityId };
+    }
+
+    /* =========================================================================
+       8. PUSH / PULL FACE DETECTION & LIVE EXTRUSION
+       ========================================================================= */
+    function detectPushPullFace(clientX, clientY) {
+      const ndc = getNDC(clientX, clientY);
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObjects(entitiesGroup.children, true).filter(h => h.object.isMesh);
+      if (hits.length === 0) return null;
+
+      const hit = hits[0];
+      const ent = state.entities.find(e => e.id === hit.object.userData.entityId);
+      if (!ent || (ent.type !== 'face' && ent.type !== 'solid')) return null;
+
+      const worldNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
+      const entNormal = v3(ent.planeNormal).normalize();
+
+      // Determine whether hit face is top, bottom, or a specific side edge
+      let part = 'top';
+      let edgeIndex = -1;
+
+      if (ent.type === 'face') {
+        part = 'face';
+      } else {
+        const dot = worldNormal.dot(entNormal);
+        if (dot > 0.85) part = 'top';
+        else if (dot < -0.85) part = 'bottom';
+        else {
+          part = 'side';
+          // Find which 2D edge normal aligns best with hit normal
+          const u = v3(ent.planeU).normalize();
+          const v = v3(ent.planeV).normalize();
+          const n2 = new THREE.Vector2(worldNormal.dot(u), worldNormal.dot(v)).normalize();
+          const pts = ensureCCW(ent.points2D);
+          let bestDot = -2;
+          for (let i = 0; i < pts.length; i++) {
+            const p1 = pts[i], p2 = pts[(i + 1) % pts.length];
+            const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
+            // Outward normal for CCW polygon is (dy, -dx)
+            const en = new THREE.Vector2(dy, -dx).normalize();
+            const d = en.dot(n2);
+            if (d > bestDot) {
+              bestDot = d;
+              edgeIndex = i;
+            }
+          }
+        }
+      }
+
+      return { entity: ent, worldNormal, part, edgeIndex, hitPoint: hit.point.clone() };
+    }
+
+    function showPushPullHover(faceInfo) {
+      if (!faceInfo) {
+        hoverFaceMesh.visible = false;
+        return;
+      }
+      const ent = faceInfo.entity;
+      const origin = v3(ent.planeOrigin);
+      const normal = v3(ent.planeNormal).normalize();
+      const u = v3(ent.planeU).normalize();
+      const v = v3(ent.planeV).normalize();
+      const pos = ent.transform ? v3(ent.transform.pos) : new THREE.Vector3();
+      const pts = ensureCCW(ent.points2D);
+      const h = ent.type === 'solid' ? (ent.height || 0) : 0;
+
+      let quadPts = [];
+      if (faceInfo.part === 'face' || faceInfo.part === 'top' || faceInfo.part === 'bottom') {
+        const offsetH = faceInfo.part === 'top' ? h : 0;
+        const shape = new THREE.Shape();
+        pts.forEach((p, idx) => idx === 0 ? shape.moveTo(p[0], p[1]) : shape.lineTo(p[0], p[1]));
+        shape.closePath();
+        const geo = new THREE.ShapeGeometry(shape);
+        const basisMat = new THREE.Matrix4().makeBasis(u, v, normal);
+        geo.applyMatrix4(basisMat);
+        const shift = origin.clone().add(pos).addScaledVector(normal, offsetH + (faceInfo.part === 'bottom' ? -0.005 : 0.005));
+        geo.translate(shift.x, shift.y, shift.z);
+        hoverFaceMesh.geometry.dispose();
+        hoverFaceMesh.geometry = geo;
+        hoverFaceMesh.visible = true;
+      } else if (faceInfo.part === 'side' && faceInfo.edgeIndex >= 0) {
+        const p1 = unprojectFromPlane2D(pts[faceInfo.edgeIndex], origin, u, v).add(pos);
+        const p2 = unprojectFromPlane2D(pts[(faceInfo.edgeIndex + 1) % pts.length], origin, u, v).add(pos);
+        const p3 = p2.clone().addScaledVector(normal, h);
+        const p4 = p1.clone().addScaledVector(normal, h);
+        const nShift = faceInfo.worldNormal.clone().multiplyScalar(0.006);
+        const verts = new Float32Array([
+          p1.x + nShift.x, p1.y + nShift.y, p1.z + nShift.z,
+          p2.x + nShift.x, p2.y + nShift.y, p2.z + nShift.z,
+          p3.x + nShift.x, p3.y + nShift.y, p3.z + nShift.z,
+          p1.x + nShift.x, p1.y + nShift.y, p1.z + nShift.z,
+          p3.x + nShift.x, p3.y + nShift.y, p3.z + nShift.z,
+          p4.x + nShift.x, p4.y + nShift.y, p4.z + nShift.z
+        ]);
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+        hoverFaceMesh.geometry.dispose();
+        hoverFaceMesh.geometry = geo;
+        hoverFaceMesh.visible = true;
+      }
+    }
+
+    function applyPushPullDelta(ent, initialEnt, faceInfo, delta) {
+      if (faceInfo.part === 'face') {
+        ent.type = 'solid';
+        ent.shape = initialEnt.shape === 'circle' ? 'cylinder' : 'prism';
+        ent.height = Math.abs(delta) < 0.02 ? 0.02 : delta;
+      } else if (faceInfo.part === 'top') {
+        ent.height = Math.max(0.05, (initialEnt.height || 0) + delta);
+      } else if (faceInfo.part === 'bottom') {
+        const n = v3(initialEnt.planeNormal).normalize();
+        const newOrigin = v3(initialEnt.planeOrigin).addScaledVector(n, -delta);
+        ent.planeOrigin = arr3(newOrigin);
+        ent.height = Math.max(0.05, (initialEnt.height || 0) + delta);
+      } else if (faceInfo.part === 'side' && faceInfo.edgeIndex >= 0) {
+        const pts = ensureCCW(initialEnt.points2D).map(p => [...p]);
+        const i1 = faceInfo.edgeIndex;
+        const i2 = (i1 + 1) % pts.length;
+        const dx = pts[i2][0] - pts[i1][0];
+        const dy = pts[i2][1] - pts[i1][1];
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = dy / len, ny = -dx / len;
+        pts[i1][0] += nx * delta;
+        pts[i1][1] += ny * delta;
+        pts[i2][0] += nx * delta;
+        pts[i2][1] += ny * delta;
+        ent.points2D = pts;
+      }
+    }
+
+    /* =========================================================================
+       9. OVERLAY PREVIEW HELPERS (RECTANGLE, CIRCLE, LINE, TAPE)
+       ========================================================================= */
+    function clearOverlay() {
+      while (overlayGroup.children.length > 0) {
+        const c = overlayGroup.children.pop();
+        if (c.geometry) c.geometry.dispose();
+      }
+    }
+
+    function drawPreviewPolygon(origin, u, v, pts2D) {
+      clearOverlay();
+      const pts3D = pts2D.map(p => unprojectFromPlane2D(p, origin, u, v));
+      pts3D.push(pts3D[0].clone());
+      const geo = new THREE.BufferGeometry().setFromPoints(pts3D);
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: SELECT_COLOR }));
+      overlayGroup.add(line);
+    }
+
+    function drawPreviewLine(pts3D, dashed = false) {
+      clearOverlay();
+      const geo = new THREE.BufferGeometry().setFromPoints(pts3D);
+      const mat = dashed
+        ? new THREE.LineDashedMaterial({ color: SELECT_COLOR, dashSize: 0.16, gapSize: 0.1 })
+        : new THREE.LineBasicMaterial({ color: SELECT_COLOR });
+      const line = new THREE.Line(geo, mat);
+      if (dashed) line.computeLineDistances();
+      overlayGroup.add(line);
+    }
+
+    /* =========================================================================
+       10. POINTER, MOUSE & MULTI-TOUCH GESTURE ENGINE
+       ========================================================================= */
+    const pointers = new Map();
+    let gestureMode = 'none'; // none | orbit | pan | zoom | pinch | tool
+    let lastPointerPos = { x: 0, y: 0 };
+    let lastPinchDist = 0;
+    let lastPinchCenter = { x: 0, y: 0 };
+
+    function orbitBy(dx, dy) {
+      camState.spherical.theta -= dx * 0.0075;
+      camState.spherical.phi -= dy * 0.0075;
+      updateCameraTransform();
+      updateGuideLabels();
+    }
+
+    function panBy(dx, dy) {
+      const speed = camState.spherical.radius * 0.0014;
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+      const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+      camState.target.addScaledVector(right, -dx * speed);
+      camState.target.addScaledVector(up, dy * speed);
+      updateCameraTransform();
+      updateGuideLabels();
+    }
+
+    function zoomBy(factor) {
+      camState.spherical.radius *= factor;
+      updateCameraTransform();
+      updateGuideLabels();
+    }
+
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const factor = e.deltaY > 0 ? 1.1 : 0.91;
+      zoomBy(factor);
+    }, { passive: false });
+
+    canvas.addEventListener('pointerdown', e => {
+      closePopovers();
+      canvas.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button });
+
+      // 2-Finger Touch: Always Pinch-Zoom & Pan (never draw!)
+      if (pointers.size === 2) {
+        cancelActiveOp();
+        gestureMode = 'pinch';
+        const pts = Array.from(pointers.values());
+        lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        lastPinchCenter = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+        return;
+      }
+
+      if (pointers.size > 2) return;
+
+      lastPointerPos = { x: e.clientX, y: e.clientY };
+
+      // Middle or Right Mouse Button on PC -> Orbit / Shift+Pan anytime
+      if (e.pointerType === 'mouse' && (e.button === 1 || e.button === 2)) {
+        gestureMode = e.shiftKey ? 'pan' : 'orbit';
+        return;
+      }
+
+      // Navigation Tools
+      if (state.activeTool === 'orbit') { gestureMode = 'orbit'; return; }
+      if (state.activeTool === 'pan') { gestureMode = 'pan'; return; }
+      if (state.activeTool === 'zoom') { gestureMode = 'zoom'; return; }
+
+      // Modeling Tools
+      gestureMode = 'tool';
+      handleToolDown(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      if (pointers.has(e.pointerId)) {
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button });
+      }
+
+      // 2-Finger Pinch & Pan
+      if (gestureMode === 'pinch' && pointers.size === 2) {
+        const pts = Array.from(pointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const center = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+        if (lastPinchDist > 0 && dist > 0) {
+          zoomBy(lastPinchDist / dist);
+        }
+        panBy(center.x - lastPinchCenter.x, center.y - lastPinchCenter.y);
+        lastPinchDist = dist;
+        lastPinchCenter = center;
+        return;
+      }
+
+      const dx = e.clientX - lastPointerPos.x;
+      const dy = e.clientY - lastPointerPos.y;
+      lastPointerPos = { x: e.clientX, y: e.clientY };
+
+      if (gestureMode === 'orbit') { orbitBy(dx, dy); return; }
+      if (gestureMode === 'pan') { panBy(dx, dy); return; }
+      if (gestureMode === 'zoom') { zoomBy(1 + dy * 0.008); return; }
+
+      handleToolMove(e.clientX, e.clientY);
+    });
+
+    function onPointerUpOrCancel(e) {
+      pointers.delete(e.pointerId);
+      if (gestureMode === 'tool') {
+        handleToolUp(e.clientX, e.clientY);
+      }
+      if (pointers.size === 0) {
+        gestureMode = 'none';
+      }
+    }
+    canvas.addEventListener('pointerup', onPointerUpOrCancel);
+    canvas.addEventListener('pointercancel', onPointerUpOrCancel);
+
+    /* =========================================================================
+       11. TOOL INTERACTION LOGIC
+       ========================================================================= */
+    function cancelActiveOp() {
+      op.active = false;
+      op.stage = 0;
+      op.startPt = null;
+      op.chainPts = [];
+      op.targetEntityId = null;
+      op.targetFaceInfo = null;
+      clearOverlay();
+      infLine.visible = false;
+      protractorGroup.visible = false;
+    }
+
+    function pickEntityAt(clientX, clientY) {
+      const ndc = getNDC(clientX, clientY);
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObjects(entitiesGroup.children, true);
+      if (hits.length === 0) return null;
+      return hits[0].object.userData.entityId || null;
+    }
+
+    function handleToolDown(cx, cy) {
+      const tool = state.activeTool;
+
+      if (tool === 'select') {
+        state.selectedId = pickEntityAt(cx, cy);
+        rebuildScene();
+        return;
+      }
+
+      if (tool === 'paint') {
+        const id = pickEntityAt(cx, cy);
+        if (id) {
+          const ent = state.entities.find(e => e.id === id);
+          if (ent && (ent.type === 'face' || ent.type === 'solid')) {
+            ent.materialId = state.activeMaterial;
+            pushUndo();
+            rebuildScene();
+          }
+        }
+        return;
+      }
+
+      if (tool === 'eraser') {
+        op.active = true;
+        eraseAt(cx, cy);
+        return;
+      }
+
+      if (tool === 'pushpull') {
+        const faceInfo = detectPushPullFace(cx, cy);
+        if (!faceInfo) return;
+        op.active = true;
+        op.tool = 'pushpull';
+        op.targetEntityId = faceInfo.entity.id;
+        op.targetFaceInfo = faceInfo;
+        op.initialSnapshot = JSON.parse(JSON.stringify(faceInfo.entity));
+        op.startPt = { x: cx, y: cy };
+        op.lastValue = 0;
+        setVCB('Distance', formatLen(0));
+        return;
+      }
+
+      if (tool === 'rect' || tool === 'circle') {
+        const hit = raycastPoint(cx, cy);
+        if (!hit) return;
+        const basis = getPlaneBasis(hit.normal);
+        op.active = true;
+        op.tool = tool;
+        op.plane = { origin: hit.point.clone(), normal: basis.n, u: basis.u, v: basis.v };
+        op.startPt = hit.point.clone();
+        op.currentPt = hit.point.clone();
+        setVCB(tool === 'rect' ? 'Dimensions' : 'Radius', '');
+        return;
+      }
+
+      if (tool === 'line') {
+        const hit = raycastPoint(cx, cy);
+        if (!hit) return;
+        if (op.chainPts.length === 0) {
+          op.active = true;
+          op.tool = 'line';
+          op.chainPts = [hit.point.clone()];
+          op.startPt = hit.point.clone();
+        } else {
+          const prev = op.chainPts[op.chainPts.length - 1];
+          const curr = hit.point.clone();
+          if (prev.distanceTo(curr) < 0.02) return;
+
+          // Check if closing loop back to first point
+          if (op.chainPts.length >= 3 && curr.distanceTo(op.chainPts[0]) < 0.25) {
+            const pts = [...op.chainPts];
+            // Compute plane normal from first 3 non-collinear points
+            const v1 = pts[1].clone().sub(pts[0]);
+            const v2 = pts[2].clone().sub(pts[0]);
+            let n = new THREE.Vector3().crossVectors(v1, v2);
+            if (n.lengthSq() < 1e-5) n.set(0, 1, 0);
+            n.normalize();
+            if (n.y < 0) n.negate();
+            const basis = getPlaneBasis(n);
+            const origin = pts[0].clone();
+            const pts2D = pts.map(p => projectToPlane2D(p, origin, basis.u, basis.v));
+
+            state.entities.push({
+              id: uid(),
+              type: 'face',
+              shape: 'poly',
+              planeOrigin: arr3(origin),
+              planeNormal: arr3(basis.n),
+              planeU: arr3(basis.u),
+              planeV: arr3(basis.v),
+              points2D: ensureCCW(pts2D),
+              materialId: 'plaster',
+              transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }
+            });
+            pushUndo();
+            rebuildScene();
+            cancelActiveOp();
+            showToast('Closed loop converted to 2D face');
+          } else {
+            state.entities.push({
+              id: uid(),
+              type: 'edge',
+              p1: arr3(prev),
+              p2: arr3(curr)
+            });
+            op.chainPts.push(curr);
+            op.startPt = curr.clone();
+            pushUndo();
+            rebuildScene();
+          }
+        }
+        return;
+      }
+
+      if (tool === 'tape') {
+        const hit = raycastPoint(cx, cy);
+        if (!hit) return;
+        if (!op.active) {
+          op.active = true;
+          op.tool = 'tape';
+          op.startPt = hit.point.clone();
+          setVCB('Length', formatLen(0));
+        } else {
+          const dist = op.startPt.distanceTo(hit.point);
+          if (dist > 0.02) {
+            state.entities.push({
+              id: uid(),
+              type: 'guide',
+              p1: arr3(op.startPt),
+              p2: arr3(hit.point)
+            });
+            pushUndo();
+            rebuildScene();
+          }
+          cancelActiveOp();
+        }
+        return;
+      }
+
+      if (tool === 'move' || tool === 'rotate' || tool === 'scale') {
+        let id = state.selectedId || pickEntityAt(cx, cy);
+        if (!id) return;
+        state.selectedId = id;
+        const ent = state.entities.find(e => e.id === id);
+        if (!ent || !ent.transform) return;
+
+        const hit = raycastPoint(cx, cy);
+        if (!hit) return;
+
+        op.active = true;
+        op.tool = tool;
+        op.targetEntityId = id;
+        op.initialSnapshot = JSON.parse(JSON.stringify(ent));
+        op.startPt = hit.point.clone();
+
+        if (tool === 'rotate') {
+          const center = getEntityCenter(ent);
+          protractorGroup.position.set(center.x, Math.max(0.02, center.y), center.z);
+          protractorGroup.visible = true;
+          op.plane = { origin: center };
+          setVCB('Angle', '0°');
+        } else if (tool === 'scale') {
+          op.plane = { origin: getEntityCenter(ent) };
+          setVCB('Scale', '1.00');
+        } else {
+          setVCB('Distance', formatLen(0));
+        }
+        rebuildScene();
+      }
+    }
+
+    function handleToolMove(cx, cy) {
+      const tool = state.activeTool;
+
+      if (tool === 'eraser' && op.active) {
+        eraseAt(cx, cy);
+        return;
+      }
+
+      if (tool === 'pushpull') {
+        if (!op.active) {
+          const faceInfo = detectPushPullFace(cx, cy);
+          showPushPullHover(faceInfo);
+          return;
+        }
+        hoverFaceMesh.visible = false;
+        const ent = state.entities.find(e => e.id === op.targetEntityId);
+        if (!ent) return;
+
+        // Project screen drag onto the face normal's screen-space direction
+        const p0 = op.targetFaceInfo.hitPoint.clone();
+        const p1 = p0.clone().add(op.targetFaceInfo.worldNormal);
+        const s0 = p0.project(camera);
+        const s1 = p1.project(camera);
+        const rect = canvas.getBoundingClientRect();
+        const dirX = (s1.x - s0.x) * rect.width * 0.5;
+        const dirY = -(s1.y - s0.y) * rect.height * 0.5;
+        const dirLen = Math.hypot(dirX, dirY) || 1;
+
+        const dragX = cx - op.startPt.x;
+        const dragY = cy - op.startPt.y;
+        const projPx = (dragX * dirX + dragY * dirY) / dirLen;
+        let delta = projPx * (camState.spherical.radius * 0.0022);
+        if (state.gridSnap) delta = Math.round(delta / 0.1) * 0.1;
+
+        applyPushPullDelta(ent, op.initialSnapshot, op.targetFaceInfo, delta);
+        op.lastValue = delta;
+        setVCB('Distance', formatLen(delta));
+        rebuildScene();
+        return;
+      }
+
+      hoverFaceMesh.visible = false;
+
+      if (tool === 'rect' && op.active) {
+        const hit = raycastPoint(cx, cy, op.plane);
+        if (!hit) return;
+        op.currentPt = hit.point.clone();
+        const uv = projectToPlane2D(op.currentPt, op.plane.origin, op.plane.u, op.plane.v);
+        const pts2D = [[0, 0], [uv[0], 0], [uv[0], uv[1]], [0, uv[1]]];
+        drawPreviewPolygon(op.plane.origin, op.plane.u, op.plane.v, pts2D);
+        setVCB('Dimensions', `${formatNum(Math.abs(uv[0]))}, ${formatNum(Math.abs(uv[1]))}`);
+        return;
+      }
+
+      if (tool === 'circle' && op.active) {
+        const hit = raycastPoint(cx, cy, op.plane);
+        if (!hit) return;
+        op.currentPt = hit.point.clone();
+        const r = Math.max(0.05, op.startPt.distanceTo(op.currentPt));
+        const pts2D = [];
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          pts2D.push([Math.cos(a) * r, Math.sin(a) * r]);
+        }
+        drawPreviewPolygon(op.plane.origin, op.plane.u, op.plane.v, pts2D);
+        setVCB('Radius', formatLen(r));
+        return;
+      }
+
+      if (tool === 'line') {
+        const hit = raycastPoint(cx, cy);
+        if (hit && op.active && op.chainPts.length > 0) {
+          const last = op.chainPts[op.chainPts.length - 1];
+          drawPreviewLine([last, hit.point]);
+          setVCB('Length', formatLen(last.distanceTo(hit.point)));
+        }
+        return;
+      }
+
+      if (tool === 'tape') {
+        const hit = raycastPoint(cx, cy);
+        if (hit && op.active && op.startPt) {
+          drawPreviewLine([op.startPt, hit.point], true);
+          setVCB('Length', formatLen(op.startPt.distanceTo(hit.point)));
+        }
+        return;
+      }
+
+      if (tool === 'move' && op.active) {
+        const hit = raycastPoint(cx, cy);
+        if (!hit) return;
+        const ent = state.entities.find(e => e.id === op.targetEntityId);
+        if (!ent) return;
+        const delta = hit.point.clone().sub(op.startPt);
+        const initPos = op.initialSnapshot.transform.pos;
+        ent.transform.pos = [initPos[0] + delta.x, initPos[1] + delta.y, initPos[2] + delta.z];
+        setVCB('Distance', formatLen(delta.length()));
+        rebuildScene();
+        return;
+      }
+
+      if (tool === 'rotate' && op.active) {
+        const hit = raycastPoint(cx, cy);
+        if (!hit) return;
+        const ent = state.entities.find(e => e.id === op.targetEntityId);
+        if (!ent) return;
+        const c = op.plane.origin;
+        const a0 = Math.atan2(op.startPt.z - c.z, op.startPt.x - c.x);
+        const a1 = Math.atan2(hit.point.z - c.z, hit.point.x - c.x);
+        let deg = THREE.MathUtils.radToDeg(a0 - a1);
+        if (state.gridSnap) deg = Math.round(deg / 15) * 15;
+        ent.transform.rot[1] = op.initialSnapshot.transform.rot[1] + THREE.MathUtils.degToRad(deg);
+        setVCB('Angle', `${Math.round(deg)}°`);
+        rebuildScene();
+        return;
+      }
+
+      if (tool === 'scale' && op.active) {
+        const hit = raycastPoint(cx, cy);
+        if (!hit) return;
+        const ent = state.entities.find(e => e.id === op.targetEntityId);
+        if (!ent) return;
+        const c = op.plane.origin;
+        const d0 = Math.max(0.2, op.startPt.distanceTo(c));
+        const d1 = Math.max(0.1, hit.point.distanceTo(c));
+        const factor = Math.max(0.1, Math.min(10, d1 / d0));
+        const s0 = op.initialSnapshot.transform.scale;
+        ent.transform.scale = [s0[0] * factor, s0[1] * factor, s0[2] * factor];
+        setVCB('Scale', factor.toFixed(2));
+        rebuildScene();
+        return;
+      }
+
+      // Hover snap indicator for drawing tools
+      if (['rect', 'circle', 'move', 'rotate', 'scale'].includes(tool)) {
+        raycastPoint(cx, cy);
+      } else {
+        snapIndicator.visible = false;
+      }
+    }
+
+    function handleToolUp(cx, cy) {
+      const tool = state.activeTool;
+
+      if (tool === 'eraser') {
+        op.active = false;
+        return;
+      }
+
+      if (tool === 'pushpull' && op.active) {
+        op.lastCompleted = {
+          tool: 'pushpull',
+          entityId: op.targetEntityId,
+          initialSnapshot: op.initialSnapshot,
+          faceInfo: op.targetFaceInfo
+        };
+        pushUndo();
+        op.active = false;
+        return;
+      }
+
+      if ((tool === 'rect' || tool === 'circle') && op.active) {
+        clearOverlay();
+        if (op.currentPt && op.startPt.distanceTo(op.currentPt) > 0.05) {
+          let pts2D = [];
+          if (tool === 'rect') {
+            const uv = projectToPlane2D(op.currentPt, op.plane.origin, op.plane.u, op.plane.v);
+            pts2D = ensureCCW([[0, 0], [uv[0], 0], [uv[0], uv[1]], [0, uv[1]]]);
+          } else {
+            const r = op.startPt.distanceTo(op.currentPt);
+            for (let i = 0; i < 24; i++) {
+              const a = (i / 24) * Math.PI * 2;
+              pts2D.push([Math.cos(a) * r, Math.sin(a) * r]);
+            }
+          }
+
+          const newEnt = {
+            id: uid(),
+            type: 'face',
+            shape: tool,
+            planeOrigin: arr3(op.plane.origin),
+            planeNormal: arr3(op.plane.normal),
+            planeU: arr3(op.plane.u),
+            planeV: arr3(op.plane.v),
+            points2D: pts2D,
+            materialId: 'plaster',
+            transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }
+          };
+          state.entities.push(newEnt);
+          state.selectedId = newEnt.id;
+          op.lastCompleted = { tool, entityId: newEnt.id };
+          pushUndo();
+          rebuildScene();
+        }
+        op.active = false;
+        return;
+      }
+
+      if ((tool === 'move' || tool === 'rotate' || tool === 'scale') && op.active) {
+        op.lastCompleted = { tool, entityId: op.targetEntityId, initialSnapshot: op.initialSnapshot };
+        protractorGroup.visible = false;
+        infLine.visible = false;
+        pushUndo();
+        op.active = false;
+      }
+    }
+
+    function eraseAt(cx, cy) {
+      const id = pickEntityAt(cx, cy);
+      if (!id) return;
+      state.entities = state.entities.filter(e => e.id !== id);
+      if (state.selectedId === id) state.selectedId = null;
+      pushUndo();
+      rebuildScene();
+    }
+
+    function getEntityCenter(ent) {
+      if (ent.planeOrigin) {
+        const p = v3(ent.planeOrigin);
+        if (ent.transform) p.add(v3(ent.transform.pos));
+        return p;
+      }
+      return new THREE.Vector3();
+    }
+
+    /* =========================================================================
+       12. MEASUREMENTS (VCB) EXACT NUMERIC ENTRY
+       ========================================================================= */
+    const vcbForm = document.getElementById('vcb-form');
+    const vcbInput = document.getElementById('vcb-input');
+    const vcbLabel = document.getElementById('vcb-label');
+
+    function setVCB(label, val) {
+      vcbLabel.textContent = label;
+      if (document.activeElement !== vcbInput) {
+        vcbInput.value = val;
+      }
+    }
+
+    function toMeters(val) {
+      return state.unit === 'ft' ? val / 3.28084 : val;
+    }
+
+    function formatNum(m) {
+      const v = state.unit === 'ft' ? m * 3.28084 : m;
+      return v.toFixed(2);
+    }
+
+    function formatLen(m) {
+      return `${formatNum(m)} ${state.unit}`;
+    }
+
+    vcbForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const raw = vcbInput.value.trim();
+      if (!raw || !op.lastCompleted) return;
+      const lc = op.lastCompleted;
+      const ent = state.entities.find(x => x.id === lc.entityId);
+      if (!ent) return;
+
+      if (lc.tool === 'pushpull') {
+        const val = parseFloat(raw);
+        if (!isNaN(val)) {
+          applyPushPullDelta(ent, lc.initialSnapshot, lc.faceInfo, toMeters(val));
+          pushUndo();
+          rebuildScene();
+          showToast(`Extruded ${formatLen(toMeters(val))}`);
+        }
+      } else if (lc.tool === 'rect') {
+        const parts = raw.split(/[,\sx]+/).map(parseFloat).filter(n => !isNaN(n));
+        if (parts.length >= 2) {
+          const w = toMeters(parts[0]), d = toMeters(parts[1]);
+          ent.points2D = ensureCCW([[0, 0], [w, 0], [w, d], [0, d]]);
+          pushUndo();
+          rebuildScene();
+          showToast(`Rectangle ${parts[0]} x ${parts[1]} ${state.unit}`);
+        }
+      } else if (lc.tool === 'circle') {
+        const r = parseFloat(raw);
+        if (!isNaN(r) && r > 0) {
+          const rm = toMeters(r);
+          const pts = [];
+          for (let i = 0; i < 24; i++) {
+            const a = (i / 24) * Math.PI * 2;
+            pts.push([Math.cos(a) * rm, Math.sin(a) * rm]);
+          }
+          ent.points2D = pts;
+          pushUndo();
+          rebuildScene();
+          showToast(`Circle radius ${r} ${state.unit}`);
+        }
+      } else if (lc.tool === 'rotate') {
+        const deg = parseFloat(raw);
+        if (!isNaN(deg)) {
+          ent.transform.rot[1] = lc.initialSnapshot.transform.rot[1] + THREE.MathUtils.degToRad(deg);
+          pushUndo();
+          rebuildScene();
+          showToast(`Rotated ${deg}°`);
+        }
+      } else if (lc.tool === 'scale') {
+        const f = parseFloat(raw);
+        if (!isNaN(f) && f > 0.05) {
+          const s0 = lc.initialSnapshot.transform.scale;
+          ent.transform.scale = [s0[0] * f, s0[1] * f, s0[2] * f];
+          pushUndo();
+          rebuildScene();
+          showToast(`Scaled ${f}x`);
+        }
+      }
+      vcbInput.blur();
+    });
+
+    /* =========================================================================
+       13. FLOATING 3D GUIDE LABELS
+       ========================================================================= */
+    function updateGuideLabels() {
+      guideLabelsLayer.innerHTML = '';
+      const rect = canvas.getBoundingClientRect();
+      for (const ent of state.entities) {
+        if (ent.type !== 'guide') continue;
+        const p1 = v3(ent.p1), p2 = v3(ent.p2);
+        const mid = p1.clone().add(p2).multiplyScalar(0.5);
+        const dist = p1.distanceTo(p2);
+        const proj = mid.project(camera);
+        if (proj.z > 1) continue;
+        const x = (proj.x * 0.5 + 0.5) * rect.width;
+        const y = (-proj.y * 0.5 + 0.5) * rect.height;
+        const el = document.createElement('div');
+        el.className = 'guide-label';
+        el.style.left = `${x}px`;
+        el.style.top = `${y - 8}px`;
+        el.textContent = formatLen(dist);
+        guideLabelsLayer.appendChild(el);
+      }
+    }
+
+    /* =========================================================================
+       14. CAMERA VIEWS & EXPORT (.OBJ, .JSON, .PNG)
+       ========================================================================= */
+    function setCameraView(view) {
+      const r = camState.spherical.radius;
+      if (view === 'iso') { camState.spherical.set(16, Math.PI / 3.1, Math.PI / 4.2); }
+      else if (view === 'top') { camState.spherical.set(r, 0.05, 0); }
+      else if (view === 'front') { camState.spherical.set(r, Math.PI / 2, 0); }
+      else if (view === 'back') { camState.spherical.set(r, Math.PI / 2, Math.PI); }
+      else if (view === 'right') { camState.spherical.set(r, Math.PI / 2, Math.PI / 2); }
+      else if (view === 'left') { camState.spherical.set(r, Math.PI / 2, -Math.PI / 2); }
+      updateCameraTransform();
+      updateGuideLabels();
+    }
+
+    function zoomExtents() {
+      const box = new THREE.Box3().setFromObject(entitiesGroup);
+      if (box.isEmpty()) {
+        camState.target.set(0, 0.5, 0);
+        camState.spherical.radius = 14;
+      } else {
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z, 2);
+        camState.target.copy(center);
+        camState.spherical.radius = maxDim * 1.9;
+      }
+      updateCameraTransform();
+      updateGuideLabels();
+    }
+
+    function exportOBJ() {
+      let out = '# DraftUp 3D Model Export (.obj)\n';
+      let vOffset = 1;
+      entitiesGroup.updateMatrixWorld(true);
+      entitiesGroup.traverse(obj => {
+        if (!obj.isMesh || !obj.geometry) return;
+        const pos = obj.geometry.attributes.position;
+        if (!pos) return;
+        out += `o ${obj.userData.entityId || 'mesh'}\n`;
+        const v = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+          out += `v ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}\n`;
+        }
+        const index = obj.geometry.index;
+        if (index) {
+          for (let i = 0; i < index.count; i += 3) {
+            out += `f ${index.getX(i) + vOffset} ${index.getX(i + 1) + vOffset} ${index.getX(i + 2) + vOffset}\n`;
+          }
+        } else {
+          for (let i = 0; i < pos.count; i += 3) {
+            out += `f ${i + vOffset} ${i + 1 + vOffset} ${i + 2 + vOffset}\n`;
+          }
+        }
+        vOffset += pos.count;
+      });
+      downloadBlob(new Blob([out], { type: 'text/plain' }), 'draftup-model.obj');
+      showToast('Exported draftup-model.obj');
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /* =========================================================================
+       15. UI WIRING, INSPECTOR & SHORTCUTS
+       ========================================================================= */
+    const toolRail = document.getElementById('tool-rail');
+    const statusHint = document.getElementById('status-hint');
+    const axisLockBar = document.getElementById('axis-lock-bar');
+
+    function renderToolRail() {
+      toolRail.innerHTML = '';
+      for (const t of TOOLS) {
+        const wrap = document.createElement('div');
+        wrap.className = 'tool-btn-wrap shrink-0';
+        wrap.innerHTML = `
+          <button data-tool="${t.id}" aria-label="${t.label}"
+            class="tool-btn studio-btn w-11 h-11 md:w-10 md:h-10 rounded-xl flex items-center justify-center text-[#161b22] hover:bg-black/5 ${state.activeTool === t.id ? 'active' : ''}">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${t.icon}</svg>
+          </button>
+          <div class="tool-tip">${t.label} <span class="opacity-60 ml-1">${t.key}</span></div>
+        `;
+        wrap.querySelector('button').addEventListener('click', () => setActiveTool(t.id));
+        toolRail.appendChild(wrap);
+      }
+    }
+
+    function setActiveTool(toolId) {
+      cancelActiveOp();
+      state.activeTool = toolId;
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tool === toolId);
+      });
+      const def = TOOLS.find(t => t.id === toolId);
+      if (def) statusHint.textContent = `${def.label}: ${def.hint}`;
+
+      // Show axis lock bar for Move & Line
+      axisLockBar.classList.toggle('hidden', !['move', 'line'].includes(toolId));
+
+      // Auto-open Paint tab when selecting Paint Bucket
+      if (toolId === 'paint') {
+        setInspectorOpen(true);
+        setInspectorTab('materials');
+      }
+      hoverFaceMesh.visible = false;
+      snapIndicator.visible = false;
+    }
+
+    // Inspector Drawer Controls
+    const inspectorDrawer = document.getElementById('inspector-drawer');
+    function setInspectorOpen(open) {
+      state.inspectorOpen = open;
+      if (open) {
+        inspectorDrawer.classList.remove('translate-y-[120%]', 'md:translate-x-[115%]', 'opacity-0', 'pointer-events-none');
+        document.getElementById('btn-inspector-toggle').classList.add('active');
+      } else {
+        inspectorDrawer.classList.add('translate-y-[120%]', 'md:translate-x-[115%]', 'opacity-0', 'pointer-events-none');
+        document.getElementById('btn-inspector-toggle').classList.remove('active');
+      }
+    }
+
+    function setInspectorTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.insp-tab').forEach(b => {
+        const isAct = b.dataset.tab === tab;
+        b.classList.toggle('active', isAct);
+        b.classList.toggle('text-[#57606a]', !isAct);
+      });
+      ['entity', 'materials', 'sun', 'styles'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+    }
+
+    function updateEntityInspector() {
+      const ent = state.entities.find(e => e.id === state.selectedId);
+      const emptyEl = document.getElementById('entity-empty');
+      const detEl = document.getElementById('entity-details');
+
+      if (!ent) {
+        emptyEl.classList.remove('hidden');
+        detEl.classList.add('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+      detEl.classList.remove('hidden');
+
+      const obj = entitiesGroup.children.find(c => c.userData.entityId === ent.id);
+      const box = obj ? new THREE.Box3().setFromObject(obj) : new THREE.Box3();
+      const size = box.getSize(new THREE.Vector3());
+
+      document.getElementById('ent-type').textContent = ent.type === 'solid' ? '3D Solid' : (ent.type === 'face' ? '2D Face' : (ent.type === 'guide' ? 'Tape Guide' : '3D Edge'));
+      document.getElementById('ent-w').textContent = formatLen(size.x);
+      document.getElementById('ent-d').textContent = formatLen(size.z);
+      document.getElementById('ent-h').textContent = formatLen(size.y);
+
+      const area = size.x * size.z;
+      const vol = size.x * size.y * size.z;
+      const unitSq = state.unit === 'ft' ? `${(area * 10.7639).toFixed(2)} ft²` : `${area.toFixed(2)} m²`;
+      const unitCu = state.unit === 'ft' ? `${(vol * 35.3147).toFixed(2)} ft³` : `${vol.toFixed(2)} m³`;
+      document.getElementById('ent-metrics').textContent = ent.type === 'solid' ? `${unitSq} / ${unitCu}` : unitSq;
+
+      const hWrap = document.getElementById('ent-height-edit-wrap');
+      if (ent.type === 'solid') {
+        hWrap.classList.remove('hidden');
+        document.getElementById('ent-height-input').value = formatNum(ent.height || 0);
+      } else {
+        hWrap.classList.add('hidden');
+      }
+    }
+
+    // Material Swatches
+    function renderMaterialSwatches() {
+      const grid = document.getElementById('material-swatches');
+      grid.innerHTML = '';
+      for (const m of MATERIAL_DEFS) {
+        const btn = document.createElement('button');
+        btn.className = `studio-btn flex flex-col items-center gap-1 p-1.5 rounded-xl border ${state.activeMaterial === m.id ? 'border-[#1a63e8] bg-[#1a63e8]/10' : 'border-[#d8dde6] bg-white hover:bg-black/5'}`;
+        btn.innerHTML = `
+          <div class="w-full h-9 rounded-lg border border-black/10" style="background:${m.color}; opacity:${m.opacity ?? 1};"></div>
+          <span class="text-[12px] text-[#161b22] truncate w-full text-center">${m.name.split(' ')[0]}</span>
+        `;
+        btn.addEventListener('click', () => {
+          state.activeMaterial = m.id;
+          document.getElementById('active-mat-name').textContent = m.name;
+          renderMaterialSwatches();
+          if (state.activeTool !== 'paint') setActiveTool('paint');
+        });
+        grid.appendChild(btn);
+      }
+    }
+
+    // Popovers
+    const menuViews = document.getElementById('menu-views');
+    const menuModel = document.getElementById('menu-model');
+    function closePopovers() {
+      menuViews.classList.add('hidden');
+      menuModel.classList.add('hidden');
+    }
+
+    document.getElementById('btn-views-menu').addEventListener('click', e => {
+      e.stopPropagation();
+      const open = menuViews.classList.contains('hidden');
+      closePopovers();
+      if (open) menuViews.classList.remove('hidden');
+    });
+    document.getElementById('btn-model-menu').addEventListener('click', e => {
+      e.stopPropagation();
+      const open = menuModel.classList.contains('hidden');
+      closePopovers();
+      if (open) menuModel.classList.remove('hidden');
+    });
+
+    document.querySelectorAll('.view-opt').forEach(b => {
+      b.addEventListener('click', () => { setCameraView(b.dataset.view); closePopovers(); });
+    });
+    document.getElementById('btn-zoom-extents').addEventListener('click', () => { zoomExtents(); closePopovers(); });
+    document.getElementById('btn-toggle-proj').addEventListener('click', () => {
+      state.projection = state.projection === 'perspective' ? 'ortho' : 'perspective';
+      camera = state.projection === 'perspective' ? perspCam : orthoCam;
+      document.getElementById('proj-label').textContent = state.projection === 'perspective' ? 'Perspective' : 'Parallel';
+      updateCameraTransform();
+      closePopovers();
+    });
+
+    // Model Menu Actions
+    document.getElementById('btn-new-blank').addEventListener('click', () => {
+      state.entities = [];
+      state.selectedId = null;
+      pushUndo();
+      rebuildScene();
+      closePopovers();
+      showToast('Started new blank scene');
+    });
+    document.getElementById('btn-load-sample').addEventListener('click', () => {
+      loadSamplePavilion();
+      closePopovers();
+      showToast('Loaded sample pavilion');
+    });
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      downloadBlob(new Blob([JSON.stringify(state.entities, null, 2)], { type: 'application/json' }), 'draftup-model.json');
+      closePopovers();
+      showToast('Saved draftup-model.json');
+    });
+    document.getElementById('btn-import-json').addEventListener('click', () => {
+      closePopovers();
+      document.getElementById('input-import-json').click();
+    });
+    document.getElementById('input-import-json').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (Array.isArray(parsed)) {
+            state.entities = parsed;
+            state.selectedId = null;
+            pushUndo();
+            rebuildScene();
+            zoomExtents();
+            showToast('Model loaded');
+          }
+        } catch (err) {
+          showToast('Invalid JSON file');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+    document.getElementById('btn-export-obj').addEventListener('click', () => { exportOBJ(); closePopovers(); });
+    document.getElementById('btn-export-png').addEventListener('click', () => {
+      closePopovers();
+      renderer.render(scene, camera);
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'draftup-snapshot.png';
+      a.click();
+      showToast('Exported PNG snapshot');
+    });
+
+    // Inspector & Top Bar Buttons
+    document.getElementById('btn-inspector-toggle').addEventListener('click', () => setInspectorOpen(!state.inspectorOpen));
+    document.getElementById('btn-close-inspector').addEventListener('click', () => setInspectorOpen(false));
+    document.querySelectorAll('.insp-tab').forEach(b => b.addEventListener('click', () => setInspectorTab(b.dataset.tab)));
+    document.getElementById('btn-undo').addEventListener('click', undo);
+    document.getElementById('btn-redo').addEventListener('click', redo);
+
+    // Entity Info Actions
+    document.getElementById('btn-apply-height').addEventListener('click', () => {
+      const ent = state.entities.find(e => e.id === state.selectedId);
+      const val = parseFloat(document.getElementById('ent-height-input').value);
+      if (ent && ent.type === 'solid' && !isNaN(val) && val > 0.02) {
+        ent.height = toMeters(val);
+        pushUndo();
+        rebuildScene();
+      }
+    });
+    document.getElementById('btn-ent-duplicate').addEventListener('click', () => {
+      const ent = state.entities.find(e => e.id === state.selectedId);
+      if (!ent) return;
+      const copy = JSON.parse(JSON.stringify(ent));
+      copy.id = uid();
+      if (copy.transform) copy.transform.pos[0] += 1.0;
+      state.entities.push(copy);
+      state.selectedId = copy.id;
+      pushUndo();
+      rebuildScene();
+      showToast('Duplicated entity');
+    });
+    document.getElementById('btn-ent-delete').addEventListener('click', () => {
+      if (!state.selectedId) return;
+      state.entities = state.entities.filter(e => e.id !== state.selectedId);
+      state.selectedId = null;
+      pushUndo();
+      rebuildScene();
+    });
+    document.getElementById('btn-clear-guides').addEventListener('click', () => {
+      state.entities = state.entities.filter(e => e.type !== 'guide');
+      pushUndo();
+      rebuildScene();
+      showToast('Cleared tape guides');
+    });
+
+    // Custom Color Paint
+    document.getElementById('btn-apply-custom-color').addEventListener('click', () => {
+      const hex = document.getElementById('custom-color-picker').value;
+      state.activeMaterial = hex;
+      document.getElementById('active-mat-name').textContent = hex.toUpperCase();
+      if (state.activeTool !== 'paint') setActiveTool('paint');
+      showToast(`Active paint: ${hex.toUpperCase()}`);
+    });
+
+    // Sun & Shadows Controls
+    document.getElementById('toggle-shadows').addEventListener('change', e => {
+      state.shadowsEnabled = e.target.checked;
+      updateSun();
+    });
+    document.getElementById('slider-sun-time').addEventListener('input', e => {
+      state.sunTime = parseFloat(e.target.value);
+      const hrs = Math.floor(state.sunTime);
+      const mins = Math.round((state.sunTime - hrs) * 60);
+      document.getElementById('sun-time-val').textContent = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+      updateSun();
+    });
+    document.getElementById('slider-sun-az').addEventListener('input', e => {
+      state.sunAzimuth = parseFloat(e.target.value);
+      document.getElementById('sun-az-val').textContent = `${state.sunAzimuth}°`;
+      updateSun();
+    });
+
+    // Style & Display Controls
+    document.querySelectorAll('.style-opt').forEach(b => {
+      b.addEventListener('click', () => {
+        state.styleMode = b.dataset.style;
+        document.querySelectorAll('.style-opt').forEach(x => x.classList.toggle('active', x === b));
+        rebuildScene();
+      });
+    });
+    document.querySelectorAll('.unit-opt').forEach(b => {
+      b.addEventListener('click', () => {
+        state.unit = b.dataset.unit;
+        document.querySelectorAll('.unit-opt').forEach(x => x.classList.toggle('active', x === b));
+        updateEntityInspector();
+        updateGuideLabels();
+      });
+    });
+    document.getElementById('toggle-grid-snap').addEventListener('change', e => state.gridSnap = e.target.checked);
+    document.getElementById('toggle-grid-vis').addEventListener('change', e => gridGroup.visible = e.target.checked);
+    document.getElementById('toggle-axes-vis').addEventListener('change', e => axesGroup.visible = e.target.checked);
+    document.getElementById('toggle-figure-vis').addEventListener('change', e => scaleFigure.visible = e.target.checked);
+
+    // Axis Lock Buttons
+    document.querySelectorAll('.axis-btn').forEach(b => {
+      b.addEventListener('click', () => setAxisLock(b.dataset.axis));
+    });
+    function setAxisLock(ax) {
+      state.axisLock = ax;
+      document.querySelectorAll('.axis-btn').forEach(b => b.classList.toggle('active', b.dataset.axis === ax));
+    }
+
+    // Toast Helper
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.style.opacity = '0'; }, 1800);
+    }
+
+    // Keyboard Shortcuts (PC)
+    window.addEventListener('keydown', e => {
+      if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+        if (e.key === 'Escape') document.activeElement.blur();
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redo();
+        return;
+      }
+
+      if (e.key === 'Escape') { cancelActiveOp(); return; }
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (state.selectedId) {
+          state.entities = state.entities.filter(x => x.id !== state.selectedId);
+          state.selectedId = null;
+          pushUndo();
+          rebuildScene();
+        }
+        return;
+      }
+
+      // Arrow keys for Axis Lock
+      if (e.key === 'ArrowRight') { setAxisLock(state.axisLock === 'x' ? 'free' : 'x'); return; }
+      if (e.key === 'ArrowLeft') { setAxisLock(state.axisLock === 'z' ? 'free' : 'z'); return; }
+      if (e.key === 'ArrowUp') { setAxisLock(state.axisLock === 'y' ? 'free' : 'y'); return; }
+
+      const k = e.key.toLowerCase();
+      const map = {
+        ' ': 'select', 'o': 'orbit', 'h': 'pan', 'z': 'zoom',
+        'l': 'line', 'r': 'rect', 'c': 'circle', 'p': 'pushpull',
+        'm': 'move', 'q': 'rotate', 's': 'scale', 'b': 'paint',
+        'e': 'eraser', 't': 'tape'
+      };
+      if (map[k]) {
+        e.preventDefault();
+        setActiveTool(map[k]);
+      }
+    });
+
+    /* =========================================================================
+       16. RESIZE & ANIMATION LOOP
+       ========================================================================= */
+    function onResize() {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      renderer.setSize(w, h, false);
+      perspCam.aspect = w / Math.max(1, h);
+      perspCam.updateProjectionMatrix();
+      updateCameraTransform();
+      updateGuideLabels();
+    }
+    window.addEventListener('resize', onResize);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      renderToolRail();
+      renderMaterialSwatches();
+      updateSun();
+      onResize();
+
+      // Restore saved scene or load sample pavilion
+      let loaded = false;
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            state.entities = parsed;
+            state.undoStack = [saved];
+            updateUndoButtons();
+            rebuildScene();
+            loaded = true;
+          }
+        }
+      } catch (e) { /* ignore */ }
+
+      if (!loaded) {
+        loadSamplePavilion();
+      } else {
+        setCameraView('iso');
+      }
+
+      // Open Inspector by default on wide desktop screens
+      if (window.innerWidth >= 1024) {
+        setInspectorOpen(true);
+      }
+
+      animate();
+    };
+  })();
+  </script>
+</body>
+</html>
