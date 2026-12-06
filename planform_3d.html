@@ -1,0 +1,2391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planform 3D — Architectural Room & Building Modeler</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r187 Import Map via jsDelivr -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-canvas: #F3F5F8;
+      --bg-panel: #FFFFFF;
+      --bg-subtle: #ECEFF4;
+      --ink-primary: #15181E;
+      --ink-secondary: #525B69;
+      --accent: #1D5BFF;
+      --border: #DCE1E8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Explicit CSS transitions (160ms) on specific properties only */
+    .ui-btn {
+      transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+                  color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ui-input {
+      transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ui-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(29, 91, 255, 0.14);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ui-btn, .ui-input {
+        transition: none !important;
+      }
+    }
+
+    /* Clean architectural range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      background: #DCE1E8;
+      border-radius: 2px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #1D5BFF;
+      cursor: pointer;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(21, 24, 30, 0.25);
+    }
+
+    /* Subtle custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CFD6E0;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #B4BECC;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col select-none">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="h-12 shrink-0 bg-white border-b border-[#DCE1E8] px-3 flex items-center justify-between gap-2 z-30">
+    <!-- Left: Wordmark + View Mode -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2 shrink-0">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="3" stroke="#1D5BFF" stroke-width="2"/>
+          <path d="M3 12H14V21" stroke="#15181E" stroke-width="2"/>
+          <path d="M14 12L21 5" stroke="#1D5BFF" stroke-width="1.75"/>
+        </svg>
+        <span class="font-bold text-[15px] tracking-tight text-[#15181E]">Planform 3D</span>
+      </div>
+
+      <div class="h-5 w-px bg-[#DCE1E8] hidden sm:block"></div>
+
+      <!-- View Segmented Toggle -->
+      <div class="inline-flex bg-[#ECEFF4] p-0.5 rounded-md border border-[#DCE1E8]" role="group" aria-label="Viewport layout">
+        <button data-view="split" class="view-btn ui-btn px-2.5 py-1 text-[13px] font-medium rounded-[5px] bg-white text-[#15181E] shadow-sm">Split</button>
+        <button data-view="3d" class="view-btn ui-btn px-2.5 py-1 text-[13px] font-medium rounded-[5px] text-[#525B69] hover:text-[#15181E]">3D</button>
+        <button data-view="2d" class="view-btn ui-btn px-2.5 py-1 text-[13px] font-medium rounded-[5px] text-[#525B69] hover:text-[#15181E]">2D</button>
+      </div>
+    </div>
+
+    <!-- Center: Floor Selector & Roof Selector -->
+    <div class="hidden md:flex items-center gap-2">
+      <div class="flex items-center bg-[#ECEFF4] p-0.5 rounded-md border border-[#DCE1E8]" id="floor-selector-group">
+        <!-- Populated dynamically -->
+      </div>
+      <button id="btn-add-floor" class="ui-btn px-2 py-1 text-[13px] font-medium text-[#1D5BFF] hover:bg-[#ECEFF4] rounded-md border border-transparent" title="Add a story above">+ Add floor</button>
+      <button id="btn-solo-floor" class="ui-btn px-2 py-1 text-[13px] font-medium text-[#525B69] hover:text-[#15181E] hover:bg-[#ECEFF4] rounded-md border border-[#DCE1E8]" title="Toggle showing all stories or only active story">All floors</button>
+
+      <div class="h-5 w-px bg-[#DCE1E8] mx-1"></div>
+
+      <div class="flex items-center gap-1.5">
+        <span class="text-[13px] text-[#525B69]">Roof</span>
+        <div class="inline-flex bg-[#ECEFF4] p-0.5 rounded-md border border-[#DCE1E8]" role="group" aria-label="Roof style">
+          <button data-roof="none" class="roof-btn ui-btn px-2 py-0.5 text-[13px] font-medium rounded-[5px] bg-white text-[#15181E] shadow-sm">None</button>
+          <button data-roof="flat" class="roof-btn ui-btn px-2 py-0.5 text-[13px] font-medium rounded-[5px] text-[#525B69] hover:text-[#15181E]">Flat</button>
+          <button data-roof="gabled" class="roof-btn ui-btn px-2 py-0.5 text-[13px] font-medium rounded-[5px] text-[#525B69] hover:text-[#15181E]">Gabled</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Units, Presets, Export -->
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- Unit Toggle -->
+      <div class="inline-flex bg-[#ECEFF4] p-0.5 rounded-md border border-[#DCE1E8]" role="group" aria-label="Measurement units">
+        <button data-unit="ft" class="unit-btn ui-btn px-2 py-0.5 text-[13px] font-medium rounded-[5px] bg-white text-[#15181E] shadow-sm">ft</button>
+        <button data-unit="m" class="unit-btn ui-btn px-2 py-0.5 text-[13px] font-medium rounded-[5px] text-[#525B69] hover:text-[#15181E]">m</button>
+      </div>
+
+      <!-- Presets Dropdown -->
+      <select id="preset-select" class="ui-input h-8 px-2 text-[13px] font-medium bg-white border border-[#DCE1E8] rounded-md text-[#15181E] cursor-pointer hidden sm:block" aria-label="Starter presets">
+        <option value="l-studio" selected>L-Shaped Studio</option>
+        <option value="studio">Studio Room</option>
+        <option value="two-story">2-Story House</option>
+      </select>
+
+      <!-- Export Menu -->
+      <div class="relative">
+        <button id="btn-export-menu" class="ui-btn h-8 px-3 bg-[#1D5BFF] hover:bg-[#174AD4] text-white text-[13px] font-medium rounded-md flex items-center gap-1.5">
+          <span>Export</span>
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div id="export-dropdown" class="hidden absolute right-0 mt-1.5 w-48 bg-white border border-[#DCE1E8] rounded-md shadow-lg py-1 z-50">
+          <button id="btn-export-glb" class="ui-btn w-full text-left px-3 py-2 text-[13px] text-[#15181E] hover:bg-[#F3F5F8] flex items-center justify-between">
+            <span>Export 3D model</span>
+            <span class="text-[#525B69] font-medium">.GLB</span>
+          </button>
+          <button id="btn-export-obj" class="ui-btn w-full text-left px-3 py-2 text-[13px] text-[#15181E] hover:bg-[#F3F5F8] flex items-center justify-between">
+            <span>Export mesh</span>
+            <span class="text-[#525B69] font-medium">.OBJ</span>
+          </button>
+          <div class="my-1 border-t border-[#DCE1E8]"></div>
+          <button id="btn-save-json" class="ui-btn w-full text-left px-3 py-2 text-[13px] text-[#15181E] hover:bg-[#F3F5F8]">Save project JSON</button>
+          <button id="btn-load-json" class="ui-btn w-full text-left px-3 py-2 text-[13px] text-[#15181E] hover:bg-[#F3F5F8]">Load project JSON</button>
+          <input id="input-load-json" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- LEFT SIDEBAR: BUILD & MEDIA -->
+    <aside class="w-[272px] shrink-0 bg-white border-r border-[#DCE1E8] flex flex-col min-h-0 z-20">
+      <!-- Tabs -->
+      <div class="grid grid-cols-2 border-b border-[#DCE1E8] shrink-0">
+        <button data-left-tab="build" class="left-tab-btn ui-btn py-2.5 text-[14px] font-medium text-[#1D5BFF] border-b-2 border-[#1D5BFF]">Build</button>
+        <button data-left-tab="media" class="left-tab-btn ui-btn py-2.5 text-[14px] font-medium text-[#525B69] border-b-2 border-transparent hover:text-[#15181E]">Media</button>
+      </div>
+
+      <!-- TAB 1: BUILD -->
+      <div id="tab-build" class="flex-1 overflow-y-auto p-3.5 space-y-5">
+        <!-- Drafting Tools -->
+        <section>
+          <h2 class="text-[14px] font-semibold text-[#15181E] mb-2">Drafting tools</h2>
+          <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="Drafting tools">
+            <button data-tool="select" class="tool-btn ui-btn px-2.5 py-2 text-[13px] font-medium rounded-md border border-[#1D5BFF] bg-[#1D5BFF] text-white text-left flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+              <span>Select</span>
+            </button>
+            <button data-tool="wall" class="tool-btn ui-btn px-2.5 py-2 text-[13px] font-medium rounded-md border border-[#DCE1E8] bg-white text-[#15181E] hover:bg-[#F3F5F8] text-left flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20L20 4"/><circle cx="4" cy="20" r="2"/><circle cx="20" cy="4" r="2"/></svg>
+              <span>Draw wall</span>
+            </button>
+            <button data-tool="door" class="tool-btn ui-btn px-2.5 py-2 text-[13px] font-medium rounded-md border border-[#DCE1E8] bg-white text-[#15181E] hover:bg-[#F3F5F8] text-left flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V3h11v18"/><path d="M16 12h.01"/></svg>
+              <span>Add door</span>
+            </button>
+            <button data-tool="window" class="tool-btn ui-btn px-2.5 py-2 text-[13px] font-medium rounded-md border border-[#DCE1E8] bg-white text-[#15181E] hover:bg-[#F3F5F8] text-left flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16M3 12h18"/></svg>
+              <span>Add window</span>
+            </button>
+            <button data-tool="object" class="tool-btn ui-btn col-span-2 px-2.5 py-2 text-[13px] font-medium rounded-md border border-[#DCE1E8] bg-white text-[#15181E] hover:bg-[#F3F5F8] text-left flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="10" width="18" height="8" rx="2"/><path d="M5 10V7a2 2 0 012-2h10a2 2 0 012 2v3"/></svg>
+              <span>Place object</span>
+            </button>
+          </div>
+          <p id="tool-hint" class="mt-2 text-[13px] text-[#525B69] leading-snug">Click any wall, opening, or object in 2D or 3D to inspect and edit.</p>
+        </section>
+
+        <!-- Object Picker (visible when Place Object is active) -->
+        <section id="object-picker-section" class="hidden pt-4 border-t border-[#DCE1E8]">
+          <h3 class="text-[14px] font-semibold text-[#15181E] mb-2">Object library</h3>
+          <div class="grid grid-cols-2 gap-1.5" id="object-type-grid">
+            <button data-obj-type="sofa" class="obj-type-btn ui-btn px-2.5 py-1.5 text-[13px] rounded-md border border-[#1D5BFF] bg-[#ECEFF4] text-[#1D5BFF] font-medium text-left">Sofa</button>
+            <button data-obj-type="bed" class="obj-type-btn ui-btn px-2.5 py-1.5 text-[13px] rounded-md border border-[#DCE1E8] bg-white text-[#15181E] hover:bg-[#F3F5F8] text-left">Bed</button>
+            <button data-obj-type="table" class="obj-type-btn ui-btn px-2.5 py-1.5 text-[13px] rounded-md border border-[#DCE1E8] bg-white text-[#15181E] hover:bg-[#F3F5F8] text-left">Table</button>
+            <button data-obj-type="counter" class="obj-type-btn ui-btn px-2.5 py-1.5 text-[13px] rounded-md border border-[#DCE1E8] bg-white text-[#15181E] hover:bg-[#F3F5F8] text-left">Kitchen counter</button>
+            <button data-obj-type="cabinet" class="obj-type-btn ui-btn px-2.5 py-1.5 text-[13px] rounded-md border border-[#DCE1E8] bg-white text-[#15181E] hover:bg-[#F3F5F8] text-left">Cabinet</button>
+            <button data-obj-type="stairs" class="obj-type-btn ui-btn px-2.5 py-1.5 text-[13px] rounded-md border border-[#DCE1E8] bg-white text-[#15181E] hover:bg-[#F3F5F8] text-left">Stairs</button>
+            <button data-obj-type="column" class="obj-type-btn ui-btn px-2.5 py-1.5 text-[13px] rounded-md border border-[#DCE1E8] bg-white text-[#15181E] hover:bg-[#F3F5F8] text-left">Column</button>
+            <button data-obj-type="tree" class="obj-type-btn ui-btn px-2.5 py-1.5 text-[13px] rounded-md border border-[#DCE1E8] bg-white text-[#15181E] hover:bg-[#F3F5F8] text-left">Tree</button>
+          </div>
+        </section>
+
+        <!-- Quick Room Generator -->
+        <section class="pt-4 border-t border-[#DCE1E8]">
+          <h2 class="text-[14px] font-semibold text-[#15181E] mb-2.5">Quick room shell</h2>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block">
+              <span class="block text-[13px] text-[#525B69] mb-1">Width (<span class="unit-label">ft</span>)</span>
+              <input id="qr-width" type="number" step="0.5" min="2" value="20" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md bg-white" />
+            </label>
+            <label class="block">
+              <span class="block text-[13px] text-[#525B69] mb-1">Depth (<span class="unit-label">ft</span>)</span>
+              <input id="qr-depth" type="number" step="0.5" min="2" value="16" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md bg-white" />
+            </label>
+            <label class="block">
+              <span class="block text-[13px] text-[#525B69] mb-1">Wall height (<span class="unit-label">ft</span>)</span>
+              <input id="qr-height" type="number" step="0.5" min="2" value="9.5" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md bg-white" />
+            </label>
+            <label class="block">
+              <span class="block text-[13px] text-[#525B69] mb-1">Thickness (<span class="unit-label">ft</span>)</span>
+              <input id="qr-thick" type="number" step="0.1" min="0.1" value="0.5" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md bg-white" />
+            </label>
+          </div>
+          <button id="btn-generate-room" class="ui-btn mt-3 w-full h-8 bg-[#ECEFF4] hover:bg-[#DCE1E8] text-[#15181E] text-[13px] font-medium rounded-md border border-[#DCE1E8]">Replace floor with shell</button>
+        </section>
+
+        <!-- 2D Trace Underlay Controls (shown when active) -->
+        <section id="underlay-controls" class="hidden pt-4 border-t border-[#DCE1E8]">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-[14px] font-semibold text-[#15181E]">2D trace underlay</h2>
+            <button id="btn-clear-underlay" class="ui-btn text-[13px] text-[#525B69] hover:text-[#15181E]">Remove</button>
+          </div>
+          <div class="space-y-2.5">
+            <label class="block">
+              <div class="flex justify-between text-[13px] text-[#525B69] mb-1">
+                <span>Opacity</span>
+                <span id="underlay-opacity-val" class="tabular-nums">45%</span>
+              </div>
+              <input id="underlay-opacity" type="range" min="10" max="100" value="45" class="w-full" />
+            </label>
+            <label class="block">
+              <div class="flex justify-between text-[13px] text-[#525B69] mb-1">
+                <span>Scale</span>
+                <span id="underlay-scale-val" class="tabular-nums">1.0x</span>
+              </div>
+              <input id="underlay-scale" type="range" min="0.2" max="4" step="0.05" value="1" class="w-full" />
+            </label>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 2: REFERENCE MEDIA STUDIO -->
+      <div id="tab-media" class="hidden flex-1 overflow-y-auto p-3.5 space-y-4">
+        <!-- Upload Dropzone -->
+        <div id="media-dropzone" class="border border-dashed border-[#B4BECC] bg-[#F3F5F8] hover:border-[#1D5BFF] rounded-md p-4 text-center cursor-pointer ui-btn">
+          <svg class="mx-auto mb-1.5 text-[#525B69]" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <p class="text-[13px] font-medium text-[#15181E]">Import photos or videos</p>
+          <p class="text-[13px] text-[#525B69] mt-0.5">JPG, PNG, WebP, MP4, MOV</p>
+          <input id="media-file-input" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple class="hidden" />
+        </div>
+
+        <!-- Video Frame Extractor (visible when a video is loaded) -->
+        <div id="video-studio" class="hidden pt-3 border-t border-[#DCE1E8] space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-[14px] font-semibold text-[#15181E]">Video frame extractor</h3>
+            <span id="video-time-label" class="text-[13px] text-[#525B69] tabular-nums">0:00</span>
+          </div>
+          <video id="ref-video" class="w-full rounded-md bg-black max-h-40 object-contain" controls playsinline muted></video>
+          <button id="btn-capture-frame" class="ui-btn w-full h-8 bg-[#1D5BFF] hover:bg-[#174AD4] text-white text-[13px] font-medium rounded-md">Capture frame to gallery</button>
+        </div>
+
+        <!-- Reference Gallery -->
+        <div class="pt-3 border-t border-[#DCE1E8]">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-[14px] font-semibold text-[#15181E]">Reference gallery</h3>
+            <span id="media-count" class="text-[13px] text-[#525B69] tabular-nums">0 items</span>
+          </div>
+          <div id="media-gallery" class="space-y-3">
+            <p class="text-[13px] text-[#525B69]">Upload room photos, floor plans, or walkthrough videos to trace in 2D or texture 3D walls.</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER VIEWPORTS (2D + 3D) -->
+    <main class="flex-1 flex min-w-0 min-h-0 relative bg-[#F3F5F8]">
+      <!-- 2D DRAFTING PANE -->
+      <div id="pane-2d" class="flex-1 relative min-w-0 min-h-0 border-r border-[#DCE1E8] overflow-hidden bg-[#F8F9FB]">
+        <canvas id="canvas-2d" class="block w-full h-full cursor-crosshair"></canvas>
+        <!-- Minimal 2D Top-Left Label & Zoom Controls -->
+        <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 pointer-events-none">
+          <span class="px-2 py-0.5 bg-white/90 border border-[#DCE1E8] rounded text-[13px] font-medium text-[#15181E]">2D Plan</span>
+          <span id="plan-coords" class="px-2 py-0.5 bg-white/90 border border-[#DCE1E8] rounded text-[13px] text-[#525B69] tabular-nums">0.0, 0.0</span>
+        </div>
+        <div class="absolute bottom-3 left-3 flex items-center gap-1 bg-white border border-[#DCE1E8] rounded-md p-0.5 shadow-sm">
+          <button id="btn-2d-zoom-in" class="ui-btn w-7 h-7 flex items-center justify-center text-[14px] font-medium text-[#15181E] hover:bg-[#ECEFF4] rounded" title="Zoom in">+</button>
+          <button id="btn-2d-zoom-out" class="ui-btn w-7 h-7 flex items-center justify-center text-[14px] font-medium text-[#15181E] hover:bg-[#ECEFF4] rounded" title="Zoom out">−</button>
+          <button id="btn-2d-reset" class="ui-btn px-2 h-7 text-[13px] font-medium text-[#525B69] hover:text-[#15181E] hover:bg-[#ECEFF4] rounded" title="Center 2D plan">Fit</button>
+        </div>
+      </div>
+
+      <!-- 3D VIEWPORT PANE -->
+      <div id="pane-3d" class="flex-1 relative min-w-0 min-h-0 overflow-hidden bg-[#ECEFF4]">
+        <div id="viewport-3d" class="w-full h-full"></div>
+
+        <!-- Top-Left 3D Label -->
+        <div class="absolute top-2.5 left-2.5 pointer-events-none">
+          <span class="px-2 py-0.5 bg-white/90 border border-[#DCE1E8] rounded text-[13px] font-medium text-[#15181E]">3D Viewport</span>
+        </div>
+
+        <!-- Bottom Floating 3D Toolbar -->
+        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-wrap items-center justify-center gap-1.5 bg-white/95 backdrop-blur-sm border border-[#DCE1E8] rounded-md px-2 py-1.5 shadow-sm max-w-[96%]">
+          <div class="inline-flex bg-[#ECEFF4] p-0.5 rounded border border-[#DCE1E8]">
+            <button data-cam="perspective" class="cam-btn ui-btn px-2 py-0.5 text-[13px] font-medium rounded bg-white text-[#15181E] shadow-sm">Perspective</button>
+            <button data-cam="top" class="cam-btn ui-btn px-2 py-0.5 text-[13px] font-medium rounded text-[#525B69] hover:text-[#15181E]">Top</button>
+            <button data-cam="front" class="cam-btn ui-btn px-2 py-0.5 text-[13px] font-medium rounded text-[#525B69] hover:text-[#15181E]">Front</button>
+            <button data-cam="eye" class="cam-btn ui-btn px-2 py-0.5 text-[13px] font-medium rounded text-[#525B69] hover:text-[#15181E]">Eye-level</button>
+          </div>
+
+          <div class="h-4 w-px bg-[#DCE1E8]"></div>
+
+          <button id="btn-cutaway" class="ui-btn px-2 py-1 text-[13px] font-medium rounded border border-[#DCE1E8] bg-white text-[#525B69] hover:text-[#15181E]">Cutaway</button>
+
+          <div class="h-4 w-px bg-[#DCE1E8]"></div>
+
+          <label class="flex items-center gap-1.5 px-1">
+            <span class="text-[13px] text-[#525B69]">Sun</span>
+            <input id="sun-angle" type="range" min="0" max="360" value="48" class="w-16" aria-label="Daylight angle" />
+          </label>
+
+          <button id="btn-reset-3d" class="ui-btn px-2 py-1 text-[13px] font-medium text-[#525B69] hover:text-[#15181E] hover:bg-[#ECEFF4] rounded">Reset</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT INSPECTOR PANEL -->
+    <aside class="w-[260px] shrink-0 bg-white border-l border-[#DCE1E8] flex flex-col min-h-0 z-20">
+      <!-- Inspector Header + Undo/Redo -->
+      <div class="h-10 px-3.5 border-b border-[#DCE1E8] flex items-center justify-between shrink-0">
+        <span class="text-[14px] font-semibold text-[#15181E]">Inspector</span>
+        <div class="flex items-center gap-1">
+          <button id="btn-undo" class="ui-btn px-2 py-1 text-[13px] text-[#525B69] hover:text-[#15181E] hover:bg-[#ECEFF4] rounded disabled:opacity-40" title="Undo (Ctrl+Z)" disabled>Undo</button>
+          <button id="btn-redo" class="ui-btn px-2 py-1 text-[13px] text-[#525B69] hover:text-[#15181E] hover:bg-[#ECEFF4] rounded disabled:opacity-40" title="Redo (Ctrl+Y)" disabled>Redo</button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-3.5 space-y-4">
+        <!-- Live Summary -->
+        <section class="pb-3.5 border-b border-[#DCE1E8]">
+          <h2 class="text-[14px] font-semibold text-[#15181E] mb-2">Model summary</h2>
+          <div class="space-y-1.5 text-[13px]">
+            <div class="flex justify-between">
+              <span class="text-[#525B69]">Total floor area</span>
+              <span id="stat-area" class="font-medium text-[#15181E] tabular-nums">0 sq ft</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#525B69]">Walls on story</span>
+              <span id="stat-walls" class="font-medium text-[#15181E] tabular-nums">0</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#525B69]">Story height</span>
+              <span id="stat-height" class="font-medium text-[#15181E] tabular-nums">9.5 ft</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dynamic Selection Inspector -->
+        <section id="inspector-content">
+          <p class="text-[13px] text-[#525B69]">Select a wall, door, window, or object to edit its dimensions and materials.</p>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- REFERENCE LIGHTBOX MODAL -->
+  <div id="lightbox-modal" class="hidden fixed inset-0 bg-[#15181E]/75 z-50 flex items-center justify-center p-6">
+    <div class="bg-white border border-[#DCE1E8] rounded-md max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="h-11 px-4 border-b border-[#DCE1E8] flex items-center justify-between shrink-0">
+        <span id="lightbox-title" class="text-[14px] font-semibold text-[#15181E] truncate">Reference image</span>
+        <button id="btn-close-lightbox" class="ui-btn px-2.5 py-1 text-[13px] font-medium text-[#525B69] hover:text-[#15181E] hover:bg-[#ECEFF4] rounded">Close</button>
+      </div>
+      <div class="flex-1 bg-[#F3F5F8] p-4 flex items-center justify-center overflow-auto">
+        <img id="lightbox-img" src="" alt="Reference preview" class="max-w-full max-h-[72vh] object-contain rounded border border-[#DCE1E8]" />
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="hidden fixed bottom-4 right-4 z-50 bg-[#15181E] text-white text-[13px] font-medium px-3.5 py-2 rounded-md shadow-lg"></div>
+
+  <!-- APPLICATION SCRIPT -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+    import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
+
+    // =========================================================================
+    // 1. CONSTANTS & UNIT CONVERSION (Internal storage is always in METERS)
+    // =========================================================================
+    const FT_PER_M = 3.28084;
+    const M_PER_FT = 0.3048;
+
+    const COLOR_SWATCHES = [
+      '#F4F4F1', '#E5E2DC', '#D4D9E0', '#B8C4D0',
+      '#D9C5B2', '#C5A880', '#8C6D53', '#4A5568', '#2D3748'
+    ];
+
+    const OBJECT_DEFAULTS = {
+      sofa:    { label: 'Sofa',            w: 2.2, d: 0.9, h: 0.82, color: '#5A6B7C' },
+      bed:     { label: 'Bed',             w: 1.6, d: 2.0, h: 0.55, color: '#D8CFC4' },
+      table:   { label: 'Table',           w: 1.4, d: 0.8, h: 0.75, color: '#B08968' },
+      counter: { label: 'Kitchen counter', w: 2.4, d: 0.65, h: 0.9, color: '#E2E6EC' },
+      cabinet: { label: 'Cabinet',         w: 1.0, d: 0.45, h: 1.8, color: '#8D7B68' },
+      stairs:  { label: 'Stairs',          w: 1.1, d: 2.6, h: 2.9,  color: '#C7B299' },
+      column:  { label: 'Column',          w: 0.35, d: 0.35, h: 2.9, color: '#D4D9E0' },
+      tree:    { label: 'Tree',            w: 0.9, d: 0.9, h: 1.9,  color: '#5B8A68' }
+    };
+
+    const TOOL_HINTS = {
+      select: 'Click any wall, opening, or object in 2D or 3D to inspect and edit.',
+      wall:   'Click start and end points on the 2D plan to draw walls. Press Esc to stop chaining.',
+      door:   'Click on any wall in the 2D plan to place a door opening.',
+      window: 'Click on any wall in the 2D plan to place a window opening.',
+      object: 'Choose an item below, then click anywhere on the 2D plan to place it.'
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE & UNDO/REDO HISTORY
+    // =========================================================================
+    let nextId = 1;
+    const uid = (prefix) => `${prefix}_${nextId++}`;
+
+    const state = {
+      unit: 'ft',
+      viewMode: 'split',
+      tool: 'select',
+      activeObjectType: 'sofa',
+      activeFloorIndex: 0,
+      soloFloor: false,
+      roofType: 'none', // 'none' | 'flat' | 'gabled'
+      cutaway: false,
+      sunAngle: 48,
+      selection: null, // { type: 'wall'|'opening'|'object', id, wallId? }
+      floors: [],
+      media: [], // { id, name, dataUrl, imgElement }
+      underlay: {
+        mediaId: null,
+        opacity: 0.45,
+        scale: 1.0
+      }
+    };
+
+    const historyStack = [];
+    let historyIndex = -1;
+
+    function cloneProjectData() {
+      return JSON.parse(JSON.stringify({
+        floors: state.floors,
+        activeFloorIndex: state.activeFloorIndex,
+        roofType: state.roofType
+      }));
+    }
+
+    function pushHistory() {
+      const snapshot = cloneProjectData();
+      historyStack.splice(historyIndex + 1);
+      historyStack.push(snapshot);
+      if (historyStack.length > 40) historyStack.shift();
+      historyIndex = historyStack.length - 1;
+      updateUndoRedoButtons();
+    }
+
+    function undo() {
+      if (historyIndex <= 0) return;
+      historyIndex--;
+      restoreSnapshot(historyStack[historyIndex]);
+    }
+
+    function redo() {
+      if (historyIndex >= historyStack.length - 1) return;
+      historyIndex++;
+      restoreSnapshot(historyStack[historyIndex]);
+    }
+
+    function restoreSnapshot(snap) {
+      const data = JSON.parse(JSON.stringify(snap));
+      state.floors = data.floors;
+      state.activeFloorIndex = Math.min(data.activeFloorIndex, state.floors.length - 1);
+      state.roofType = data.roofType;
+      state.selection = null;
+      syncAllUI();
+      rebuild3DScene();
+      draw2D();
+    }
+
+    function updateUndoRedoButtons() {
+      document.getElementById('btn-undo').disabled = historyIndex <= 0;
+      document.getElementById('btn-redo').disabled = historyIndex >= historyStack.length - 1;
+    }
+
+    // Unit helpers
+    function toDisplay(meters) {
+      return state.unit === 'ft' ? meters * FT_PER_M : meters;
+    }
+    function fromDisplay(val) {
+      return state.unit === 'ft' ? val * M_PER_FT : val;
+    }
+    function formatLen(meters, decimals = 1) {
+      return `${toDisplay(meters).toFixed(decimals)} ${state.unit}`;
+    }
+    function formatArea(sqMeters) {
+      if (state.unit === 'ft') {
+        return `${(sqMeters * FT_PER_M * FT_PER_M).toFixed(0)} sq ft`;
+      }
+      return `${sqMeters.toFixed(1)} sq m`;
+    }
+
+    function activeFloor() {
+      return state.floors[state.activeFloorIndex];
+    }
+
+    // =========================================================================
+    // 3. STARTER PRESETS
+    // =========================================================================
+    function createLShapedStudioPreset() {
+      const h = 2.9;
+      const t = 0.16;
+      const w1 = { id: uid('w'), x1: -4, z1: -3, x2: 4, z2: -3, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [
+        { id: uid('op'), type: 'window', offset: 2.0, width: 1.8, height: 1.35, sill: 0.9 },
+        { id: uid('op'), type: 'window', offset: 6.0, width: 1.8, height: 1.35, sill: 0.9 }
+      ]};
+      const w2 = { id: uid('w'), x1: 4, z1: -3, x2: 4, z2: 1, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [
+        { id: uid('op'), type: 'window', offset: 2.0, width: 1.4, height: 1.35, sill: 0.9 }
+      ]};
+      const w3 = { id: uid('w'), x1: 4, z1: 1, x2: 0.5, z2: 1, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [] };
+      const w4 = { id: uid('w'), x1: 0.5, z1: 1, x2: 0.5, z2: 3.5, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [] };
+      const w5 = { id: uid('w'), x1: 0.5, z1: 3.5, x2: -4, z2: 3.5, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [
+        { id: uid('op'), type: 'door', offset: 2.25, width: 0.95, height: 2.1, sill: 0 }
+      ]};
+      const w6 = { id: uid('w'), x1: -4, z1: 3.5, x2: -4, z2: -3, height: h, thickness: t, color: '#E5E2DC', textureId: null, openings: [] };
+
+      return {
+        roofType: 'none',
+        floors: [{
+          id: uid('f'),
+          name: 'Floor 1',
+          height: h,
+          floorColor: '#E2DDD5',
+          floorTextureId: null,
+          walls: [w1, w2, w3, w4, w5, w6],
+          objects: [
+            { id: uid('o'), type: 'sofa', x: -1.6, z: -1.8, w: 2.2, d: 0.9, h: 0.82, rot: 0, color: '#5A6B7C' },
+            { id: uid('o'), type: 'table', x: -1.6, z: -0.3, w: 1.2, d: 0.65, h: 0.45, rot: 0, color: '#B08968' },
+            { id: uid('o'), type: 'counter', x: 2.4, z: -2.4, w: 2.4, d: 0.65, h: 0.9, rot: 0, color: '#E2E6EC' },
+            { id: uid('o'), type: 'bed', x: -2.4, z: 1.8, w: 1.6, d: 2.0, h: 0.55, rot: 90, color: '#D8CFC4' },
+            { id: uid('o'), type: 'cabinet', x: 3.4, z: -0.2, w: 0.9, d: 0.45, h: 1.8, rot: 90, color: '#8D7B68' },
+            { id: uid('o'), type: 'tree', x: -0.2, z: 2.6, w: 0.8, d: 0.8, h: 1.7, rot: 0, color: '#5B8A68' }
+          ]
+        }]
+      };
+    }
+
+    function createStudioRoomPreset() {
+      const h = 2.9;
+      const t = 0.15;
+      return {
+        roofType: 'none',
+        floors: [{
+          id: uid('f'),
+          name: 'Floor 1',
+          height: h,
+          floorColor: '#E2DDD5',
+          floorTextureId: null,
+          walls: [
+            { id: uid('w'), x1: -3, z1: -2.5, x2: 3, z2: -2.5, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [
+              { id: uid('op'), type: 'window', offset: 3.0, width: 2.0, height: 1.4, sill: 0.85 }
+            ]},
+            { id: uid('w'), x1: 3, z1: -2.5, x2: 3, z2: 2.5, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [] },
+            { id: uid('w'), x1: 3, z1: 2.5, x2: -3, z2: 2.5, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [
+              { id: uid('op'), type: 'door', offset: 1.5, width: 0.95, height: 2.1, sill: 0 }
+            ]},
+            { id: uid('w'), x1: -3, z1: 2.5, x2: -3, z2: -2.5, height: h, thickness: t, color: '#E5E2DC', textureId: null, openings: [] }
+          ],
+          objects: [
+            { id: uid('o'), type: 'bed', x: -1.4, z: -0.8, w: 1.6, d: 2.0, h: 0.55, rot: 0, color: '#D8CFC4' },
+            { id: uid('o'), type: 'table', x: 1.5, z: -1.2, w: 1.4, d: 0.75, h: 0.75, rot: 0, color: '#B08968' },
+            { id: uid('o'), type: 'cabinet', x: 2.4, z: 1.2, w: 1.0, d: 0.45, h: 1.8, rot: 90, color: '#8D7B68' }
+          ]
+        }]
+      };
+    }
+
+    function createTwoStoryHousePreset() {
+      const h = 2.85;
+      const t = 0.18;
+      const makeShell = (hasDoor) => [
+        { id: uid('w'), x1: -4, z1: -3, x2: 4, z2: -3, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [
+          { id: uid('op'), type: 'window', offset: 2.2, width: 1.6, height: 1.3, sill: 0.9 },
+          { id: uid('op'), type: 'window', offset: 5.8, width: 1.6, height: 1.3, sill: 0.9 }
+        ]},
+        { id: uid('w'), x1: 4, z1: -3, x2: 4, z2: 3, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [
+          { id: uid('op'), type: 'window', offset: 3.0, width: 1.5, height: 1.3, sill: 0.9 }
+        ]},
+        { id: uid('w'), x1: 4, z1: 3, x2: -4, z2: 3, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: hasDoor ? [
+          { id: uid('op'), type: 'door', offset: 4.0, width: 1.05, height: 2.15, sill: 0 },
+          { id: uid('op'), type: 'window', offset: 1.6, width: 1.4, height: 1.3, sill: 0.9 },
+          { id: uid('op'), type: 'window', offset: 6.4, width: 1.4, height: 1.3, sill: 0.9 }
+        ] : [
+          { id: uid('op'), type: 'window', offset: 2.2, width: 1.5, height: 1.3, sill: 0.9 },
+          { id: uid('op'), type: 'window', offset: 5.8, width: 1.5, height: 1.3, sill: 0.9 }
+        ]},
+        { id: uid('w'), x1: -4, z1: 3, x2: -4, z2: -3, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [] }
+      ];
+
+      return {
+        roofType: 'gabled',
+        floors: [
+          {
+            id: uid('f'),
+            name: 'Floor 1',
+            height: h,
+            floorColor: '#DED8CE',
+            floorTextureId: null,
+            walls: makeShell(true),
+            objects: [
+              { id: uid('o'), type: 'sofa', x: -1.8, z: -1.2, w: 2.2, d: 0.9, h: 0.82, rot: 0, color: '#5A6B7C' },
+              { id: uid('o'), type: 'counter', x: 2.0, z: -2.3, w: 2.6, d: 0.65, h: 0.9, rot: 0, color: '#E2E6EC' },
+              { id: uid('o'), type: 'stairs', x: 2.8, z: 1.0, w: 1.1, d: 2.6, h: 2.85, rot: 0, color: '#C7B299' }
+            ]
+          },
+          {
+            id: uid('f'),
+            name: 'Floor 2',
+            height: h,
+            floorColor: '#E5DFD5',
+            floorTextureId: null,
+            walls: [
+              ...makeShell(false),
+              { id: uid('w'), x1: 0, z1: -3, x2: 0, z2: 3, height: h, thickness: 0.14, color: '#F4F4F1', textureId: null, openings: [
+                { id: uid('op'), type: 'door', offset: 4.5, width: 0.9, height: 2.1, sill: 0 }
+              ]}
+            ],
+            objects: [
+              { id: uid('o'), type: 'bed', x: -2.0, z: -0.8, w: 1.7, d: 2.0, h: 0.55, rot: 0, color: '#D8CFC4' },
+              { id: uid('o'), type: 'table', x: 1.8, z: -1.2, w: 1.4, d: 0.75, h: 0.75, rot: 0, color: '#B08968' }
+            ]
+          }
+        ]
+      };
+    }
+
+    function loadPreset(key) {
+      const preset = key === 'studio'
+        ? createStudioRoomPreset()
+        : key === 'two-story'
+          ? createTwoStoryHousePreset()
+          : createLShapedStudioPreset();
+
+      state.floors = preset.floors;
+      state.activeFloorIndex = 0;
+      state.roofType = preset.roofType;
+      state.selection = null;
+      pushHistory();
+      syncAllUI();
+      rebuild3DScene();
+      fit2DView();
+      draw2D();
+    }
+
+    // =========================================================================
+    // 4. THREE.JS 3D VIEWPORT ENGINE
+    // =========================================================================
+    const viewportEl = document.getElementById('viewport-3d');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#ECEFF4');
+
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+    camera.position.set(10, 8.5, 11);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    viewportEl.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    controls.target.set(0, 1.2, 0);
+
+    // Architectural Studio Lighting
+    const hemiLight = new THREE.HemisphereLight('#FFFFFF', '#CBD4E1', 0.85);
+    hemiLight.position.set(0, 20, 0);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#FFFDF7', 1.35);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 45;
+    const dShadow = 14;
+    sunLight.shadow.camera.left = -dShadow;
+    sunLight.shadow.camera.right = dShadow;
+    sunLight.shadow.camera.top = dShadow;
+    sunLight.shadow.camera.bottom = -dShadow;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    function updateSunPosition() {
+      const rad = (state.sunAngle * Math.PI) / 180;
+      const dist = 16;
+      sunLight.position.set(Math.cos(rad) * dist, 14, Math.sin(rad) * dist);
+    }
+    updateSunPosition();
+
+    // Subtle Ground Plane & Grid (excluded from 3D exports)
+    const groundGeo = new THREE.PlaneGeometry(80, 80);
+    const groundMat = new THREE.ShadowMaterial({ opacity: 0.14 });
+    const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.position.y = -0.01;
+    groundMesh.receiveShadow = true;
+    scene.add(groundMesh);
+
+    const gridHelper = new THREE.GridHelper(32, 32, '#C4CDD8', '#DCE1E8');
+    gridHelper.position.y = -0.005;
+    scene.add(gridHelper);
+
+    // Exportable Building Group
+    const buildingGroup = new THREE.Group();
+    buildingGroup.name = 'Planform3D_Building';
+    scene.add(buildingGroup);
+
+    // Texture cache for uploaded photos
+    const textureCache = new Map();
+    const textureLoader = new THREE.TextureLoader();
+
+    function getTextureForMediaId(mediaId) {
+      if (!mediaId) return null;
+      if (textureCache.has(mediaId)) return textureCache.get(mediaId);
+      const item = state.media.find(m => m.id === mediaId);
+      if (!item) return null;
+      const tex = textureLoader.load(item.dataUrl);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      textureCache.set(mediaId, tex);
+      return tex;
+    }
+
+    function disposeGroup(group) {
+      while (group.children.length > 0) {
+        const child = group.children[0];
+        group.remove(child);
+        child.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+            else obj.material.dispose();
+          }
+        });
+      }
+    }
+
+    function computeFloorBounds(floor) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      floor.walls.forEach(w => {
+        minX = Math.min(minX, w.x1, w.x2);
+        maxX = Math.max(maxX, w.x1, w.x2);
+        minZ = Math.min(minZ, w.z1, w.z2);
+        maxZ = Math.max(maxZ, w.z1, w.z2);
+      });
+      if (!isFinite(minX)) return { minX: -3, maxX: 3, minZ: -2.5, maxZ: 2.5 };
+      return { minX, maxX, minZ, maxZ };
+    }
+
+    function buildWall3D(wall, baseY) {
+      const dx = wall.x2 - wall.x1;
+      const dz = wall.z2 - wall.z1;
+      const length = Math.hypot(dx, dz);
+      if (length < 0.05) return null;
+
+      const angle = Math.atan2(dz, dx);
+      const wallGroup = new THREE.Group();
+      wallGroup.position.set(wall.x1, baseY, wall.z1);
+      wallGroup.rotation.y = -angle;
+
+      const isSelected = state.selection?.type === 'wall' && state.selection.id === wall.id;
+      const effectiveHeight = state.cutaway ? Math.min(wall.height, 1.15) : wall.height;
+      const thick = wall.thickness || 0.16;
+
+      const tex = getTextureForMediaId(wall.textureId);
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: tex ? '#FFFFFF' : (wall.color || '#F4F4F1'),
+        map: tex || null,
+        roughness: 0.85,
+        metalness: 0.02,
+        emissive: isSelected ? new THREE.Color('#1D5BFF') : new THREE.Color('#000000'),
+        emissiveIntensity: isSelected ? 0.22 : 0
+      });
+
+      // Sort openings along the wall to construct clean cut-out segments
+      const openings = [...(wall.openings || [])].sort((a, b) => a.offset - b.offset);
+      let cursor = 0;
+
+      const addWallBox = (xStart, xEnd, yStart, yEnd) => {
+        const segW = xEnd - xStart;
+        const segH = yEnd - yStart;
+        if (segW <= 0.01 || segH <= 0.01) return;
+        const geo = new THREE.BoxGeometry(segW, segH, thick);
+        const mesh = new THREE.Mesh(geo, wallMat);
+        mesh.position.set(xStart + segW / 2, yStart + segH / 2, 0);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData = { selectable: true, type: 'wall', id: wall.id };
+        wallGroup.add(mesh);
+      };
+
+      openings.forEach((op) => {
+        const halfW = op.width / 2;
+        const opStart = Math.max(0.05, op.offset - halfW);
+        const opEnd = Math.min(length - 0.05, op.offset + halfW);
+        if (opEnd <= opStart) return;
+
+        // Solid pillar before opening
+        if (opStart > cursor) {
+          addWallBox(cursor, opStart, 0, effectiveHeight);
+        }
+
+        const sillY = op.type === 'window' ? Math.min(op.sill || 0.9, effectiveHeight) : 0;
+        const topY = Math.min(sillY + op.height, effectiveHeight);
+
+        // Sill wall below window
+        if (sillY > 0.01) {
+          addWallBox(opStart, opEnd, 0, sillY);
+        }
+
+        // Lintel above opening
+        if (effectiveHeight > topY + 0.01) {
+          addWallBox(opStart, opEnd, topY, effectiveHeight);
+        }
+
+        // Build Door or Window architectural assembly
+        const opSelected = state.selection?.type === 'opening' && state.selection.id === op.id;
+        const frameMat = new THREE.MeshStandardMaterial({
+          color: opSelected ? '#1D5BFF' : (op.type === 'door' ? '#6D543E' : '#3B424D'),
+          roughness: 0.6,
+          emissive: opSelected ? new THREE.Color('#1D5BFF') : new THREE.Color('#000000'),
+          emissiveIntensity: opSelected ? 0.35 : 0
+        });
+
+        const opW = opEnd - opStart;
+        const opH = topY - sillY;
+        if (opH > 0.05) {
+          const frameThick = 0.05;
+          const frameDepth = thick + 0.03;
+
+          // Left & right jambs
+          const jambGeo = new THREE.BoxGeometry(frameThick, opH, frameDepth);
+          const leftJamb = new THREE.Mesh(jambGeo, frameMat);
+          leftJamb.position.set(opStart + frameThick / 2, sillY + opH / 2, 0);
+          leftJamb.userData = { selectable: true, type: 'opening', id: op.id, wallId: wall.id };
+          wallGroup.add(leftJamb);
+
+          const rightJamb = new THREE.Mesh(jambGeo, frameMat);
+          rightJamb.position.set(opEnd - frameThick / 2, sillY + opH / 2, 0);
+          rightJamb.userData = { selectable: true, type: 'opening', id: op.id, wallId: wall.id };
+          wallGroup.add(rightJamb);
+
+          // Top header
+          const headerGeo = new THREE.BoxGeometry(opW, frameThick, frameDepth);
+          const header = new THREE.Mesh(headerGeo, frameMat);
+          header.position.set(opStart + opW / 2, topY - frameThick / 2, 0);
+          header.userData = { selectable: true, type: 'opening', id: op.id, wallId: wall.id };
+          wallGroup.add(header);
+
+          if (op.type === 'door') {
+            // Angled open door leaf
+            const leafW = Math.max(0.1, opW - frameThick * 2);
+            const leafGeo = new THREE.BoxGeometry(leafW, opH - frameThick, 0.04);
+            const leafMat = new THREE.MeshStandardMaterial({
+              color: opSelected ? '#4B7BFF' : '#A68362',
+              roughness: 0.55
+            });
+            const leafPivot = new THREE.Group();
+            leafPivot.position.set(opStart + frameThick, sillY, 0);
+            leafPivot.rotation.y = -Math.PI / 5;
+            const leaf = new THREE.Mesh(leafGeo, leafMat);
+            leaf.position.set(leafW / 2, (opH - frameThick) / 2, 0);
+            leaf.castShadow = true;
+            leaf.userData = { selectable: true, type: 'opening', id: op.id, wallId: wall.id };
+            leafPivot.add(leaf);
+            wallGroup.add(leafPivot);
+          } else {
+            // Window sill + translucent glass pane
+            const sillGeo = new THREE.BoxGeometry(opW + 0.06, 0.04, thick + 0.08);
+            const sillMesh = new THREE.Mesh(sillGeo, frameMat);
+            sillMesh.position.set(opStart + opW / 2, sillY + 0.02, 0);
+            sillMesh.userData = { selectable: true, type: 'opening', id: op.id, wallId: wall.id };
+            wallGroup.add(sillMesh);
+
+            const glassGeo = new THREE.BoxGeometry(opW - frameThick * 2, opH - frameThick * 2, 0.02);
+            const glassMat = new THREE.MeshPhysicalMaterial({
+              color: '#CFE4F7',
+              transparent: true,
+              opacity: 0.38,
+              roughness: 0.1,
+              metalness: 0.05
+            });
+            const glass = new THREE.Mesh(glassGeo, glassMat);
+            glass.position.set(opStart + opW / 2, sillY + opH / 2, 0);
+            glass.userData = { selectable: true, type: 'opening', id: op.id, wallId: wall.id };
+            wallGroup.add(glass);
+          }
+        }
+
+        cursor = opEnd;
+      });
+
+      // Remaining wall after last opening
+      if (cursor < length) {
+        addWallBox(cursor, length, 0, effectiveHeight);
+      }
+
+      return wallGroup;
+    }
+
+    function buildObject3D(obj, baseY) {
+      const group = new THREE.Group();
+      group.position.set(obj.x, baseY, obj.z);
+      group.rotation.y = -(obj.rot * Math.PI) / 180;
+
+      const isSelected = state.selection?.type === 'object' && state.selection.id === obj.id;
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: obj.color || '#6B7280',
+        roughness: 0.72,
+        emissive: isSelected ? new THREE.Color('#1D5BFF') : new THREE.Color('#000000'),
+        emissiveIntensity: isSelected ? 0.25 : 0
+      });
+
+      const addPart = (geo, mat, x, y, z) => {
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData = { selectable: true, type: 'object', id: obj.id };
+        group.add(mesh);
+      };
+
+      const { w, d, h } = obj;
+
+      if (obj.type === 'sofa') {
+        addPart(new THREE.BoxGeometry(w, h * 0.48, d), baseMat, 0, h * 0.24, 0);
+        addPart(new THREE.BoxGeometry(w, h * 0.52, d * 0.26), baseMat, 0, h * 0.74, -d * 0.37);
+        addPart(new THREE.BoxGeometry(w * 0.12, h * 0.32, d), baseMat, -w * 0.44, h * 0.64, 0);
+        addPart(new THREE.BoxGeometry(w * 0.12, h * 0.32, d), baseMat, w * 0.44, h * 0.64, 0);
+      } else if (obj.type === 'bed') {
+        const frameMat = new THREE.MeshStandardMaterial({ color: '#7D634C', roughness: 0.7 });
+        const pillowMat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.85 });
+        addPart(new THREE.BoxGeometry(w, h * 0.35, d), frameMat, 0, h * 0.175, 0);
+        addPart(new THREE.BoxGeometry(w * 0.94, h * 0.45, d * 0.94), baseMat, 0, h * 0.55, 0);
+        addPart(new THREE.BoxGeometry(w * 0.38, h * 0.22, d * 0.18), pillowMat, -w * 0.24, h * 0.86, -d * 0.34);
+        addPart(new THREE.BoxGeometry(w * 0.38, h * 0.22, d * 0.18), pillowMat, w * 0.24, h * 0.86, -d * 0.34);
+      } else if (obj.type === 'table') {
+        addPart(new THREE.BoxGeometry(w, 0.06, d), baseMat, 0, h - 0.03, 0);
+        const legGeo = new THREE.BoxGeometry(0.06, h - 0.06, 0.06);
+        const lx = w / 2 - 0.08, lz = d / 2 - 0.08;
+        addPart(legGeo, baseMat, -lx, (h - 0.06) / 2, -lz);
+        addPart(legGeo, baseMat,  lx, (h - 0.06) / 2, -lz);
+        addPart(legGeo, baseMat, -lx, (h - 0.06) / 2,  lz);
+        addPart(legGeo, baseMat,  lx, (h - 0.06) / 2,  lz);
+      } else if (obj.type === 'counter') {
+        const topMat = new THREE.MeshStandardMaterial({ color: '#F7F8FA', roughness: 0.35 });
+        addPart(new THREE.BoxGeometry(w, h - 0.05, d * 0.95), baseMat, 0, (h - 0.05) / 2, 0);
+        addPart(new THREE.BoxGeometry(w + 0.04, 0.05, d), topMat, 0, h - 0.025, 0);
+      } else if (obj.type === 'stairs') {
+        const steps = 10;
+        const stepH = h / steps;
+        const stepD = d / steps;
+        for (let i = 0; i < steps; i++) {
+          const curH = stepH * (i + 1);
+          addPart(new THREE.BoxGeometry(w, curH, stepD), baseMat, 0, curH / 2, -d / 2 + stepD * (i + 0.5));
+        }
+      } else if (obj.type === 'column') {
+        addPart(new THREE.CylinderGeometry(w / 2, w / 2, h, 20), baseMat, 0, h / 2, 0);
+      } else if (obj.type === 'tree') {
+        const potMat = new THREE.MeshStandardMaterial({ color: '#9C7B60', roughness: 0.8 });
+        const trunkMat = new THREE.MeshStandardMaterial({ color: '#6E503B', roughness: 0.9 });
+        addPart(new THREE.CylinderGeometry(w * 0.28, w * 0.2, h * 0.24, 14), potMat, 0, h * 0.12, 0);
+        addPart(new THREE.CylinderGeometry(w * 0.06, w * 0.08, h * 0.4, 10), trunkMat, 0, h * 0.38, 0);
+        addPart(new THREE.DodecahedronGeometry(w * 0.46, 1), baseMat, 0, h * 0.72, 0);
+      } else {
+        addPart(new THREE.BoxGeometry(w, h, d), baseMat, 0, h / 2, 0);
+      }
+
+      return group;
+    }
+
+    function buildRoof3D(topFloor, roofY) {
+      if (state.roofType === 'none' || state.cutaway) return null;
+      const b = computeFloorBounds(topFloor);
+      const overhang = 0.35;
+      const w = (b.maxX - b.minX) + overhang * 2;
+      const d = (b.maxZ - b.minZ) + overhang * 2;
+      const cx = (b.minX + b.maxX) / 2;
+      const cz = (b.minZ + b.maxZ) / 2;
+
+      const roofMat = new THREE.MeshStandardMaterial({ color: '#4A5568', roughness: 0.82 });
+
+      if (state.roofType === 'flat') {
+        const geo = new THREE.BoxGeometry(w, 0.22, d);
+        const mesh = new THREE.Mesh(geo, roofMat);
+        mesh.position.set(cx, roofY + 0.11, cz);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        return mesh;
+      }
+
+      if (state.roofType === 'gabled') {
+        const peakH = Math.min(2.6, Math.max(1.2, d * 0.28));
+        const shape = new THREE.Shape();
+        shape.moveTo(-d / 2, 0);
+        shape.lineTo(0, peakH);
+        shape.lineTo(d / 2, 0);
+        shape.closePath();
+
+        const extrudeGeo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false });
+        extrudeGeo.rotateY(Math.PI / 2);
+        const mesh = new THREE.Mesh(extrudeGeo, roofMat);
+        mesh.position.set(cx - w / 2, roofY, cz);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        return mesh;
+      }
+      return null;
+    }
+
+    function rebuild3DScene() {
+      disposeGroup(buildingGroup);
+
+      let cumulativeY = 0;
+      state.floors.forEach((floor, idx) => {
+        const showThisFloor = !state.soloFloor || idx === state.activeFloorIndex;
+        if (showThisFloor) {
+          const floorGroup = new THREE.Group();
+          floorGroup.name = floor.name;
+
+          // Floor Slab
+          const b = computeFloorBounds(floor);
+          const slabW = Math.max(1, b.maxX - b.minX + 0.2);
+          const slabD = Math.max(1, b.maxZ - b.minZ + 0.2);
+          const slabGeo = new THREE.BoxGeometry(slabW, 0.12, slabD);
+          const floorTex = getTextureForMediaId(floor.floorTextureId);
+          const slabMat = new THREE.MeshStandardMaterial({
+            color: floorTex ? '#FFFFFF' : (floor.floorColor || '#E2DDD5'),
+            map: floorTex || null,
+            roughness: 0.85
+          });
+          const slab = new THREE.Mesh(slabGeo, slabMat);
+          slab.position.set((b.minX + b.maxX) / 2, cumulativeY - 0.06, (b.minZ + b.maxZ) / 2);
+          slab.receiveShadow = true;
+          slab.castShadow = true;
+          floorGroup.add(slab);
+
+          // Walls
+          floor.walls.forEach(w => {
+            const wg = buildWall3D(w, cumulativeY);
+            if (wg) floorGroup.add(wg);
+          });
+
+          // Furniture Objects
+          floor.objects.forEach(o => {
+            floorGroup.add(buildObject3D(o, cumulativeY));
+          });
+
+          buildingGroup.add(floorGroup);
+        }
+        cumulativeY += floor.height;
+      });
+
+      // Roof on top story
+      if (!state.soloFloor && state.floors.length > 0) {
+        const roof = buildRoof3D(state.floors[state.floors.length - 1], cumulativeY);
+        if (roof) buildingGroup.add(roof);
+      }
+    }
+
+    // 3D Raycasting for Selection
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 5) return; // Ignore orbit drags
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(buildingGroup.children, true);
+      const hit = hits.find(h => h.object.userData?.selectable);
+
+      if (hit) {
+        const ud = hit.object.userData;
+        state.selection = { type: ud.type, id: ud.id, wallId: ud.wallId };
+      } else {
+        state.selection = null;
+      }
+      renderInspector();
+      rebuild3DScene();
+      draw2D();
+    });
+
+    function setCameraPreset(preset) {
+      document.querySelectorAll('.cam-btn').forEach(btn => {
+        const active = btn.dataset.cam === preset;
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('text-[#15181E]', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('text-[#525B69]', !active);
+      });
+
+      const totalH = state.floors.reduce((s, f) => s + f.height, 0);
+      if (preset === 'perspective') {
+        camera.position.set(10, 8.5, 11);
+        controls.target.set(0, totalH * 0.4, 0);
+      } else if (preset === 'top') {
+        camera.position.set(0, 16, 0.01);
+        controls.target.set(0, 0, 0);
+      } else if (preset === 'front') {
+        camera.position.set(0, totalH * 0.6, 13);
+        controls.target.set(0, totalH * 0.45, 0);
+      } else if (preset === 'eye') {
+        camera.position.set(0, 1.65, 3.8);
+        controls.target.set(0, 1.5, -2);
+      }
+      controls.update();
+    }
+
+    function resize3D() {
+      const w = viewportEl.clientWidth;
+      const h = viewportEl.clientHeight;
+      if (w === 0 || h === 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 5. 2D DRAFTING CANVAS ENGINE
+    // =========================================================================
+    const canvas2D = document.getElementById('canvas-2d');
+    const ctx = canvas2D.getContext('2d');
+
+    const view2D = {
+      ox: 0,
+      oy: 0,
+      scale: 46, // pixels per meter
+      isPanning: false,
+      panStart: { x: 0, y: 0 },
+      mouseWorld: { x: 0, z: 0 },
+      wallStart: null,
+      spaceDown: false
+    };
+
+    function resize2D() {
+      const parent = canvas2D.parentElement;
+      if (!parent) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = parent.clientWidth;
+      const h = parent.clientHeight;
+      canvas2D.width = w * dpr;
+      canvas2D.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (view2D.ox === 0 && view2D.oy === 0) {
+        view2D.ox = w / 2;
+        view2D.oy = h / 2;
+      }
+      draw2D();
+    }
+
+    function fit2DView() {
+      const parent = canvas2D.parentElement;
+      if (!parent) return;
+      view2D.ox = parent.clientWidth / 2;
+      view2D.oy = parent.clientHeight / 2;
+      view2D.scale = Math.min(parent.clientWidth, parent.clientHeight) / 12;
+      view2D.scale = Math.max(24, Math.min(72, view2D.scale));
+      draw2D();
+    }
+
+    const worldToScreen = (x, z) => ({ x: view2D.ox + x * view2D.scale, y: view2D.oy + z * view2D.scale });
+    const screenToWorld = (sx, sy) => ({ x: (sx - view2D.ox) / view2D.scale, z: (sy - view2D.oy) / view2D.scale });
+    const snapVal = (v) => Math.round(v / 0.25) * 0.25;
+
+    function distToSegment(px, pz, x1, z1, x2, z2) {
+      const dx = x2 - x1, dz = z2 - z1;
+      const lenSq = dx * dx + dz * dz;
+      if (lenSq === 0) return { dist: Math.hypot(px - x1, pz - z1), t: 0 };
+      let t = ((px - x1) * dx + (pz - z1) * dz) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+      const projX = x1 + t * dx;
+      const projZ = z1 + t * dz;
+      return { dist: Math.hypot(px - projX, pz - projZ), t, len: Math.sqrt(lenSq) };
+    }
+
+    function draw2D() {
+      const w = canvas2D.parentElement.clientWidth;
+      const h = canvas2D.parentElement.clientHeight;
+      if (w === 0 || h === 0) return;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#F8F9FB';
+      ctx.fillRect(0, 0, w, h);
+
+      // Grid
+      const gridStep = view2D.scale;
+      ctx.strokeStyle = '#E6EAF0';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const startX = view2D.ox % gridStep;
+      for (let x = startX; x < w; x += gridStep) {
+        ctx.moveTo(x, 0); ctx.lineTo(x, h);
+      }
+      const startY = view2D.oy % gridStep;
+      for (let y = startY; y < h; y += gridStep) {
+        ctx.moveTo(0, y); ctx.lineTo(w, y);
+      }
+      ctx.stroke();
+
+      // Origin crosshair
+      ctx.strokeStyle = '#CFD6E0';
+      ctx.beginPath();
+      ctx.moveTo(view2D.ox - 8, view2D.oy); ctx.lineTo(view2D.ox + 8, view2D.oy);
+      ctx.moveTo(view2D.ox, view2D.oy - 8); ctx.lineTo(view2D.ox, view2D.oy + 8);
+      ctx.stroke();
+
+      // 2D Floorplan Trace Underlay Image
+      if (state.underlay.mediaId) {
+        const mediaItem = state.media.find(m => m.id === state.underlay.mediaId);
+        if (mediaItem && mediaItem.imgElement && mediaItem.imgElement.complete) {
+          const img = mediaItem.imgElement;
+          const aspect = img.naturalWidth / img.naturalHeight;
+          const worldW = 10 * state.underlay.scale;
+          const worldH = worldW / aspect;
+          const drawW = worldW * view2D.scale;
+          const drawH = worldH * view2D.scale;
+          ctx.save();
+          ctx.globalAlpha = state.underlay.opacity;
+          ctx.drawImage(img, view2D.ox - drawW / 2, view2D.oy - drawH / 2, drawW, drawH);
+          ctx.restore();
+        }
+      }
+
+      const floor = activeFloor();
+      if (!floor) return;
+
+      // Furniture Objects in 2D
+      floor.objects.forEach(obj => {
+        const p = worldToScreen(obj.x, obj.z);
+        const isSel = state.selection?.type === 'object' && state.selection.id === obj.id;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((obj.rot * Math.PI) / 180);
+        const rw = obj.w * view2D.scale;
+        const rd = obj.d * view2D.scale;
+        ctx.fillStyle = isSel ? 'rgba(29, 91, 255, 0.16)' : 'rgba(100, 116, 139, 0.15)';
+        ctx.strokeStyle = isSel ? '#1D5BFF' : '#64748B';
+        ctx.lineWidth = isSel ? 2 : 1.25;
+        ctx.fillRect(-rw / 2, -rd / 2, rw, rd);
+        ctx.strokeRect(-rw / 2, -rd / 2, rw, rd);
+
+        ctx.fillStyle = '#15181E';
+        ctx.font = '500 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(OBJECT_DEFAULTS[obj.type]?.label || obj.type, 0, 0);
+        ctx.restore();
+      });
+
+      // Walls & Openings
+      floor.walls.forEach(wall => {
+        const p1 = worldToScreen(wall.x1, wall.z1);
+        const p2 = worldToScreen(wall.x2, wall.z2);
+        const isSel = state.selection?.type === 'wall' && state.selection.id === wall.id;
+        const len = Math.hypot(wall.x2 - wall.x1, wall.z2 - wall.z1);
+        const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+
+        // Wall body
+        ctx.strokeStyle = isSel ? '#1D5BFF' : '#15181E';
+        ctx.lineWidth = Math.max(4, (wall.thickness || 0.16) * view2D.scale);
+        ctx.lineCap = 'square';
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+
+        // Openings
+        (wall.openings || []).forEach(op => {
+          const opSel = state.selection?.type === 'opening' && state.selection.id === op.id;
+          const t = op.offset / len;
+          const cx = p1.x + (p2.x - p1.x) * t;
+          const cy = p1.y + (p2.y - p1.y) * t;
+          const opPx = op.width * view2D.scale;
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(angle);
+          ctx.fillStyle = '#F8F9FB';
+          ctx.fillRect(-opPx / 2, -6, opPx, 12);
+
+          if (op.type === 'door') {
+            ctx.strokeStyle = opSel ? '#1D5BFF' : '#9C6B3B';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-opPx / 2, 0);
+            ctx.lineTo(-opPx / 2, -opPx * 0.85);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(-opPx / 2, 0, opPx * 0.85, -Math.PI / 2, 0);
+            ctx.stroke();
+          } else {
+            ctx.strokeStyle = opSel ? '#1D5BFF' : '#1D5BFF';
+            ctx.lineWidth = 1.75;
+            ctx.strokeRect(-opPx / 2, -3, opPx, 6);
+          }
+          ctx.restore();
+        });
+
+        // Dimension Label
+        const midX = (p1.x + p2.x) / 2;
+        const midY = (p1.y + p2.y) / 2;
+        const nx = -Math.sin(angle) * 16;
+        const ny = Math.cos(angle) * 16;
+        ctx.fillStyle = '#525B69';
+        ctx.font = '500 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(formatLen(len, 1), midX + nx, midY + ny);
+      });
+
+      // Live Wall Drawing Preview
+      if (state.tool === 'wall' && view2D.wallStart) {
+        const s = worldToScreen(view2D.wallStart.x, view2D.wallStart.z);
+        const e = worldToScreen(view2D.mouseWorld.x, view2D.mouseWorld.z);
+        const previewLen = Math.hypot(view2D.mouseWorld.x - view2D.wallStart.x, view2D.mouseWorld.z - view2D.wallStart.z);
+
+        ctx.strokeStyle = '#1D5BFF';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(e.x, e.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#1D5BFF';
+        ctx.font = '600 12px Inter, sans-serif';
+        ctx.fillText(formatLen(previewLen, 1), (s.x + e.x) / 2, (s.y + e.y) / 2 - 12);
+      }
+
+      // Snap cursor indicator when drawing
+      if (state.tool === 'wall' || state.tool === 'object') {
+        const cp = worldToScreen(view2D.mouseWorld.x, view2D.mouseWorld.z);
+        ctx.fillStyle = '#1D5BFF';
+        ctx.beginPath();
+        ctx.arc(cp.x, cp.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 2D Canvas Interaction Events
+    canvas2D.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      view2D.scale = Math.max(15, Math.min(140, view2D.scale * factor));
+      draw2D();
+    }, { passive: false });
+
+    canvas2D.addEventListener('mousedown', (e) => {
+      if (e.button === 1 || e.button === 2 || view2D.spaceDown) {
+        view2D.isPanning = true;
+        view2D.panStart = { x: e.clientX - view2D.ox, y: e.clientY - view2D.oy };
+        return;
+      }
+
+      const rect = canvas2D.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const world = screenToWorld(sx, sy);
+      const snapped = { x: snapVal(world.x), z: snapVal(world.z) };
+      const floor = activeFloor();
+
+      if (state.tool === 'wall') {
+        if (!view2D.wallStart) {
+          view2D.wallStart = snapped;
+        } else {
+          const len = Math.hypot(snapped.x - view2D.wallStart.x, snapped.z - view2D.wallStart.z);
+          if (len >= 0.25) {
+            const newWall = {
+              id: uid('w'),
+              x1: view2D.wallStart.x, z1: view2D.wallStart.z,
+              x2: snapped.x, z2: snapped.z,
+              height: floor.height,
+              thickness: 0.16,
+              color: '#F4F4F1',
+              textureId: null,
+              openings: []
+            };
+            floor.walls.push(newWall);
+            state.selection = { type: 'wall', id: newWall.id };
+            view2D.wallStart = snapped; // Chain next wall
+            pushHistory();
+            syncSummaryAndInspector();
+            rebuild3DScene();
+          }
+        }
+        draw2D();
+        return;
+      }
+
+      if (state.tool === 'door' || state.tool === 'window') {
+        let best = null;
+        floor.walls.forEach(w => {
+          const res = distToSegment(world.x, world.z, w.x1, w.z1, w.x2, w.z2);
+          if (res.dist < 0.45 && (!best || res.dist < best.dist)) {
+            best = { wall: w, ...res };
+          }
+        });
+        if (best && best.len > 0.8) {
+          const isDoor = state.tool === 'door';
+          const op = {
+            id: uid('op'),
+            type: state.tool,
+            offset: Math.max(0.6, Math.min(best.len - 0.6, best.t * best.len)),
+            width: isDoor ? 0.95 : 1.4,
+            height: isDoor ? 2.1 : 1.35,
+            sill: isDoor ? 0 : 0.9
+          };
+          best.wall.openings.push(op);
+          state.selection = { type: 'opening', id: op.id, wallId: best.wall.id };
+          pushHistory();
+          syncSummaryAndInspector();
+          rebuild3DScene();
+          draw2D();
+        } else {
+          showToast('Click directly on a wall to place an opening.');
+        }
+        return;
+      }
+
+      if (state.tool === 'object') {
+        const def = OBJECT_DEFAULTS[state.activeObjectType];
+        const obj = {
+          id: uid('o'),
+          type: state.activeObjectType,
+          x: snapped.x,
+          z: snapped.z,
+          w: def.w, d: def.d, h: def.h,
+          rot: 0,
+          color: def.color
+        };
+        floor.objects.push(obj);
+        state.selection = { type: 'object', id: obj.id };
+        pushHistory();
+        syncSummaryAndInspector();
+        rebuild3DScene();
+        draw2D();
+        return;
+      }
+
+      // Select Tool
+      if (state.tool === 'select') {
+        // Check objects first
+        let found = null;
+        for (const obj of floor.objects) {
+          if (Math.hypot(world.x - obj.x, world.z - obj.z) < Math.max(obj.w, obj.d) * 0.6) {
+            found = { type: 'object', id: obj.id };
+            break;
+          }
+        }
+        // Check walls & openings
+        if (!found) {
+          for (const w of floor.walls) {
+            const res = distToSegment(world.x, world.z, w.x1, w.z1, w.x2, w.z2);
+            if (res.dist < 0.3) {
+              // Check if near an opening
+              const hitPos = res.t * res.len;
+              const hitOp = (w.openings || []).find(op => Math.abs(hitPos - op.offset) < op.width / 2);
+              if (hitOp) {
+                found = { type: 'opening', id: hitOp.id, wallId: w.id };
+              } else {
+                found = { type: 'wall', id: w.id };
+              }
+              break;
+            }
+          }
+        }
+        state.selection = found;
+        renderInspector();
+        rebuild3DScene();
+        draw2D();
+      }
+    });
+
+    canvas2D.addEventListener('mousemove', (e) => {
+      const rect = canvas2D.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+
+      if (view2D.isPanning) {
+        view2D.ox = e.clientX - view2D.panStart.x;
+        view2D.oy = e.clientY - view2D.panStart.y;
+        draw2D();
+        return;
+      }
+
+      const world = screenToWorld(sx, sy);
+      view2D.mouseWorld = { x: snapVal(world.x), z: snapVal(world.z) };
+      document.getElementById('plan-coords').textContent =
+        `${toDisplay(view2D.mouseWorld.x).toFixed(1)}, ${toDisplay(view2D.mouseWorld.z).toFixed(1)} ${state.unit}`;
+
+      if (state.tool === 'wall' || state.tool === 'object') {
+        draw2D();
+      }
+    });
+
+    window.addEventListener('mouseup', () => { view2D.isPanning = false; });
+    canvas2D.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // =========================================================================
+    // 6. REFERENCE MEDIA STUDIO (PHOTOS & VIDEO FRAME EXTRACTOR)
+    // =========================================================================
+    const dropzone = document.getElementById('media-dropzone');
+    const fileInput = document.getElementById('media-file-input');
+    const videoStudio = document.getElementById('video-studio');
+    const refVideo = document.getElementById('ref-video');
+    const mediaGallery = document.getElementById('media-gallery');
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('border-[#1D5BFF]'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-[#1D5BFF]'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('border-[#1D5BFF]');
+      handleMediaFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener('change', (e) => {
+      handleMediaFiles(e.target.files);
+      fileInput.value = '';
+    });
+
+    function handleMediaFiles(files) {
+      Array.from(files).forEach(file => {
+        if (file.type.startsWith('video/')) {
+          const url = URL.createObjectURL(file);
+          refVideo.src = url;
+          videoStudio.classList.remove('hidden');
+          showToast(`Loaded video: ${file.name}`);
+        } else if (file.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = (ev) => addImageToGallery(file.name, ev.target.result);
+          reader.readAsDataURL(file);
+        }
+      });
+    }
+
+    refVideo.addEventListener('timeupdate', () => {
+      const s = Math.floor(refVideo.currentTime);
+      const mins = Math.floor(s / 60);
+      const secs = String(s % 60).padStart(2, '0');
+      document.getElementById('video-time-label').textContent = `${mins}:${secs}`;
+    });
+
+    document.getElementById('btn-capture-frame').addEventListener('click', () => {
+      if (!refVideo.videoWidth) {
+        showToast('Wait for the video to load before capturing a frame.');
+        return;
+      }
+      const offscreen = document.createElement('canvas');
+      offscreen.width = refVideo.videoWidth;
+      offscreen.height = refVideo.videoHeight;
+      offscreen.getContext('2d').drawImage(refVideo, 0, 0);
+      const dataUrl = offscreen.toDataURL('image/png');
+      const stamp = document.getElementById('video-time-label').textContent;
+      addImageToGallery(`Video frame (${stamp})`, dataUrl);
+      showToast('Frame captured to gallery.');
+    });
+
+    function addImageToGallery(name, dataUrl) {
+      const img = new Image();
+      img.src = dataUrl;
+      img.onload = () => draw2D();
+      state.media.unshift({ id: uid('img'), name, dataUrl, imgElement: img });
+      renderMediaGallery();
+    }
+
+    function renderMediaGallery() {
+      document.getElementById('media-count').textContent = `${state.media.length} ${state.media.length === 1 ? 'item' : 'items'}`;
+      if (state.media.length === 0) {
+        mediaGallery.innerHTML = `<p class="text-[13px] text-[#525B69]">Upload room photos, floor plans, or walkthrough videos to trace in 2D or texture 3D walls.</p>`;
+        return;
+      }
+
+      mediaGallery.innerHTML = '';
+      state.media.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'border border-[#DCE1E8] rounded-md overflow-hidden bg-white';
+        card.innerHTML = `
+          <div class="relative h-24 bg-[#ECEFF4] cursor-pointer group">
+            <img src="${item.dataUrl}" alt="${item.name}" class="w-full h-full object-cover" />
+            <button data-act="lightbox" class="ui-btn absolute top-1.5 right-1.5 px-2 py-0.5 bg-white/90 text-[#15181E] text-[12px] font-medium rounded border border-[#DCE1E8]">Inspect</button>
+          </div>
+          <div class="p-2 space-y-1.5">
+            <div class="text-[13px] font-medium text-[#15181E] truncate">${item.name}</div>
+            <div class="grid grid-cols-2 gap-1">
+              <button data-act="trace" class="ui-btn px-1.5 py-1 text-[12px] font-medium bg-[#ECEFF4] hover:bg-[#DCE1E8] text-[#15181E] rounded">Trace on 2D</button>
+              <button data-act="wall" class="ui-btn px-1.5 py-1 text-[12px] font-medium bg-[#ECEFF4] hover:bg-[#DCE1E8] text-[#15181E] rounded">Apply to wall</button>
+              <button data-act="floor" class="ui-btn col-span-2 px-1.5 py-1 text-[12px] font-medium border border-[#DCE1E8] hover:bg-[#F3F5F8] text-[#525B69] rounded">Apply to floor</button>
+            </div>
+          </div>
+        `;
+
+        card.querySelector('[data-act="lightbox"]').addEventListener('click', () => {
+          document.getElementById('lightbox-title').textContent = item.name;
+          document.getElementById('lightbox-img').src = item.dataUrl;
+          document.getElementById('lightbox-modal').classList.remove('hidden');
+        });
+
+        card.querySelector('[data-act="trace"]').addEventListener('click', () => {
+          state.underlay.mediaId = item.id;
+          document.getElementById('underlay-controls').classList.remove('hidden');
+          draw2D();
+          showToast('Image projected onto 2D plan for tracing.');
+        });
+
+        card.querySelector('[data-act="wall"]').addEventListener('click', () => {
+          if (state.selection?.type !== 'wall') {
+            showToast('Select a wall in 2D or 3D first.');
+            return;
+          }
+          const wall = activeFloor().walls.find(w => w.id === state.selection.id);
+          if (wall) {
+            wall.textureId = item.id;
+            pushHistory();
+            rebuild3DScene();
+            renderInspector();
+            showToast('Photo applied to selected wall.');
+          }
+        });
+
+        card.querySelector('[data-act="floor"]').addEventListener('click', () => {
+          activeFloor().floorTextureId = item.id;
+          pushHistory();
+          rebuild3DScene();
+          showToast('Photo applied to active floor slab.');
+        });
+
+        mediaGallery.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 7. INSPECTOR & SUMMARY UI
+    // =========================================================================
+    function syncSummaryAndInspector() {
+      const floor = activeFloor();
+      if (!floor) return;
+
+      // Compute approximate total floor area across all stories
+      let totalArea = 0;
+      state.floors.forEach(f => {
+        const b = computeFloorBounds(f);
+        if (f.walls.length >= 3) {
+          totalArea += Math.max(0, (b.maxX - b.minX) * (b.maxZ - b.minZ));
+        }
+      });
+
+      document.getElementById('stat-area').textContent = formatArea(totalArea);
+      document.getElementById('stat-walls').textContent = String(floor.walls.length);
+      document.getElementById('stat-height').textContent = formatLen(floor.height, 1);
+
+      renderInspector();
+    }
+
+    function renderInspector() {
+      const container = document.getElementById('inspector-content');
+      const sel = state.selection;
+      const floor = activeFloor();
+
+      if (!sel || !floor) {
+        container.innerHTML = `<p class="text-[13px] text-[#525B69]">Select a wall, door, window, or object to edit its dimensions and materials.</p>`;
+        return;
+      }
+
+      if (sel.type === 'wall') {
+        const wall = floor.walls.find(w => w.id === sel.id);
+        if (!wall) return;
+        const len = Math.hypot(wall.x2 - wall.x1, wall.z2 - wall.z1);
+
+        container.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-[14px] font-semibold text-[#15181E]">Wall properties</h3>
+              <button id="insp-delete" class="ui-btn text-[13px] text-red-600 hover:underline">Delete</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="block">
+                <span class="block text-[13px] text-[#525B69] mb-1">Length (${state.unit})</span>
+                <input id="insp-w-len" type="number" step="0.1" min="0.5" value="${toDisplay(len).toFixed(2)}" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md" />
+              </label>
+              <label class="block">
+                <span class="block text-[13px] text-[#525B69] mb-1">Height (${state.unit})</span>
+                <input id="insp-w-h" type="number" step="0.1" min="1" value="${toDisplay(wall.height).toFixed(2)}" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md" />
+              </label>
+              <label class="block col-span-2">
+                <span class="block text-[13px] text-[#525B69] mb-1">Thickness (${state.unit})</span>
+                <input id="insp-w-t" type="number" step="0.05" min="0.05" value="${toDisplay(wall.thickness).toFixed(2)}" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md" />
+              </label>
+            </div>
+            <div>
+              <span class="block text-[13px] text-[#525B69] mb-1.5">Wall finish</span>
+              <div class="flex flex-wrap gap-1.5" id="insp-swatches"></div>
+            </div>
+            ${wall.textureId ? `
+              <div class="pt-2 border-t border-[#DCE1E8] flex items-center justify-between">
+                <span class="text-[13px] text-[#15181E]">Photo texture active</span>
+                <button id="insp-clear-tex" class="ui-btn text-[13px] text-[#1D5BFF] hover:underline">Clear</button>
+              </div>` : ''}
+          </div>
+        `;
+
+        const swatchWrap = container.querySelector('#insp-swatches');
+        COLOR_SWATCHES.forEach(hex => {
+          const btn = document.createElement('button');
+          btn.className = `w-6 h-6 rounded border ${wall.color === hex ? 'border-[#1D5BFF] ring-2 ring-[#1D5BFF]/30' : 'border-[#DCE1E8]'}`;
+          btn.style.backgroundColor = hex;
+          btn.addEventListener('click', () => {
+            wall.color = hex;
+            wall.textureId = null;
+            pushHistory();
+            rebuild3DScene();
+            renderInspector();
+          });
+          swatchWrap.appendChild(btn);
+        });
+
+        container.querySelector('#insp-w-len').addEventListener('change', (e) => {
+          const newLen = Math.max(0.3, fromDisplay(parseFloat(e.target.value) || 1));
+          const angle = Math.atan2(wall.z2 - wall.z1, wall.x2 - wall.x1);
+          wall.x2 = wall.x1 + Math.cos(angle) * newLen;
+          wall.z2 = wall.z1 + Math.sin(angle) * newLen;
+          pushHistory();
+          rebuild3DScene();
+          draw2D();
+        });
+
+        container.querySelector('#insp-w-h').addEventListener('change', (e) => {
+          wall.height = Math.max(0.5, fromDisplay(parseFloat(e.target.value) || 2.8));
+          pushHistory();
+          rebuild3DScene();
+        });
+
+        container.querySelector('#insp-w-t').addEventListener('change', (e) => {
+          wall.thickness = Math.max(0.05, fromDisplay(parseFloat(e.target.value) || 0.16));
+          pushHistory();
+          rebuild3DScene();
+          draw2D();
+        });
+
+        const clearTexBtn = container.querySelector('#insp-clear-tex');
+        if (clearTexBtn) {
+          clearTexBtn.addEventListener('click', () => {
+            wall.textureId = null;
+            pushHistory();
+            rebuild3DScene();
+            renderInspector();
+          });
+        }
+
+        container.querySelector('#insp-delete').addEventListener('click', deleteSelected);
+        return;
+      }
+
+      if (sel.type === 'opening') {
+        const wall = floor.walls.find(w => w.id === sel.wallId);
+        const op = wall?.openings.find(o => o.id === sel.id);
+        if (!op) return;
+        const isWin = op.type === 'window';
+
+        container.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-[14px] font-semibold text-[#15181E]">${isWin ? 'Window' : 'Door'} properties</h3>
+              <button id="insp-delete" class="ui-btn text-[13px] text-red-600 hover:underline">Delete</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="block">
+                <span class="block text-[13px] text-[#525B69] mb-1">Width (${state.unit})</span>
+                <input id="insp-op-w" type="number" step="0.1" min="0.4" value="${toDisplay(op.width).toFixed(2)}" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md" />
+              </label>
+              <label class="block">
+                <span class="block text-[13px] text-[#525B69] mb-1">Height (${state.unit})</span>
+                <input id="insp-op-h" type="number" step="0.1" min="0.4" value="${toDisplay(op.height).toFixed(2)}" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md" />
+              </label>
+              ${isWin ? `
+              <label class="block">
+                <span class="block text-[13px] text-[#525B69] mb-1">Sill height (${state.unit})</span>
+                <input id="insp-op-sill" type="number" step="0.1" min="0" value="${toDisplay(op.sill).toFixed(2)}" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md" />
+              </label>` : ''}
+              <label class="block">
+                <span class="block text-[13px] text-[#525B69] mb-1">Wall offset (${state.unit})</span>
+                <input id="insp-op-off" type="number" step="0.1" min="0.2" value="${toDisplay(op.offset).toFixed(2)}" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md" />
+              </label>
+            </div>
+          </div>
+        `;
+
+        const bindOp = (id, key) => {
+          const el = container.querySelector(id);
+          if (!el) return;
+          el.addEventListener('change', (e) => {
+            op[key] = Math.max(0, fromDisplay(parseFloat(e.target.value) || 0));
+            pushHistory();
+            rebuild3DScene();
+            draw2D();
+          });
+        };
+        bindOp('#insp-op-w', 'width');
+        bindOp('#insp-op-h', 'height');
+        bindOp('#insp-op-sill', 'sill');
+        bindOp('#insp-op-off', 'offset');
+        container.querySelector('#insp-delete').addEventListener('click', deleteSelected);
+        return;
+      }
+
+      if (sel.type === 'object') {
+        const obj = floor.objects.find(o => o.id === sel.id);
+        if (!obj) return;
+
+        container.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-[14px] font-semibold text-[#15181E]">${OBJECT_DEFAULTS[obj.type]?.label || 'Object'}</h3>
+              <button id="insp-delete" class="ui-btn text-[13px] text-red-600 hover:underline">Delete</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="block">
+                <span class="block text-[13px] text-[#525B69] mb-1">Width (${state.unit})</span>
+                <input id="insp-o-w" type="number" step="0.1" min="0.2" value="${toDisplay(obj.w).toFixed(2)}" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md" />
+              </label>
+              <label class="block">
+                <span class="block text-[13px] text-[#525B69] mb-1">Depth (${state.unit})</span>
+                <input id="insp-o-d" type="number" step="0.1" min="0.2" value="${toDisplay(obj.d).toFixed(2)}" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md" />
+              </label>
+              <label class="block">
+                <span class="block text-[13px] text-[#525B69] mb-1">Height (${state.unit})</span>
+                <input id="insp-o-h" type="number" step="0.1" min="0.2" value="${toDisplay(obj.h).toFixed(2)}" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md" />
+              </label>
+              <label class="block">
+                <span class="block text-[13px] text-[#525B69] mb-1">Rotation (°)</span>
+                <input id="insp-o-rot" type="number" step="15" value="${obj.rot}" class="ui-input tabular-nums w-full h-8 px-2 text-[13px] border border-[#DCE1E8] rounded-md" />
+              </label>
+            </div>
+            <div>
+              <span class="block text-[13px] text-[#525B69] mb-1.5">Color</span>
+              <div class="flex flex-wrap gap-1.5" id="insp-obj-swatches"></div>
+            </div>
+          </div>
+        `;
+
+        const bindDim = (id, key) => {
+          container.querySelector(id).addEventListener('change', (e) => {
+            obj[key] = Math.max(0.15, fromDisplay(parseFloat(e.target.value) || 0.5));
+            pushHistory();
+            rebuild3DScene();
+            draw2D();
+          });
+        };
+        bindDim('#insp-o-w', 'w');
+        bindDim('#insp-o-d', 'd');
+        bindDim('#insp-o-h', 'h');
+
+        container.querySelector('#insp-o-rot').addEventListener('change', (e) => {
+          obj.rot = parseFloat(e.target.value) || 0;
+          pushHistory();
+          rebuild3DScene();
+          draw2D();
+        });
+
+        const swWrap = container.querySelector('#insp-obj-swatches');
+        COLOR_SWATCHES.forEach(hex => {
+          const btn = document.createElement('button');
+          btn.className = `w-6 h-6 rounded border ${obj.color === hex ? 'border-[#1D5BFF] ring-2 ring-[#1D5BFF]/30' : 'border-[#DCE1E8]'}`;
+          btn.style.backgroundColor = hex;
+          btn.addEventListener('click', () => {
+            obj.color = hex;
+            pushHistory();
+            rebuild3DScene();
+            renderInspector();
+          });
+          swWrap.appendChild(btn);
+        });
+
+        container.querySelector('#insp-delete').addEventListener('click', deleteSelected);
+      }
+    }
+
+    function deleteSelected() {
+      const sel = state.selection;
+      const floor = activeFloor();
+      if (!sel || !floor) return;
+
+      if (sel.type === 'wall') {
+        floor.walls = floor.walls.filter(w => w.id !== sel.id);
+      } else if (sel.type === 'opening') {
+        const wall = floor.walls.find(w => w.id === sel.wallId);
+        if (wall) wall.openings = wall.openings.filter(o => o.id !== sel.id);
+      } else if (sel.type === 'object') {
+        floor.objects = floor.objects.filter(o => o.id !== sel.id);
+      }
+
+      state.selection = null;
+      pushHistory();
+      syncSummaryAndInspector();
+      rebuild3DScene();
+      draw2D();
+    }
+
+    // =========================================================================
+    // 8. FLOOR SELECTOR, TOOLBARS & UI WIRING
+    // =========================================================================
+    function renderFloorSelector() {
+      const group = document.getElementById('floor-selector-group');
+      group.innerHTML = '';
+      state.floors.forEach((f, idx) => {
+        const btn = document.createElement('button');
+        const active = idx === state.activeFloorIndex;
+        btn.className = `ui-btn px-2.5 py-0.5 text-[13px] font-medium rounded-[5px] ${active ? 'bg-white text-[#15181E] shadow-sm' : 'text-[#525B69] hover:text-[#15181E]'}`;
+        btn.textContent = f.name;
+        btn.addEventListener('click', () => {
+          state.activeFloorIndex = idx;
+          state.selection = null;
+          renderFloorSelector();
+          syncSummaryAndInspector();
+          rebuild3DScene();
+          draw2D();
+        });
+        group.appendChild(btn);
+      });
+    }
+
+    function syncAllUI() {
+      renderFloorSelector();
+      document.querySelectorAll('.roof-btn').forEach(b => {
+        const active = b.dataset.roof === state.roofType;
+        b.classList.toggle('bg-white', active);
+        b.classList.toggle('text-[#15181E]', active);
+        b.classList.toggle('shadow-sm', active);
+        b.classList.toggle('text-[#525B69]', !active);
+      });
+      document.querySelectorAll('.unit-label').forEach(el => el.textContent = state.unit);
+      syncSummaryAndInspector();
+      updateUndoRedoButtons();
+    }
+
+    // View Mode Toggle (Split | 3D | 2D)
+    document.querySelectorAll('.view-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.viewMode = btn.dataset.view;
+        document.querySelectorAll('.view-btn').forEach(b => {
+          const active = b.dataset.view === state.viewMode;
+          b.classList.toggle('bg-white', active);
+          b.classList.toggle('text-[#15181E]', active);
+          b.classList.toggle('shadow-sm', active);
+          b.classList.toggle('text-[#525B69]', !active);
+        });
+        const p2 = document.getElementById('pane-2d');
+        const p3 = document.getElementById('pane-3d');
+        p2.classList.toggle('hidden', state.viewMode === '3d');
+        p3.classList.toggle('hidden', state.viewMode === '2d');
+        setTimeout(() => { resize2D(); resize3D(); }, 20);
+      });
+    });
+
+    // Left Panel Tabs
+    document.querySelectorAll('.left-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.leftTab;
+        document.querySelectorAll('.left-tab-btn').forEach(b => {
+          const active = b.dataset.leftTab === tab;
+          b.classList.toggle('text-[#1D5BFF]', active);
+          b.classList.toggle('border-[#1D5BFF]', active);
+          b.classList.toggle('text-[#525B69]', !active);
+          b.classList.toggle('border-transparent', !active);
+        });
+        document.getElementById('tab-build').classList.toggle('hidden', tab !== 'build');
+        document.getElementById('tab-media').classList.toggle('hidden', tab !== 'media');
+      });
+    });
+
+    // Drafting Tools
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.tool = btn.dataset.tool;
+        view2D.wallStart = null;
+        document.querySelectorAll('.tool-btn').forEach(b => {
+          const active = b.dataset.tool === state.tool;
+          b.classList.toggle('bg-[#1D5BFF]', active);
+          b.classList.toggle('border-[#1D5BFF]', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('bg-white', !active);
+          b.classList.toggle('border-[#DCE1E8]', !active);
+          b.classList.toggle('text-[#15181E]', !active);
+        });
+        document.getElementById('tool-hint').textContent = TOOL_HINTS[state.tool];
+        document.getElementById('object-picker-section').classList.toggle('hidden', state.tool !== 'object');
+        draw2D();
+      });
+    });
+
+    // Object Library Picker
+    document.querySelectorAll('.obj-type-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeObjectType = btn.dataset.objType;
+        document.querySelectorAll('.obj-type-btn').forEach(b => {
+          const active = b.dataset.objType === state.activeObjectType;
+          b.classList.toggle('border-[#1D5BFF]', active);
+          b.classList.toggle('bg-[#ECEFF4]', active);
+          b.classList.toggle('text-[#1D5BFF]', active);
+          b.classList.toggle('font-medium', active);
+          b.classList.toggle('border-[#DCE1E8]', !active);
+          b.classList.toggle('bg-white', !active);
+          b.classList.toggle('text-[#15181E]', !active);
+        });
+      });
+    });
+
+    // Quick Room Shell Generator
+    document.getElementById('btn-generate-room').addEventListener('click', () => {
+      const w = Math.max(1.5, fromDisplay(parseFloat(document.getElementById('qr-width').value) || 20));
+      const d = Math.max(1.5, fromDisplay(parseFloat(document.getElementById('qr-depth').value) || 16));
+      const h = Math.max(2.0, fromDisplay(parseFloat(document.getElementById('qr-height').value) || 9.5));
+      const t = Math.max(0.08, fromDisplay(parseFloat(document.getElementById('qr-thick').value) || 0.5));
+
+      const hw = w / 2, hd = d / 2;
+      const floor = activeFloor();
+      floor.height = h;
+      floor.walls = [
+        { id: uid('w'), x1: -hw, z1: -hd, x2:  hw, z2: -hd, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [] },
+        { id: uid('w'), x1:  hw, z1: -hd, x2:  hw, z2:  hd, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [] },
+        { id: uid('w'), x1:  hw, z1:  hd, x2: -hw, z2:  hd, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [] },
+        { id: uid('w'), x1: -hw, z1:  hd, x2: -hw, z2: -hd, height: h, thickness: t, color: '#F4F4F1', textureId: null, openings: [] }
+      ];
+      state.selection = null;
+      pushHistory();
+      syncSummaryAndInspector();
+      rebuild3DScene();
+      fit2DView();
+      draw2D();
+      showToast('Generated rectangular room shell.');
+    });
+
+    // Add Floor & Solo Floor
+    document.getElementById('btn-add-floor').addEventListener('click', () => {
+      const prev = state.floors[state.floors.length - 1];
+      const newWalls = prev.walls.map(w => ({
+        ...JSON.parse(JSON.stringify(w)),
+        id: uid('w'),
+        openings: w.openings.filter(o => o.type === 'window').map(o => ({ ...o, id: uid('op') }))
+      }));
+      state.floors.push({
+        id: uid('f'),
+        name: `Floor ${state.floors.length + 1}`,
+        height: prev.height,
+        floorColor: prev.floorColor,
+        floorTextureId: null,
+        walls: newWalls,
+        objects: []
+      });
+      state.activeFloorIndex = state.floors.length - 1;
+      state.selection = null;
+      pushHistory();
+      syncAllUI();
+      rebuild3DScene();
+      draw2D();
+      showToast(`Added ${activeFloor().name}.`);
+    });
+
+    document.getElementById('btn-solo-floor').addEventListener('click', (e) => {
+      state.soloFloor = !state.soloFloor;
+      e.target.textContent = state.soloFloor ? 'Solo floor' : 'All floors';
+      e.target.classList.toggle('text-[#1D5BFF]', state.soloFloor);
+      e.target.classList.toggle('border-[#1D5BFF]', state.soloFloor);
+      rebuild3DScene();
+    });
+
+    // Roof Selector
+    document.querySelectorAll('.roof-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.roofType = btn.dataset.roof;
+        pushHistory();
+        syncAllUI();
+        rebuild3DScene();
+      });
+    });
+
+    // Units Toggle
+    document.querySelectorAll('.unit-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.unit = btn.dataset.unit;
+        document.querySelectorAll('.unit-btn').forEach(b => {
+          const active = b.dataset.unit === state.unit;
+          b.classList.toggle('bg-white', active);
+          b.classList.toggle('text-[#15181E]', active);
+          b.classList.toggle('shadow-sm', active);
+          b.classList.toggle('text-[#525B69]', !active);
+        });
+        syncAllUI();
+        draw2D();
+      });
+    });
+
+    // Presets Dropdown
+    document.getElementById('preset-select').addEventListener('change', (e) => {
+      loadPreset(e.target.value);
+    });
+
+    // 3D Floating Controls
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+    });
+
+    document.getElementById('btn-cutaway').addEventListener('click', (e) => {
+      state.cutaway = !state.cutaway;
+      e.target.classList.toggle('bg-[#1D5BFF]', state.cutaway);
+      e.target.classList.toggle('text-white', state.cutaway);
+      e.target.classList.toggle('border-[#1D5BFF]', state.cutaway);
+      rebuild3DScene();
+    });
+
+    document.getElementById('sun-angle').addEventListener('input', (e) => {
+      state.sunAngle = parseFloat(e.target.value);
+      updateSunPosition();
+    });
+
+    document.getElementById('btn-reset-3d').addEventListener('click', () => setCameraPreset('perspective'));
+
+    // 2D Zoom & Underlay Controls
+    document.getElementById('btn-2d-zoom-in').addEventListener('click', () => { view2D.scale = Math.min(140, view2D.scale * 1.2); draw2D(); });
+    document.getElementById('btn-2d-zoom-out').addEventListener('click', () => { view2D.scale = Math.max(15, view2D.scale / 1.2); draw2D(); });
+    document.getElementById('btn-2d-reset').addEventListener('click', fit2DView);
+
+    document.getElementById('underlay-opacity').addEventListener('input', (e) => {
+      state.underlay.opacity = parseInt(e.target.value, 10) / 100;
+      document.getElementById('underlay-opacity-val').textContent = `${e.target.value}%`;
+      draw2D();
+    });
+    document.getElementById('underlay-scale').addEventListener('input', (e) => {
+      state.underlay.scale = parseFloat(e.target.value);
+      document.getElementById('underlay-scale-val').textContent = `${state.underlay.scale.toFixed(2)}x`;
+      draw2D();
+    });
+    document.getElementById('btn-clear-underlay').addEventListener('click', () => {
+      state.underlay.mediaId = null;
+      document.getElementById('underlay-controls').classList.add('hidden');
+      draw2D();
+    });
+
+    // Lightbox Close
+    document.getElementById('btn-close-lightbox').addEventListener('click', () => {
+      document.getElementById('lightbox-modal').classList.add('hidden');
+    });
+
+    // Undo / Redo & Keyboard Shortcuts
+    document.getElementById('btn-undo').addEventListener('click', undo);
+    document.getElementById('btn-redo').addEventListener('click', redo);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.code === 'Space') view2D.spaceDown = true;
+      if (e.key === 'Escape') {
+        view2D.wallStart = null;
+        document.getElementById('lightbox-modal').classList.add('hidden');
+        draw2D();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        e.shiftKey ? redo() : undo();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redo();
+      }
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (state.selection) {
+          e.preventDefault();
+          deleteSelected();
+        }
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') view2D.spaceDown = false;
+    });
+
+    // =========================================================================
+    // 9. REAL 3D MODEL EXPORT (.GLB, .OBJ) & JSON SAVE/LOAD
+    // =========================================================================
+    const exportMenuBtn = document.getElementById('btn-export-menu');
+    const exportDropdown = document.getElementById('export-dropdown');
+
+    exportMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      exportDropdown.classList.toggle('hidden');
+    });
+    window.addEventListener('click', () => exportDropdown.classList.add('hidden'));
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('btn-export-glb').addEventListener('click', () => {
+      const exporter = new GLTFExporter();
+      exporter.parse(
+        buildingGroup,
+        (result) => {
+          const blob = new Blob([result], { type: 'model/gltf-binary' });
+          triggerDownload(blob, 'planform-3d-model.glb');
+          showToast('Exported planform-3d-model.glb');
+        },
+        (err) => {
+          console.error(err);
+          showToast('GLB export failed.');
+        },
+        { binary: true }
+      );
+    });
+
+    document.getElementById('btn-export-obj').addEventListener('click', () => {
+      const exporter = new OBJExporter();
+      const objText = exporter.parse(buildingGroup);
+      const blob = new Blob([objText], { type: 'text/plain' });
+      triggerDownload(blob, 'planform-3d-model.obj');
+      showToast('Exported planform-3d-model.obj');
+    });
+
+    document.getElementById('btn-save-json').addEventListener('click', () => {
+      const payload = JSON.stringify({
+        version: 1,
+        unit: state.unit,
+        roofType: state.roofType,
+        floors: state.floors
+      }, null, 2);
+      triggerDownload(new Blob([payload], { type: 'application/json' }), 'planform-project.json');
+      showToast('Saved planform-project.json');
+    });
+
+    document.getElementById('btn-load-json').addEventListener('click', () => {
+      document.getElementById('input-load-json').click();
+    });
+
+    document.getElementById('input-load-json').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!Array.isArray(data.floors) || data.floors.length === 0) throw new Error('Invalid project');
+          state.floors = data.floors;
+          state.roofType = data.roofType || 'none';
+          state.unit = data.unit || 'ft';
+          state.activeFloorIndex = 0;
+          state.selection = null;
+          pushHistory();
+          syncAllUI();
+          rebuild3DScene();
+          fit2DView();
+          draw2D();
+          showToast(`Loaded ${file.name}`);
+        } catch (err) {
+          showToast('Could not read project JSON.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Toast Helper
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // =========================================================================
+    // 10. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      resize2D();
+      resize3D();
+    });
+
+    window.onload = () => {
+      loadPreset('l-studio');
+      resize2D();
+      resize3D();
+      animate();
+    };
+  </script>
+</body>
+</html>
