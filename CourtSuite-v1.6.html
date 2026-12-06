@@ -1,0 +1,4356 @@
+<!DOCTYPE html>
+<html lang="en"><head><script data-bard-client-injected="true">(function(firebaseConfig, initialAuthToken, appId) {
+        window.__firebase_config = firebaseConfig;
+        window.__initial_auth_token = initialAuthToken;
+        window.__app_id = appId;
+            })("\n{\n  \"apiKey\": \"AIzaSyCqyCcs2R2e7AegGjvFAwG98wlamtbHvZY\",\n  \"authDomain\": \"bard-frontend.firebaseapp.com\",\n  \"projectId\": \"bard-frontend\",\n  \"storageBucket\": \"bard-frontend.firebasestorage.app\",\n  \"messagingSenderId\": \"175205271074\",\n  \"appId\": \"1:175205271074:web:2b7bd4d34d33bf38e6ec7b\"\n}\n","eyJhbGciOiJSUzI1NiIsImtpZCI6IjExNjRiNzdiNDMzZDdhMDAyMWI4NjE4YjhjYTU3ZTMyZGI5MWUxMTMiLCJ0eXAiOiJKV1QifQ.eyJzdWIiOiJmaXJlYmFzZS1hZG1pbnNkay1mYnN2Y0BiYXJkLWZyb250ZW5kLmlhbS5nc2VydmljZWFjY291bnQuY29tIiwiYXVkIjoiaHR0cHM6Ly9pZGVudGl0eXRvb2xraXQuZ29vZ2xlYXBpcy5jb20vZ29vZ2xlLmlkZW50aXR5LmlkZW50aXR5dG9vbGtpdC52MS5JZGVudGl0eVRvb2xraXQiLCJ1aWQiOiIwOTY2MzE5MzA5NDAwNDYxNzQ1NCIsImlzcyI6ImZpcmViYXNlLWFkbWluc2RrLWZic3ZjQGJhcmQtZnJvbnRlbmQuaWFtLmdzZXJ2aWNlYWNjb3VudC5jb20iLCJjbGFpbXMiOnsiYXBwSWQiOiJjXzZkYmY1YzY4ZmZlMGJjNjFfaW5kZXguaHRtbC05MTMifSwiZXhwIjoxNzk2NTI2NjIxLCJpYXQiOjE3OTY1MjMwMjEsImFsZyI6IlJTMjU2In0.SJ3_1YYXaCLHx6kdynN6Mb19ZAhJhzJFgUkBjnMRyKHY1lByHVPVDXdAyoC8Ly-aDE11Mj3oM2Y4xIQaa_cNvLWjLli0FyRaW4TMIl5r17ffLaZwVHaWWoByneAdzDz45MYCkH4Lwc6yen0lXw2D1uoiNceOHRdf2MdRKNedLMTd6nWnfiu_J0PirV5kAtj53pn5o8lEjrJ09raAN8VHLsVKYp6QWQtx6SKhaC58SWKZPQrw_dsec61TyHX7WGoMd-sdMEFuIAJXscEMaY81_WHo8-7_vIbTwYuc-c62A4jbO9MEWx0cEnM3Lq1Sy4ZhRSJaP2lEYJDsFDxJ358wVg","c_6dbf5c68ffe0bc61_index.html-913")</script><script data-bard-client-injected="true">
+  document.addEventListener('input', (event) => {
+    if (event.target && (event.target.isContentEditable || event.target.hasAttribute('contenteditable'))) {
+      const clonedDoc = document.cloneNode(true);
+      const injectedScripts = clonedDoc.querySelectorAll('[data-bard-client-injected="true"]');
+      injectedScripts.forEach(el => el.remove());
+      window.parent.postMessage({
+        type: 'inlineEdit',
+        html: '<!DOCTYPE html>\n' + clonedDoc.documentElement.outerHTML
+      }, '*');
+    }
+  });
+</script><script data-bard-client-injected="true">(function(){'use strict';window.addEventListener("message",a=>{a.data&&a.data.type==="SUPPLEMENTAL_DATA_UPDATE"&&window.dispatchEvent(new CustomEvent("supplementaldataupdate",{detail:a.data.data}))});}).call(this);
+</script><script data-bard-client-injected="true">(function() {
+  const SCROLL_KEYS = new Set([
+    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+    ' ', 'Spacebar', 'PageUp', 'PageDown', 'Home', 'End',
+  ]);
+  const HORIZONTAL_KEYS = new Set(['ArrowLeft', 'ArrowRight']);
+
+  function isTextEntryTarget(target) {
+    if (!target) return false;
+    const tagName = target.tagName;
+    return tagName === 'INPUT' || tagName === 'TEXTAREA' ||
+        tagName === 'SELECT' || target.isContentEditable === true;
+  }
+
+  // An element absorbs the key only if it both overflows on the axis being
+  // scrolled and is configured to scroll on that axis. The cheap dimension
+  // test runs first because getComputedStyle forces a style recalc, and this
+  // runs on every keypress. Each axis is read from its own longhand: the
+  // 'overflow' shorthand serializes as two values when the axes differ, which
+  // is the common 'overflow-x: hidden; overflow-y: auto' pane.
+  function canScroll(node, horizontal) {
+    const overflows = horizontal ? node.scrollWidth > node.clientWidth
+                                 : node.scrollHeight > node.clientHeight;
+    if (!overflows) return false;
+    const style = window.getComputedStyle(node);
+    const overflow = horizontal ? style.overflowX : style.overflowY;
+    return overflow === 'auto' || overflow === 'scroll';
+  }
+
+  // Walks up from the event target so nested scrollers keep their behavior.
+  // <body> is included because pages that pin the root height make it the
+  // scroll container.
+  function hasScrollableAncestor(target, horizontal) {
+    let node = target;
+    while (node && node !== document.documentElement) {
+      if (canScroll(node, horizontal)) return true;
+      node = node.parentElement;
+    }
+    return false;
+  }
+
+  function rootCanScroll(horizontal) {
+    const scroller = document.scrollingElement || document.documentElement;
+    if (!scroller) return false;
+    // Tolerate a pixel of rounding so subpixel layouts do not look scrollable.
+    return horizontal ? scroller.scrollWidth > window.innerWidth + 1
+                      : scroller.scrollHeight > window.innerHeight + 1;
+  }
+
+  window.addEventListener('keydown', function(event) {
+    if (!SCROLL_KEYS.has(event.key)) return;
+    if (event.defaultPrevented) return;
+    // Alt and Meta turn arrows into browser history navigation, and Ctrl is
+    // reserved for shortcuts, so none of them are scroll intent.
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
+
+    const target = event.target;
+    if (isTextEntryTarget(target)) return;
+
+    // Anything that can still absorb the scroll gets to keep it.
+    const horizontal = HORIZONTAL_KEYS.has(event.key);
+    if (rootCanScroll(horizontal)) return;
+    if (hasScrollableAncestor(target, horizontal)) return;
+
+    event.preventDefault();
+  }, {capture: true, passive: false});
+})();</script><script data-bard-client-injected="true">(function() {
+  // Ensure this script is executed only once
+  if (window.firebaseAuthBridgeScriptLoaded) {
+    return;
+  }
+  window.firebaseAuthBridgeScriptLoaded = true;
+
+  let nextTokenPromiseId = 0;
+
+  // Stores { resolve, reject } for ongoing token requests
+  const pendingTokenPromises = {};
+
+  // Listen for messages from the Host Application
+  window.addEventListener('message', function(event) {
+
+    const messageData = event.data;
+
+  if (messageData && messageData.type === 'RESOLVE_NEW_FIREBASE_TOKEN') {
+      const { success, token, error, promiseId } = messageData ?? {};
+      if (pendingTokenPromises[promiseId]) {
+        if (success) {
+          pendingTokenPromises[promiseId].resolve(token);
+        } else {
+          pendingTokenPromises[promiseId].reject(new Error(error || 'Token refresh failed from host.'));
+        }
+        delete pendingTokenPromises[promiseId];
+      }
+    }
+  });
+
+  // Expose a function for the Generated App to request a new Firebase token
+  window.requestNewFirebaseToken = function() {
+    const currentPromiseId = nextTokenPromiseId++;
+    const promise = new Promise((resolve, reject) => {
+      pendingTokenPromises[currentPromiseId] = { resolve, reject };
+    });
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({
+        type: 'REQUEST_NEW_FIREBASE_TOKEN',
+        promiseId: currentPromiseId
+      }, '*');
+    } else {
+      pendingTokenPromises[currentPromiseId].reject(new Error('No parent window to request token from.'));
+      delete pendingTokenPromises[currentPromiseId];
+    }
+    return promise;
+  };
+})();</script><script data-bard-client-injected="true">
+let realOriginalGetUserMedia = null;
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+  realOriginalGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+}
+
+(function() {
+  if (navigator.mediaDevices && navigator.mediaDevices.__proto__) {
+    try {
+      Object.defineProperty(navigator.mediaDevices.__proto__, 'getUserMedia', {
+        get: function() {
+          return undefined; // Or throw an error
+        },
+        configurable: false
+      });
+    } catch (error) {
+      console.error("Error defining prototype getter:", error);
+    }
+  }
+})();
+
+(function() {
+  const pendingMediaResolvers = {};
+  let nextMediaPromiseId = 0;
+
+  function requestMediaPermissions(constraints) {
+    const mediaPromiseId = nextMediaPromiseId++;
+    const promise = new Promise((resolve, reject) => {
+      pendingMediaResolvers[mediaPromiseId] = (granted) => {
+        delete pendingMediaResolvers[mediaPromiseId];
+        resolve(granted);
+      };
+    });
+
+    window.parent.postMessage({
+      type: 'requestMediaPermission',
+      constraints: constraints,
+      promiseId: mediaPromiseId,
+    }, '*');
+
+    return promise;
+  }
+
+  let originalGetUserMedia = realOriginalGetUserMedia;
+
+  function interceptGetUserMedia() {
+    if (navigator.mediaDevices) {
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        value: function(constraints) {
+          return requestMediaPermissions(constraints).then((granted) => {
+            if (granted) {
+              if (originalGetUserMedia) {
+                return originalGetUserMedia(constraints);
+              } else {
+                throw new Error("Original getUserMedia not available.");
+              }
+            } else {
+              throw new DOMException('Permission denied', 'NotAllowedError');
+            }
+          });
+        },
+        writable: false,
+        configurable: false
+      });
+    }
+  }
+
+  interceptGetUserMedia();
+
+  const observer = new MutationObserver(function(mutationsList, observer) {
+    for (const mutation of mutationsList) {
+      if (mutation.type === 'reconfigured' && mutation.name === 'getUserMedia' && mutation.object === navigator.mediaDevices) {
+        interceptGetUserMedia();
+      } else if (mutation.type === 'attributes' && mutation.attributeName === 'getUserMedia' && mutation.target === navigator.mediaDevices) {
+        interceptGetUserMedia();
+      } else if (mutation.type === 'childList' && mutation.addedNodes) {
+        mutation.addedNodes.forEach(node => {
+          if (node === navigator.mediaDevices) {
+            interceptGetUserMedia();
+          }
+        });
+      }
+    }
+  });
+
+  function interceptSpeechRecognition() {
+    if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
+      return;
+    }
+
+    const OriginalSpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    const SpeechRecognitionWrapper = function(...args) {
+      const recognizer = new OriginalSpeechRecognition(...args);
+      const originalStart = recognizer.start.bind(recognizer);
+
+      recognizer.start = function() {
+        requestMediaPermissions({ audio: true }).then(granted => {
+          if (granted) {
+            originalStart();
+          } else {
+            const errorEvent = new SpeechRecognitionErrorEvent('error');
+            errorEvent.error = 'not-allowed'; // This is the standard error for permission denial.
+            recognizer.dispatchEvent(errorEvent);
+          }
+        });
+      };
+
+      return recognizer;
+    };
+
+    SpeechRecognitionWrapper.prototype = OriginalSpeechRecognition.prototype;
+    SpeechRecognitionWrapper.prototype.constructor = SpeechRecognitionWrapper;
+
+    if (window.SpeechRecognition) {
+      window.SpeechRecognition = SpeechRecognitionWrapper;
+    }
+    if (window.webkitSpeechRecognition) {
+      window.webkitSpeechRecognition = SpeechRecognitionWrapper;
+    }
+  }
+
+  interceptSpeechRecognition();
+
+  window.addEventListener('message', function(event) {
+    if (event.data) {
+      if (event.data.type === 'resolveMediaPermission') {
+        const { promiseId, granted } = event.data;
+        if (pendingMediaResolvers[promiseId]) {
+          pendingMediaResolvers[promiseId](granted);
+        }
+      }
+    }
+  });
+
+})();</script><script ws-interception-config="{&quot;parentOrigin&quot;:&quot;https://gemini.google.com&quot;,&quot;proxiedDomains&quot;:[]}" data-bard-client-injected="true">(function(){'use strict';var u=typeof Object.defineProperties=="function"?Object.defineProperty:function(b,d,e){if(b==Array.prototype||b==Object.prototype)return b;b[d]=e.value;return b};function v(b){b=["object"==typeof globalThis&&globalThis,b,"object"==typeof window&&window,"object"==typeof self&&self,"object"==typeof global&&global];for(var d=0;d<b.length;++d){var e=b[d];if(e&&e.Math==Math)return e}throw Error("Cannot find global object");}var w=v(this);
+function y(b,d){if(d)a:{var e=w;b=b.split(".");for(var h=0;h<b.length-1;h++){var k=b[h];if(!(k in e))break a;e=e[k]}b=b[b.length-1];h=e[b];d=d(h);d!=h&&d!=null&&u(e,b,{configurable:!0,writable:!0,value:d})}}function z(b){function d(h){return b.next(h)}function e(h){return b.throw(h)}return new Promise(function(h,k){function m(n){n.done?h(n.value):Promise.resolve(n.value).then(d,e).then(m,k)}m(b.next())})}y("globalThis",function(b){return b||w});/*
+
+ Copyright The Closure Library Authors.
+ SPDX-License-Identifier: Apache-2.0
+*/
+function A(b,d){function e(){}e.prototype=d.prototype;b.i=d.prototype;b.prototype=new e;b.prototype.constructor=b;b.h=function(h,k,m){for(var n=Array(arguments.length-2),p=2;p<arguments.length;p++)n[p-2]=arguments[p];return d.prototype[k].apply(h,n)}};function B(b,d,e="*"){function h(a){if(typeof a==="string")return F.encode(a).buffer;if(a instanceof ArrayBuffer)return a.slice(0);if(ArrayBuffer.isView(a))return a.buffer.slice(a.byteOffset,a.byteOffset+a.byteLength);throw Error("Invalid data type");}function k(a){a=h(a);var f={type:"send",data:new Uint8Array(a)},g;(g=r)==null||g.postMessage(f,[a])}function m(){if(!r)throw Error("Data port not captured yet.");r.onmessage=a=>{if(a.data.type==="message"){a=new MessageEvent("message",{data:G.decode(a.data.data)});
+let f;(f=c.onmessage)==null||f.call(c,a);c.dispatchEvent(a)}}}function n(){if(!t)throw Error("Control port not captured yet.");t.onmessage=a=>{switch(a.data.type){case "open":l=1;var f=new Event("open"),g;(g=c.onopen)==null||g.call(c,f);c.dispatchEvent(f);q.forEach(H=>{k(H)});q=[];break;case "close":g=a.data;l=3;g=new CloseEvent("close",{code:g.code,reason:g.reason,wasClean:g.wasClean});(f=c.onclose)==null||f.call(c,g);c.dispatchEvent(g);break;case "error":l=3;f=new Event("error");let x;(x=c.onerror)==
+null||x.call(c,f);c.dispatchEvent(f)}}}function p(a){return z(function*(){var f=new MessageChannel;t=f.port1;var g=new MessageChannel;r=g.port1;n();m();window.parent.postMessage({type:"websocket_open",portOrdering:["control","data"],url:b,protocols:a||[],connectionId:I},e,[f.port2,g.port2])}())}var c=Reflect.construct(EventTarget,[],new.target);c.CONNECTING=0;c.OPEN=1;c.CLOSING=2;c.CLOSED=3;c.url=b;c.binaryType="arraybuffer";c.protocol="";c.extensions="";var l=0,t=null,r=null,q=[],F=new TextEncoder,
+G=new TextDecoder;c.onopen=null;c.onmessage=null;c.onclose=null;c.onerror=null;Object.defineProperty(c,"readyState",{get:()=>l,enumerable:!0,configurable:!0});Object.defineProperty(c,"bufferedAmount",{get:()=>{var a=0;q.forEach(f=>{a+=typeof f==="string"?f.length:f.byteLength});return a},enumerable:!0,configurable:!0});var I=function(){var a;return((a=globalThis.crypto)==null?0:a.randomUUID)?globalThis.crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,f=>{var g=Math.random()*
+16|0;return(f==="x"?g:g&3|8).toString(16)})}();c.send=a=>{if(l===1)a instanceof Blob?a.arrayBuffer().then(f=>{k(f)}):k(a);else if(l===0)if(typeof a==="string")q.push(a);else if(a instanceof ArrayBuffer||ArrayBuffer.isView(a))q.push(h(a));else throw Error("Sending Blob is not supported before the connection is open.");else console.debug("WebSocket send called in CLOSING or CLOSED state; ignored.")};c.close=(a=1E3,f="")=>{if(l!==2&&l!==3){l=2;a={type:"close",code:a,reason:f,wasClean:a===1E3};var g;
+(g=t)==null||g.postMessage(a)}};Promise.resolve().then(()=>p(d));return c}A(B,EventTarget);var C=document.currentScript,D=C==null?void 0:C.getAttribute("ws-interception-config");if(!D)throw Error("WebSocket Interceptor: Missing ws-interception-config attribute in the script tag.");var E=JSON.parse(D);if(!E.parentOrigin||typeof E.parentOrigin!=="string")throw Error("WebSocket Interceptor: Invalid parentOrigin in ws-interception-config");
+(function(b){var d=Object.getOwnPropertyDescriptor(window,"WebSocket");if(!d||d.writable||d.configurable)d=Object.assign(function(e,h){try{let k=(new URL(e)).hostname;if(b.proxiedDomains.some(m=>k===m||k.endsWith(`.${m}`)))return new B(e,h,b.parentOrigin)}catch(k){throw window.parent.postMessage({type:"websocket_blocked",url:e,reason:"blocked_invalid_url"},b.parentOrigin),new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");}window.parent.postMessage({type:"websocket_blocked",
+url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");},{CONNECTING:0,OPEN:1,CLOSING:2,CLOSED:3}),Object.defineProperty(window,"WebSocket",{value:d,writable:!1,configurable:!1})})({proxiedDomains:E.proxiedDomains||[],parentOrigin:E.parentOrigin});}).call(this);
+</script><script data-bard-client-injected="true">((function(modelInformation) {
+  const originalFetch = window.fetch;
+  // TODO: b/421908508 - Move these out of the script and match all generative AI model calls.
+  let googleLlmBaseApiUrls = [
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':streamGenerateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predict',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predictLongRunning',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageEditModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageTransformModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predict',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predictLongRunning',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.ttsModelName + ':generateContent',
+  ];
+  modelInformation.deprecatedTextModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+    );
+  });
+  modelInformation.deprecatedImageModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predict',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predictLongRunning',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+  modelInformation.deprecatedGenerateImageModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+  modelInformation.deprecatedImageTransformModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+
+  const pendingFetchResolvers = {};
+  let nextPromiseId = 0;
+
+  function handleStringInput(input, optionsArgument) {
+    const actualUrl = input;
+    const fetchCallArgs = [actualUrl, optionsArgument];
+    const effectiveOptions = optionsArgument || {};
+    const bodyForApiKeyCheck = effectiveOptions.body;
+    const bodyForPostMessage = effectiveOptions.body;
+    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
+  }
+
+  function handleRequestInput(input, optionsArgument) {
+    const actualUrl = input.url;
+    const fetchCallArgs = [input, optionsArgument];
+    const effectiveOptions = { method: input.method, headers: new Headers(input.headers) };
+    let bodyForApiKeyCheck;
+    let bodyForPostMessage;
+
+    if (optionsArgument) {
+      if (optionsArgument.method) effectiveOptions.method = optionsArgument.method;
+      if (optionsArgument.headers) effectiveOptions.headers = new Headers(optionsArgument.headers);
+      if ('body' in optionsArgument) {
+        bodyForApiKeyCheck = optionsArgument.body;
+        bodyForPostMessage = optionsArgument.body;
+      } else {
+        bodyForApiKeyCheck = undefined;
+        bodyForPostMessage = input.body;
+      }
+    } else {
+      bodyForApiKeyCheck = undefined;
+      bodyForPostMessage = input.body;
+    }
+    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
+  }
+
+  window.fetch = function(input, optionsArgument) {
+    let actualUrl;
+    let fetchCallArgs;
+    let effectiveOptions = {};
+    let bodyForApiKeyCheck;
+    let bodyForPostMessage;
+
+    if (typeof input === 'string') {
+      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleStringInput(input, optionsArgument));
+    } else if (input instanceof Request) {
+      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleRequestInput(input, optionsArgument));
+    } else {
+      return originalFetch.apply(window, [input, optionsArgument]);
+    }
+
+    effectiveOptions.method = effectiveOptions.method || 'GET';
+    if (!effectiveOptions.headers) {
+      effectiveOptions.headers = new Headers();
+    }
+
+
+    if (typeof actualUrl === 'string' && googleLlmBaseApiUrls.some((url) => actualUrl.startsWith(url))) {
+      let apiKeyIsNull = true;
+
+      const regex = new RegExp("models/([^:]+)");
+      const modelNameMatch = actualUrl.match(regex);
+      const modelName = modelNameMatch ? modelNameMatch[1] : 'unspecified';
+
+
+      try {
+        const urlObject = new URL(actualUrl);  // Use URL object for robust parsing
+        const apiKeyParam = urlObject.searchParams.get('key');
+        if (apiKeyParam) {
+          apiKeyIsNull = false;
+        }
+      } catch (e) {
+        // Continue checks even if URL parsing fails
+      }
+
+      if (apiKeyIsNull && effectiveOptions.headers) {
+        const h = new Headers(effectiveOptions.headers);
+        const apiKeyHeaderValue = h.get('X-API-Key') || h.get('x-api-key');
+        if (apiKeyHeaderValue) {
+          apiKeyIsNull = false;
+          return originalFetch.apply(window, fetchCallArgs);
+        }
+      }
+
+      if (apiKeyIsNull && effectiveOptions.method && ['POST', 'PUT', 'PATCH'].includes(effectiveOptions.method.toUpperCase()) && typeof bodyForApiKeyCheck === 'string') {
+        try {
+          const bodyData = JSON.parse(bodyForApiKeyCheck);
+          if (bodyData && bodyData.apiKey) {
+            apiKeyIsNull = false;
+            return originalFetch.apply(window, fetchCallArgs);
+          }
+        } catch (e) {
+          // Ignore JSON parsing errors
+        }
+      }
+
+      if(apiKeyIsNull) {
+        const promiseId = nextPromiseId++;
+        const promise = new Promise((resolve) => {
+          pendingFetchResolvers[promiseId] = (resolvedResponse) => {
+            delete pendingFetchResolvers[promiseId];
+            resolve(resolvedResponse);
+          };
+        });
+
+        let serializedBodyForPostMessage;
+        if (typeof bodyForPostMessage === 'string' || bodyForPostMessage == null) {
+            serializedBodyForPostMessage = bodyForPostMessage;
+        } else if (bodyForPostMessage instanceof ReadableStream) {
+            serializedBodyForPostMessage = null;
+        } else {
+            try {
+                serializedBodyForPostMessage = JSON.stringify(bodyForPostMessage);
+            } catch (e) {
+                serializedBodyForPostMessage = null;
+            }
+        }
+
+        const messageOptions = {
+            method: effectiveOptions.method,
+            headers: Object.fromEntries(new Headers(effectiveOptions.headers).entries()),
+            body: serializedBodyForPostMessage
+        };
+
+        window.parent.postMessage({
+          type: 'requestFetch',
+          url: actualUrl,
+          modelName: modelName,
+          options: messageOptions,
+          promiseId: promiseId,
+        }, '*');
+
+        return promise;
+      }
+      return originalFetch.apply(window, fetchCallArgs);
+    }
+    return originalFetch.apply(window, fetchCallArgs);
+  };
+
+  window.addEventListener('message', function(event) {
+    if (event.data && event.data.type === 'resolveFetch') {
+      const { promiseId, response } = event.data;
+      if (pendingFetchResolvers[promiseId]) {
+        try {
+          const reconstructedResponse = new Response(response.body, {
+            status: response.status,
+            statusText: response.statusText,
+            headers: new Headers(response.headers),
+          });
+          pendingFetchResolvers[promiseId](reconstructedResponse);
+        } catch (error) {
+          pendingFetchResolvers[promiseId](new Response(null, { status: 500, statusText: "Interceptor Response Reconstruction Error" }));
+        }
+      }
+    }
+  });
+
+}))({"textModelName":"gemini-3-flash-preview","imageModelName":"imagen-4.0-generate-001","imageEditModelName":"gemini-3.1-flash-image","imageTransformModelName":"gemini-3-pro-image","videoModelName":"veo-2.0-generate-001","ttsModelName":"gemini-2.5-flash-preview-tts","deprecatedTextModelNames":["gemini-2.0-flash","gemini-2.5-flash","gemini-2.5-flash-preview-04-17","gemini-2.5-flash-preview-05-20","gemini-2.5-flash-preview-09-2025"],"deprecatedImageModelNames":["imagen-3.0-generate-001","imagen-3.0-generate-002"],"deprecatedGenerateImageModelNames":["gemini-2.5-flash-image-preview","gemini-2.5-flash-image","gemini-3.1-flash-image-preview"],"deprecatedImageTransformModelNames":["gemini-3-pro-image-preview-11-2025"]})</script><script data-bard-client-injected="true">(function() {
+  const OVERLAY_SELECTOR =
+    'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"]';
+
+  function isVisibleOverlay(element) {
+    if (element.closest('[hidden], [aria-hidden="true"], [inert]')) {
+      return false;
+    }
+    if (window.getComputedStyle(element).visibility === 'hidden') {
+      return false;
+    }
+    for (let cur = element; cur; cur = cur.parentElement) {
+      if (window.getComputedStyle(cur).display === 'none') {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function hasOpenOverlay() {
+    const candidates = document.querySelectorAll(OVERLAY_SELECTOR);
+    for (let i = 0; i < candidates.length; i++) {
+      if (isVisibleOverlay(candidates[i])) {
+        return true;
+      }
+    }
+    try {
+      if (document.querySelector('[popover]:popover-open')) {
+        return true;
+      }
+    } catch (e) {
+      // Ignore engines that do not support :popover-open.
+    }
+    return false;
+  }
+
+  function isNonEmptySearchInput(target) {
+    return (
+      Boolean(target) &&
+      target.tagName === 'INPUT' &&
+      typeof target.type === 'string' &&
+      target.type.toLowerCase() === 'search' &&
+      typeof target.value === 'string' &&
+      target.value.length > 0
+    );
+  }
+
+  function shouldIgnoreEscape(event) {
+    return (
+      event.key !== 'Escape' ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.isComposing ||
+      event.repeat ||
+      event.keyCode === 229 ||
+      isNonEmptySearchInput(event.target)
+    );
+  }
+
+  let shouldIgnoreCaptureState = false;
+
+  window.addEventListener(
+    'keydown',
+    function(event) {
+      if (event.key === 'Escape') {
+        shouldIgnoreCaptureState =
+          hasOpenOverlay() || isNonEmptySearchInput(event.target);
+      }
+    },
+    {capture: true},
+  );
+
+  window.addEventListener('keydown', function(event) {
+    if (
+      shouldIgnoreEscape(event) ||
+      event.defaultPrevented ||
+      shouldIgnoreCaptureState
+    ) {
+      return;
+    }
+    const wasBlockedOnCapture = shouldIgnoreCaptureState;
+    queueMicrotask(function() {
+      if (event.defaultPrevented || wasBlockedOnCapture) {
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({'type': 'escapeKey'}, '*');
+      }
+    });
+  });
+})();</script><script data-bard-client-injected="true">(function() {
+  function normalizeSlug(str) {
+    try {
+      return str
+        .trim()
+        .toLowerCase()
+        .replace(/[^p{L}p{N}s_-]/gu, '')
+        .replace(/s+/g, '-');
+    } catch (e) {
+      return str
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9s_-]/g, '')
+        .replace(/s+/g, '-');
+    }
+  }
+
+  function findTargetElement(hash) {
+    if (!hash || hash === '#') {
+      return null;
+    }
+    const rawId = hash.startsWith('#') ? hash.slice(1) : hash;
+    let decodedId = rawId;
+    try {
+      decodedId = decodeURIComponent(rawId);
+    } catch (e) {
+      // Ignore URI malformed errors.
+    }
+
+    // 1. Direct ID match (raw and decoded).
+    let target = document.getElementById(rawId) || document.getElementById(decodedId);
+    if (target) {
+      return target;
+    }
+
+    // 2. Name attribute match (<a name="...">).
+    try {
+      if (typeof CSS !== 'undefined' && CSS.escape) {
+        target =
+          document.querySelector('[name="' + CSS.escape(rawId) + '"]') ||
+          document.querySelector('[name="' + CSS.escape(decodedId) + '"]');
+      } else {
+        const namedElements = document.getElementsByName(rawId);
+        if (namedElements && namedElements.length > 0) {
+          return namedElements[0];
+        }
+      }
+    } catch (e) {
+      // Ignore querySelector syntax errors.
+    }
+    if (target) {
+      return target;
+    }
+
+    // 3. Match heading text by slug (for Markdown TOCs where headings lack explicit IDs).
+    const targetSlug = normalizeSlug(decodedId);
+    if (targetSlug) {
+      for (const heading of document.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+        if (normalizeSlug(heading.textContent || '') === targetSlug) {
+          return heading;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  document.addEventListener('click', function(event) {
+    const target = event.target;
+    const anchor = target && typeof target.closest === 'function' ? target.closest('a') : null;
+    if (!anchor) {
+      return;
+    }
+
+    const href = anchor.getAttribute('href');
+    if (
+      !href ||
+      href.trim().toLowerCase().startsWith('javascript:') ||
+      anchor.hasAttribute('download')
+    ) {
+      return;
+    }
+
+    // Check if the link is an in-page hash / anchor link.
+    if (href.startsWith('#')) {
+      event.preventDefault();
+      const targetElement = findTargetElement(href);
+      if (targetElement) {
+        targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
+      }
+      return;
+    }
+
+    // Check if the URL has the same origin/pathname but with a hash.
+    try {
+      const url = new URL(anchor.href, window.location.href);
+      if (
+        url.hash &&
+        url.origin === window.location.origin &&
+        url.pathname === window.location.pathname
+      ) {
+        event.preventDefault();
+        const targetElement = findTargetElement(url.hash);
+        if (targetElement) {
+          targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
+        }
+        return;
+      }
+    } catch (e) {
+      // Fall through if URL parsing fails.
+    }
+
+    // For all external or full navigation links, prevent iframe-level navigation
+    // (which breaks in AGSA WebView or sandboxed iframes) and ensure they open
+    // safely in a new tab/window.
+    if (anchor.target !== '_blank') {
+      event.preventDefault();
+      window.open(anchor.href, '_blank', 'noopener,noreferrer');
+    }
+  }, {capture: true});
+})();</script><script data-bard-client-injected="true">(function(){'use strict';function a(){window.parent.postMessage({type:"interaction"},"*")}window.addEventListener("click",a,{capture:!0,passive:!0});window.addEventListener("touchstart",a,{capture:!0,passive:!0});window.addEventListener("keydown",a,{capture:!0,passive:!0});}).call(this);
+</script><script data-bard-client-injected="true">(function() {
+  const originalConsoleLog = console.log;
+  const originalConsoleError = console.error;
+
+    /**
+   * Normalizes an error event or a promise rejection reason into a structured error object.
+   * @param {*} errorEventOrReason The error object or reason.
+   * @return {object} Structured error data { message, name, stack }.
+   */
+  function getErrorObject(errorEventOrReason) {
+    if (errorEventOrReason instanceof Error) {
+      return {
+        message: errorEventOrReason.message,
+        name: errorEventOrReason.name,
+        stack: errorEventOrReason.stack,
+      };
+    }
+    // Fallback for non-Error objects.
+    try {
+      return {
+        message: JSON.stringify(errorEventOrReason),
+        name: 'UnknownErrorType',
+        stack: null,
+      };
+    } catch (e) {
+      return {
+        message: String(errorEventOrReason),
+        name: 'UnknownErrorTypeNonStringifiable',
+        stack: null,
+      };
+    }
+  }
+
+  /**
+   * Converts an array of arguments (from log/error) into a single string.
+   * Handles Error objects specially to include their message and stack.
+   * @param {Array<*>} args - Arguments passed to console methods.
+   * @return {string} A string representation of the arguments.
+   */
+  function stringifyArgs(args) {
+    return args
+      .map((arg) => {
+        if (arg instanceof Error) {
+          const {message, stack} = arg;
+          return `Error: ${message}${stack ? ('\nStack: ' + stack) : ''}`;
+        }
+        if (typeof arg === 'object' && arg !== null) {
+          try {
+            return JSON.stringify(arg);
+          } catch (error) {
+            return '[Circular Object]';
+          }
+        } else {
+          return String(arg);
+        }
+      })
+      .join(' ');
+  }
+
+  console.log = function(...args) {
+    const logString = stringifyArgs(args);
+    window.parent.postMessage({ type: 'log', message: logString }, '*');
+    originalConsoleLog.apply(console, args);
+  };
+
+  console.error = function(...args) {
+    let errorData;
+    if (args.length > 0 && args[0] instanceof Error) {
+      const err = args[0];
+      // If the first arg is an Error, capture its details.
+      errorData = {
+        type: 'error',
+        source: 'CONSOLE_ERROR',
+        ...getErrorObject(err),
+        rawArgsString: stringifyArgs(args.slice(1)),
+        timestamp: new Date().toISOString(),
+      };
+    } else {
+      // If not an Error object, treat all args as a general error message.
+      errorData = {
+        type: 'error',
+        source: 'CONSOLE_ERROR',
+        message: stringifyArgs(args),
+        name: 'ConsoleLoggedError',
+        stack: null,
+        timestamp: new Date().toISOString(),
+      };
+    }
+    window.parent.postMessage(errorData, '*');
+    originalConsoleError.apply(console, args);
+  };
+
+  // Listen for global unhandled synchronous errors.
+  window.addEventListener('error', function(event) {
+    const errorDetails = event.error ? getErrorObject(event.error) : {
+      message: event.message,
+      name: 'GlobalError',
+      stack: null,
+      filename: event.filename,
+      lineno: event.lineno,
+      colno: event.colno,
+    };
+
+    window.parent.postMessage({
+      type: 'error',
+      source: 'global',
+      ...errorDetails,
+      message: errorDetails.message || event.message,
+      timestamp: new Date().toISOString(),
+    }, '*');
+  });
+
+  // Listen for unhandled promise rejections (asynchronous errors).
+  window.addEventListener('unhandledrejection', function(event) {
+    const errorDetails = getErrorObject(event.reason);
+
+    window.parent.postMessage({
+      type: 'error',
+      source: 'unhandledrejection',
+      ...errorDetails,
+      message: errorDetails.message || 'Unhandled Promise Rejection',
+      timestamp: new Date().toISOString(),
+    }, '*');
+  });
+
+})();</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="app-version" content="v1.6">
+  <title>CourtSuite v1.6 | Basketball Coaching Suite</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-alt: #F1F5F9;
+      --ink: #0F172A;
+      --muted: #475569;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --accent: #C2571A;
+      --accent-hover: #9A3412;
+      --accent-soft: #FFF7ED;
+      --stage: #0F172A;
+      --success: #15803D;
+      --success-soft: #F0FDF4;
+      --danger: #B91C1C;
+      --danger-soft: #FEF2F2;
+      --warn: #B45309;
+      --warn-soft: #FFFBEB;
+      --info: #1D4ED8;
+      --info-soft: #EFF6FF;
+      --radius: 8px;
+      --radius-sm: 6px;
+      --ease: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+    .text-sm { font-size: 13px; }
+    .text-base { font-size: 14px; }
+    .text-lg { font-size: 18px; }
+    .text-muted { color: var(--muted); }
+    .fw-600 { font-weight: 600; }
+    .fw-700 { font-weight: 700; }
+
+    /* Top Navigation */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-name {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+      letter-spacing: -0.02em;
+    }
+
+    .version-link {
+      background: transparent;
+      border: none;
+      padding: 2px 4px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      transition: color var(--ease);
+    }
+    .version-link:hover { color: var(--accent); text-decoration: underline; }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .nav-tab {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 7px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background-color var(--ease), color var(--ease), border-color var(--ease);
+    }
+    .nav-tab:hover { background: var(--surface-alt); color: var(--ink); }
+    .nav-tab.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: #FED7AA;
+      font-weight: 600;
+    }
+
+    /* Mobile Bottom Navigation */
+    .mobile-bottom-nav { display: none; }
+
+    @media (max-width: 959px) {
+      body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+      .topbar .nav-tabs { display: none; }
+      .mobile-bottom-nav {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 50;
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+      .mobile-nav-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        min-height: 54px;
+        padding: 6px 2px;
+        background: transparent;
+        border: none;
+        color: var(--muted);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: color var(--ease);
+      }
+      .mobile-nav-btn.active { color: var(--accent); font-weight: 600; }
+      .mobile-nav-btn svg { width: 18px; height: 18px; }
+      .mobile-nav-btn span { font-size: 11px; }
+    }
+
+    /* Main Layout */
+    .main-container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .panel-body { padding: 14px 16px; }
+
+    /* Controls */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color var(--ease), border-color var(--ease), color var(--ease);
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-alt); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-danger {
+      background: var(--danger-soft);
+      border-color: #FECACA;
+      color: var(--danger);
+      font-weight: 600;
+    }
+    .btn-danger:hover:not(:disabled) { background: #FEE2E2; }
+    .btn-danger-solid {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+    .btn-danger-solid:hover:not(:disabled) { background: #991B1B; }
+    .btn-active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #FFFFFF;
+    }
+    .btn-active:hover:not(:disabled) { background: #1E293B; }
+
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 14px;
+      transition: border-color var(--ease);
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .textarea { resize: vertical; min-height: 64px; }
+
+    .field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .section-divider {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 14px 0 6px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Recovery Banner */
+    .recovery-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      border-radius: var(--radius);
+      background: var(--stage);
+      color: #FFFFFF;
+    }
+
+    /* Play Creator */
+    .creator-layout {
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 959px) {
+      .creator-layout { grid-template-columns: 1fr; }
+      .btn { min-height: 38px; }
+    }
+
+    .toolbar-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 12px;
+    }
+
+    .court-stage {
+      background: var(--stage);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #courtSvg {
+      width: 100%;
+      max-height: 540px;
+      height: auto;
+      display: block;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .timeline-bar {
+      margin-top: 12px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .frame-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+    }
+
+    .frame-btn {
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color var(--ease), border-color var(--ease), color var(--ease);
+    }
+    .frame-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .token-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .token-btn {
+      min-width: 34px;
+      height: 34px;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity var(--ease);
+    }
+    .token-btn.offense { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
+    .token-btn.defense { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+    .token-btn:hover { opacity: 0.88; }
+
+    /* Play Library */
+    .library-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .play-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .play-thumb {
+      background: var(--stage);
+      padding: 8px;
+      height: 165px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .play-thumb svg { width: 100%; height: 100%; }
+
+    .play-meta {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    /* Rotation Maker */
+    .rot-scroll {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .rot-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      user-select: none;
+    }
+
+    .rot-table th, .rot-table td {
+      border: 1px solid var(--border);
+      padding: 6px;
+      text-align: center;
+    }
+
+    .rot-table th { background: var(--surface-alt); font-weight: 600; }
+
+    .rot-player-col {
+      text-align: left !important;
+      font-weight: 600;
+      white-space: nowrap;
+      min-width: 145px;
+      position: sticky;
+      left: 0;
+      background: var(--surface);
+      z-index: 2;
+    }
+    .rot-table th.rot-player-col { background: var(--surface-alt); z-index: 3; }
+
+    .rot-cell {
+      min-width: 34px;
+      height: 32px;
+      cursor: pointer;
+      transition: background-color var(--ease);
+    }
+    .rot-cell.on { background: var(--accent); color: #FFFFFF; font-weight: 700; }
+    .rot-cell:hover { opacity: 0.85; }
+
+    .rot-count-ok { background: var(--success-soft); color: var(--success); font-weight: 700; }
+    .rot-count-bad { background: var(--warn-soft); color: var(--warn); font-weight: 700; }
+
+    /* Live Subs */
+    .scoreboard-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 14px;
+    }
+
+    .live-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 768px) {
+      .live-grid { grid-template-columns: 1fr; }
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .player-row:last-child { border-bottom: none; }
+
+    .foul-dots { display: inline-flex; gap: 4px; align-items: center; }
+    .foul-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      cursor: pointer;
+      padding: 0;
+    }
+    .foul-dot.active { background: var(--danger); border-color: var(--danger); }
+
+    /* Practice Planner */
+    .practice-meta-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .practice-seg-grid {
+      display: grid;
+      grid-template-columns: 1fr 220px 200px;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    @media (max-width: 768px) {
+      .practice-meta-grid, .practice-seg-grid { grid-template-columns: 1fr; }
+    }
+
+    .breakdown-bar {
+      display: flex;
+      height: 12px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--surface-alt);
+      margin: 10px 0 14px;
+    }
+
+    .seg-row {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .seg-row:last-child { border-bottom: none; }
+
+    /* Team Hub */
+    .subtab-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .hub-list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .hub-list-row:last-child { border-bottom: none; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .modal-dialog {
+      background: var(--surface);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 680px;
+      max-height: 90dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    @media (max-width: 768px) {
+      .modal-dialog { max-width: 94vw; }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .export-preview-stage {
+      background: #0B1120;
+      border-radius: var(--radius-sm);
+      height: 320px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 10px;
+    }
+
+    .warning-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--danger-soft);
+      border: 1px solid #FECACA;
+      color: var(--danger);
+      font-size: 13px;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 120;
+      background: var(--ink);
+      color: #FFFFFF;
+      padding: 9px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--ease);
+    }
+    #toast.show { opacity: 1; }
+
+    /* Print */
+    #printArea { display: none; }
+    @media print {
+      body > *:not(#printArea) { display: none !important; }
+      #printArea { display: block !important; padding: 16px; color: #000000; background: #FFFFFF; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M3 12h18M12 3v18"></path>
+        </svg>
+      </div>
+      <span class="brand-name" onclick="switchView('creator')">CourtSuite</span>
+      <button type="button" class="version-link" onclick="openVersionModal()" title="Version history and data backup">v1.6</button>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Primary navigation">
+      <button type="button" class="nav-tab active" data-view="creator" onclick="switchView('creator')">Play Creator</button>
+      <button type="button" class="nav-tab" data-view="library" onclick="switchView('library')">Play Library</button>
+      <button type="button" class="nav-tab" data-view="rotations" onclick="switchView('rotations')">Rotations</button>
+      <button type="button" class="nav-tab" data-view="live" onclick="switchView('live')">Live Subs</button>
+      <button type="button" class="nav-tab" data-view="practice" onclick="switchView('practice')">Practice</button>
+      <button type="button" class="nav-tab" data-view="hub" onclick="switchView('hub')">Team Hub</button>
+    </nav>
+
+    <button type="button" class="btn" onclick="downloadAppHTML()" title="Download CourtSuite-v1.6.html">Download v1.6</button>
+  </header>
+
+  <main class="main-container">
+    <!-- ==================== 1. PLAY CREATOR ==================== -->
+    <section id="view-creator">
+      <div id="creatorRecoveryBanner" class="recovery-banner hidden"></div>
+
+      <div class="creator-layout">
+        <!-- Left/Main Court Workspace -->
+        <div>
+          <div class="toolbar-strip" id="toolBar">
+            <button type="button" class="btn btn-active" data-tool="select" onclick="setTool('select')">Select / Move</button>
+            <button type="button" class="btn" data-tool="cut" onclick="setTool('cut')">Cut</button>
+            <button type="button" class="btn" data-tool="pass" onclick="setTool('pass')">Pass</button>
+            <button type="button" class="btn" data-tool="dribble" onclick="setTool('dribble')">Dribble</button>
+            <button type="button" class="btn" data-tool="screen" onclick="setTool('screen')">Screen</button>
+            <button type="button" class="btn" data-tool="shot" onclick="setTool('shot')">Shot</button>
+            <button type="button" class="btn" data-tool="eraser" onclick="setTool('eraser')">Eraser</button>
+            <button type="button" class="btn" onclick="undoAction()">Undo</button>
+            <button type="button" class="btn" onclick="redoAction()">Redo</button>
+            <button type="button" class="btn" onclick="blankCurrentCanvas()">Blank Canvas</button>
+          </div>
+
+          <div class="court-stage">
+            <svg id="courtSvg" viewBox="0 0 500 470" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+
+          <div class="timeline-bar">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <button type="button" class="btn btn-primary" id="playPauseBtn" onclick="togglePlayback()">Play</button>
+                <button type="button" class="btn" id="loopBtn" onclick="toggleLoop()">Loop: Off</button>
+                <select id="speedSelect" class="select" style="width:82px;" onchange="setPlaybackSpeed(this.value)">
+                  <option value="0.5">0.5x</option>
+                  <option value="1" selected="">1x</option>
+                  <option value="1.5">1.5x</option>
+                  <option value="2">2x</option>
+                </select>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn" onclick="addFrame()">+ Add Frame</button>
+                <button type="button" class="btn" onclick="duplicateFrame()">Duplicate</button>
+                <button type="button" class="btn btn-danger" onclick="deleteFrame()">Delete Frame</button>
+              </div>
+            </div>
+
+            <div class="frame-strip" id="frameStrip"></div>
+
+            <div>
+              <label class="field-label" for="frameNoteInput">Frame coaching notes</label>
+              <textarea id="frameNoteInput" class="textarea" placeholder="Add coaching cues for this frame..." oninput="updateFrameNote(this.value)"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Inspector Panel -->
+        <aside class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Play Inspector</h2>
+            <button type="button" class="btn" onclick="createNewBlankPlay()">New Blank Play</button>
+          </div>
+          <div class="panel-body">
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <div>
+                <label class="field-label" for="playTitleInput">Play title</label>
+                <input id="playTitleInput" class="input" type="text" oninput="updatePlayMeta()">
+              </div>
+              <div>
+                <label class="field-label" for="playCategorySelect">Category</label>
+                <select id="playCategorySelect" class="select" onchange="updatePlayMeta()">
+                  <option value="Half Court Offense">Half Court Offense</option>
+                  <option value="BLOB / SLOB">BLOB / SLOB</option>
+                  <option value="Zone Offense">Zone Offense</option>
+                  <option value="Drills">Drills</option>
+                  <option value="Transition">Transition</option>
+                </select>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div>
+                  <label class="field-label" for="courtModeSelect">Court</label>
+                  <select id="courtModeSelect" class="select" onchange="updateCourtSettings()">
+                    <option value="half">Half Court</option>
+                    <option value="full">Full Court</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="courtThemeSelect">Theme</label>
+                  <select id="courtThemeSelect" class="select" onchange="updateCourtSettings()">
+                    <option value="maple">Maple</option>
+                    <option value="slate">Slate</option>
+                    <option value="blueprint">Blueprint</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="field-label" for="courtMarkingsSelect">Markings</label>
+                <select id="courtMarkingsSelect" class="select" onchange="updateCourtSettings()">
+                  <option value="ncaa">NCAA</option>
+                  <option value="nba">NBA</option>
+                  <option value="fiba">FIBA</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="section-divider">Add tokens &amp; presets</div>
+            <div class="token-row" style="margin-bottom:8px;">
+              <button type="button" class="token-btn offense" onclick="addSpecificToken('offense','1')">1</button>
+              <button type="button" class="token-btn offense" onclick="addSpecificToken('offense','2')">2</button>
+              <button type="button" class="token-btn offense" onclick="addSpecificToken('offense','3')">3</button>
+              <button type="button" class="token-btn offense" onclick="addSpecificToken('offense','4')">4</button>
+              <button type="button" class="token-btn offense" onclick="addSpecificToken('offense','5')">5</button>
+              <button type="button" class="token-btn defense" onclick="addSpecificToken('defense','X1')">X1</button>
+              <button type="button" class="token-btn defense" onclick="addSpecificToken('defense','X2')">X2</button>
+              <button type="button" class="token-btn defense" onclick="addSpecificToken('defense','X3')">X3</button>
+              <button type="button" class="token-btn defense" onclick="addSpecificToken('defense','X4')">X4</button>
+              <button type="button" class="token-btn defense" onclick="addSpecificToken('defense','X5')">X5</button>
+              <button type="button" class="token-btn" onclick="addSpecificToken('ball','B')">Ball</button>
+              <button type="button" class="token-btn" onclick="addSpecificToken('cone','Cone')">Cone</button>
+              <button type="button" class="token-btn" onclick="addSpecificToken('coach','C')">C</button>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn" onclick="addPresetTokens('offense5')">+ 5 Offense</button>
+              <button type="button" class="btn" onclick="addPresetTokens('full5v5')">+ 5v5</button>
+            </div>
+
+            <div class="section-divider">Playbook actions</div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <button type="button" class="btn btn-primary" onclick="saveCurrentPlayToLibrary()">Save to Play Library</button>
+              <button type="button" class="btn btn-danger" onclick="openClearPlaybookModal()">Clear Playbook</button>
+            </div>
+
+            <div class="section-divider">Export &amp; share</div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <button type="button" class="btn" onclick="openExportVideoModal()">Export Video (WebM / MP4)</button>
+              <button type="button" class="btn" onclick="exportPlayPNG()">Export PNG</button>
+              <button type="button" class="btn" onclick="copyShareLink()">Copy Share Link</button>
+              <button type="button" class="btn" onclick="printPlaySheet()">Print Play Sheet</button>
+              <button type="button" class="btn" onclick="downloadAppHTML()">Download CourtSuite-v1.6.html</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 2. PLAY LIBRARY ==================== -->
+    <section id="view-library" class="hidden">
+      <div id="libraryRecoveryBanner" class="recovery-banner hidden"></div>
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Play &amp; Drill Library</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input id="libSearch" class="input" style="width:180px;" type="text" placeholder="Search plays..." oninput="renderLibrary()">
+            <select id="libCategoryFilter" class="select" style="width:160px;" onchange="renderLibrary()">
+              <option value="all">All Categories</option>
+              <option value="Half Court Offense">Half Court Offense</option>
+              <option value="BLOB / SLOB">BLOB / SLOB</option>
+              <option value="Zone Offense">Zone Offense</option>
+              <option value="Drills">Drills</option>
+              <option value="Transition">Transition</option>
+            </select>
+            <button type="button" class="btn btn-primary" onclick="createNewBlankPlay(); switchView('creator');">+ New Blank Play</button>
+            <button type="button" class="btn btn-danger" onclick="openClearPlaybookModal()">Clear Playbook</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="libraryGrid" class="library-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. ROTATION MAKER ==================== -->
+    <section id="view-rotations" class="hidden">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Rotation Maker</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <select id="rotFormatSelect" class="select" style="width:155px;" onchange="changeRotationFormat(this.value)">
+              <option value="8">4 x 8 min (32 min)</option>
+              <option value="10">4 x 10 min (40 min)</option>
+              <option value="12">4 x 12 min (48 min)</option>
+            </select>
+            <button type="button" class="btn" onclick="autoEqualMinutes()">Equal Minutes</button>
+            <button type="button" class="btn" onclick="clearRotationGrid()">Clear Grid</button>
+            <button type="button" class="btn btn-primary" onclick="syncRotationToLiveSubs()">Sync to Live Subs</button>
+            <button type="button" class="btn" onclick="printRotationSheet()">Print Sub Sheet</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <p class="text-sm text-muted" style="margin:0 0 10px;">Click or drag across time slots to toggle players on the court. Bottom row validates 5 players on court.</p>
+          <div id="rotationGridWrap" class="rot-scroll"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. LIVE SUBSTITUTION MANAGER ==================== -->
+    <section id="view-live" class="hidden">
+      <div class="scoreboard-strip">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <select id="liveQuarterSelect" class="select" style="width:90px;" onchange="setLiveQuarter(this.value)">
+            <option value="1">Q1</option>
+            <option value="2">Q2</option>
+            <option value="3">Q3</option>
+            <option value="4">Q4</option>
+            <option value="5">OT</option>
+          </select>
+          <span id="liveClockDisplay" class="text-lg fw-700 tabular">08:00</span>
+          <button type="button" class="btn btn-primary" id="liveClockBtn" onclick="toggleLiveClock()">Start Clock</button>
+          <button type="button" class="btn" onclick="resetLiveClock()">Reset</button>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="fw-600">Home</span>
+            <button type="button" class="btn" onclick="adjustScore('home', -1)">-</button>
+            <span id="homeScoreDisplay" class="text-lg fw-700 tabular" style="min-width:28px; text-align:center;">0</span>
+            <button type="button" class="btn" onclick="adjustScore('home', 1)">+1</button>
+            <button type="button" class="btn" onclick="adjustScore('home', 2)">+2</button>
+            <button type="button" class="btn" onclick="adjustScore('home', 3)">+3</button>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="fw-600">Away</span>
+            <button type="button" class="btn" onclick="adjustScore('away', -1)">-</button>
+            <span id="awayScoreDisplay" class="text-lg fw-700 tabular" style="min-width:28px; text-align:center;">0</span>
+            <button type="button" class="btn" onclick="adjustScore('away', 1)">+1</button>
+            <button type="button" class="btn" onclick="adjustScore('away', 2)">+2</button>
+            <button type="button" class="btn" onclick="adjustScore('away', 3)">+3</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="rotationSyncBanner" class="panel" style="padding:12px 16px; margin-bottom:14px; background:var(--accent-soft); border-color:#FED7AA; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;"></div>
+
+      <div class="live-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">On Court (<span id="onCourtCount" class="tabular">5</span>)</h2>
+          </div>
+          <div class="panel-body" id="liveOnCourtList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Bench</h2>
+          </div>
+          <div class="panel-body" id="liveBenchList"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:14px;">
+        <div class="panel-header">
+          <h2 class="panel-title">Substitution Log</h2>
+          <button type="button" class="btn" onclick="clearSubLog()">Clear Log</button>
+        </div>
+        <div class="panel-body" id="liveSubLog"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. PRACTICE PLANNER ==================== -->
+    <section id="view-practice" class="hidden">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Practice Planner</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <select id="practicePlanSelect" class="select" style="width:240px;" onchange="selectPracticePlan(this.value)"></select>
+            <button type="button" class="btn" onclick="createNewPracticePlan()">+ New Plan</button>
+            <button type="button" class="btn btn-primary" onclick="addPracticeSegment()">+ Add Segment</button>
+            <button type="button" class="btn" onclick="printPracticePlan()">Print Practice Plan</button>
+          </div>
+        </div>
+        <div class="panel-body" id="practiceBody"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. TEAM HUB ==================== -->
+    <section id="view-hub" class="hidden">
+      <div class="subtab-bar">
+        <button type="button" class="btn btn-active" data-hubtab="roster" onclick="switchHubTab('roster')">Roster &amp; Attendance</button>
+        <button type="button" class="btn" data-hubtab="calendar" onclick="switchHubTab('calendar')">Calendar</button>
+        <button type="button" class="btn" data-hubtab="tasks" onclick="switchHubTab('tasks')">Tasks &amp; Homework</button>
+        <button type="button" class="btn" data-hubtab="messenger" onclick="switchHubTab('messenger')">Team Messenger</button>
+      </div>
+      <div class="panel">
+        <div class="panel-body" id="hubContent"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Container -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+    <div class="modal-dialog" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="modalTitle" class="panel-title">Modal</h3>
+        <button type="button" class="btn" onclick="closeModal()">Close</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Print Area -->
+  <div id="printArea"></div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
+    <button type="button" class="mobile-nav-btn active" data-view="creator" onclick="switchView('creator')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="12" cy="12" r="3"></circle></svg>
+      <span>Creator</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="library" onclick="switchView('library')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+      <span>Library</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="rotations" onclick="switchView('rotations')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18M9 4v16"></path></svg>
+      <span>Rotations</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="live" onclick="switchView('live')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+      <span>Live</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="practice" onclick="switchView('practice')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><rect x="9" y="3" width="6" height="4" rx="1"></rect></svg>
+      <span>Practice</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="hub" onclick="switchView('hub')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+      <span>Team</span>
+    </button>
+  </nav>
+
+  <script>
+    'use strict';
+
+    /* =========================================================================
+       1. CONSTANTS & SAFE STORAGE WRAPPER
+       ========================================================================= */
+    const APP_VERSION = 'v1.6';
+    const APP_BUILD_DATE = '2026.12.05';
+    const APP_HTML_FILENAME = 'CourtSuite-v1.6.html';
+    const STORAGE_KEY = 'courtsuite_state_v1';
+    const RECOVERY_VAULT_KEY = 'courtsuite_recovery_vault_v1';
+
+    let CLEAN_HTML_SNAPSHOT = '';
+
+    const StorageSafe = (() => {
+      const mem = new Map();
+      let hasLS = false;
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const testKey = '__cs_test__';
+          window.localStorage.setItem(testKey, '1');
+          window.localStorage.removeItem(testKey);
+          hasLS = true;
+        }
+      } catch (e) {
+        hasLS = false;
+      }
+      return {
+        getItem(key) {
+          try {
+            if (hasLS) return window.localStorage.getItem(key);
+          } catch (e) {}
+          return mem.has(key) ? mem.get(key) : null;
+        },
+        setItem(key, val) {
+          mem.set(key, String(val));
+          try {
+            if (hasLS) window.localStorage.setItem(key, String(val));
+          } catch (e) {}
+        },
+        removeItem(key) {
+          mem.delete(key);
+          try {
+            if (hasLS) window.localStorage.removeItem(key);
+          } catch (e) {}
+        }
+      };
+    })();
+
+    /* =========================================================================
+       2. DEFAULT DATA & STRICT STATE SANITIZER
+       ========================================================================= */
+    function makeDefaultTokens() {
+      return [
+        { id: 'o1', type: 'offense', label: '1', x: 250, y: 345 },
+        { id: 'o2', type: 'offense', label: '2', x: 78, y: 175 },
+        { id: 'o3', type: 'offense', label: '3', x: 422, y: 175 },
+        { id: 'o4', type: 'offense', label: '4', x: 185, y: 245 },
+        { id: 'o5', type: 'offense', label: '5', x: 315, y: 245 },
+        { id: 'd1', type: 'defense', label: 'X1', x: 250, y: 310 },
+        { id: 'd2', type: 'defense', label: 'X2', x: 115, y: 180 },
+        { id: 'd3', type: 'defense', label: 'X3', x: 385, y: 180 },
+        { id: 'd4', type: 'defense', label: 'X4', x: 195, y: 215 },
+        { id: 'd5', type: 'defense', label: 'X5', x: 305, y: 215 },
+        { id: 'b1', type: 'ball', label: 'B', x: 268, y: 335 }
+      ];
+    }
+
+    function createDefaultPlays() {
+      return [
+        {
+          id: 'play-horns-flare',
+          title: 'Horns Flare',
+          category: 'Half Court Offense',
+          courtMode: 'half',
+          theme: 'maple',
+          markings: 'ncaa',
+          frames: [
+            {
+              note: '1 initiates at the top of the key with 4 and 5 at the elbows. 5 sets a ball screen while 4 prepares to flare.',
+              tokens: makeDefaultTokens(),
+              actions: [
+                { id: 'a1', type: 'pass', x1: 250, y1: 345, x2: 315, y2: 245 },
+                { id: 'a2', type: 'screen', x1: 185, y1: 245, x2: 235, y2: 285 }
+              ]
+            },
+            {
+              note: '1 passes to 5 at the right elbow and receives a flare screen from 4 toward the left wing.',
+              tokens: [
+                { id: 'o1', type: 'offense', label: '1', x: 145, y: 285 },
+                { id: 'o2', type: 'offense', label: '2', x: 65, y: 120 },
+                { id: 'o3', type: 'offense', label: '3', x: 435, y: 120 },
+                { id: 'o4', type: 'offense', label: '4', x: 230, y: 255 },
+                { id: 'o5', type: 'offense', label: '5', x: 315, y: 245 },
+                { id: 'd1', type: 'defense', label: 'X1', x: 205, y: 295 },
+                { id: 'd2', type: 'defense', label: 'X2', x: 105, y: 135 },
+                { id: 'd3', type: 'defense', label: 'X3', x: 395, y: 135 },
+                { id: 'd4', type: 'defense', label: 'X4', x: 220, y: 220 },
+                { id: 'd5', type: 'defense', label: 'X5', x: 305, y: 210 },
+                { id: 'b1', type: 'ball', label: 'B', x: 332, y: 238 }
+              ],
+              actions: [
+                { id: 'a3', type: 'pass', x1: 315, y1: 245, x2: 145, y2: 285 },
+                { id: 'a4', type: 'cut', x1: 230, y1: 255, x2: 250, y2: 135 }
+              ]
+            },
+            {
+              note: '5 skips the ball to 1 on the left wing for the open three, while 4 slips to the rim.',
+              tokens: [
+                { id: 'o1', type: 'offense', label: '1', x: 135, y: 280 },
+                { id: 'o2', type: 'offense', label: '2', x: 65, y: 115 },
+                { id: 'o3', type: 'offense', label: '3', x: 435, y: 115 },
+                { id: 'o4', type: 'offense', label: '4', x: 250, y: 140 },
+                { id: 'o5', type: 'offense', label: '5', x: 315, y: 235 },
+                { id: 'd1', type: 'defense', label: 'X1', x: 180, y: 270 },
+                { id: 'd2', type: 'defense', label: 'X2', x: 105, y: 130 },
+                { id: 'd3', type: 'defense', label: 'X3', x: 395, y: 130 },
+                { id: 'd4', type: 'defense', label: 'X4', x: 255, y: 170 },
+                { id: 'd5', type: 'defense', label: 'X5', x: 300, y: 205 },
+                { id: 'b1', type: 'ball', label: 'B', x: 150, y: 270 }
+              ],
+              actions: [
+                { id: 'a5', type: 'shot', x1: 135, y1: 280, x2: 250, y2: 65 }
+              ]
+            },
+            {
+              note: 'If X1 closes out hard, 1 dumps inside to 4 sealing on the block.',
+              tokens: [
+                { id: 'o1', type: 'offense', label: '1', x: 135, y: 280 },
+                { id: 'o2', type: 'offense', label: '2', x: 65, y: 115 },
+                { id: 'o3', type: 'offense', label: '3', x: 435, y: 115 },
+                { id: 'o4', type: 'offense', label: '4', x: 245, y: 115 },
+                { id: 'o5', type: 'offense', label: '5', x: 325, y: 225 },
+                { id: 'd1', type: 'defense', label: 'X1', x: 155, y: 255 },
+                { id: 'd2', type: 'defense', label: 'X2', x: 105, y: 130 },
+                { id: 'd3', type: 'defense', label: 'X3', x: 395, y: 130 },
+                { id: 'd4', type: 'defense', label: 'X4', x: 260, y: 140 },
+                { id: 'd5', type: 'defense', label: 'X5', x: 300, y: 195 },
+                { id: 'b1', type: 'ball', label: 'B', x: 260, y: 112 }
+              ],
+              actions: [
+                { id: 'a6', type: 'shot', x1: 245, y1: 115, x2: 250, y2: 65 }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'play-spain-pnr',
+          title: 'Spain Pick & Roll',
+          category: 'Half Court Offense',
+          courtMode: 'half',
+          theme: 'maple',
+          markings: 'ncaa',
+          frames: [
+            {
+              note: '5 sets a high ball screen for 1 while 2 waits in the paint to back-screen X5.',
+              tokens: makeDefaultTokens(),
+              actions: [
+                { id: 'sp1', type: 'dribble', x1: 250, y1: 345, x2: 330, y2: 265 },
+                { id: 'sp2', type: 'screen', x1: 78, y1: 175, x2: 265, y2: 205 }
+              ]
+            },
+            {
+              note: '5 rolls to the rim off 2s back screen; 2 pops to the top of the key for three.',
+              tokens: makeDefaultTokens().map(t => t.id === 'o5' ? { ...t, x: 250, y: 120 } : t.id === 'o2' ? { ...t, x: 250, y: 280 } : t),
+              actions: [{ id: 'sp3', type: 'pass', x1: 330, y1: 265, x2: 250, y2: 120 }]
+            }
+          ]
+        },
+        {
+          id: 'play-5out-motion',
+          title: '5-Out Motion',
+          category: 'Half Court Offense',
+          courtMode: 'half',
+          theme: 'slate',
+          markings: 'ncaa',
+          frames: [
+            {
+              note: 'Pass and cut spacing with all 5 players outside the arc.',
+              tokens: [
+                { id: 'o1', type: 'offense', label: '1', x: 250, y: 340 },
+                { id: 'o2', type: 'offense', label: '2', x: 95, y: 245 },
+                { id: 'o3', type: 'offense', label: '3', x: 405, y: 245 },
+                { id: 'o4', type: 'offense', label: '4', x: 60, y: 105 },
+                { id: 'o5', type: 'offense', label: '5', x: 440, y: 105 },
+                { id: 'b1', type: 'ball', label: 'B', x: 268, y: 335 }
+              ],
+              actions: [
+                { id: 'm1', type: 'pass', x1: 250, y1: 340, x2: 405, y2: 245 },
+                { id: 'm2', type: 'cut', x1: 250, y1: 340, x2: 250, y2: 120 }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'play-blobs-box',
+          title: 'BLOBS Box Lob',
+          category: 'BLOB / SLOB',
+          courtMode: 'half',
+          theme: 'maple',
+          markings: 'ncaa',
+          frames: [
+            {
+              note: 'Box alignment under the basket. 4 sets a cross screen for 5 lobbing to the rim.',
+              tokens: [
+                { id: 'o1', type: 'offense', label: '1', x: 185, y: 32 },
+                { id: 'o2', type: 'offense', label: '2', x: 185, y: 145 },
+                { id: 'o3', type: 'offense', label: '3', x: 315, y: 145 },
+                { id: 'o4', type: 'offense', label: '4', x: 185, y: 225 },
+                { id: 'o5', type: 'offense', label: '5', x: 315, y: 225 },
+                { id: 'b1', type: 'ball', label: 'B', x: 202, y: 32 }
+              ],
+              actions: [
+                { id: 'bl1', type: 'screen', x1: 185, y1: 225, x2: 280, y2: 215 },
+                { id: 'bl2', type: 'cut', x1: 315, y1: 225, x2: 255, y2: 95 },
+                { id: 'bl3', type: 'pass', x1: 185, y1: 32, x2: 255, y2: 95 }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'play-zone-overload',
+          title: '2-3 Zone Overload',
+          category: 'Zone Offense',
+          courtMode: 'half',
+          theme: 'blueprint',
+          markings: 'ncaa',
+          frames: [
+            {
+              note: 'Overload the right side against a 2-3 zone with 4 flashing to the high post.',
+              tokens: makeDefaultTokens(),
+              actions: [
+                { id: 'z1', type: 'pass', x1: 250, y1: 345, x2: 422, y2: 175 },
+                { id: 'z2', type: 'cut', x1: 185, y1: 245, x2: 250, y2: 195 }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'play-3man-weave',
+          title: '3-Man Weave Drill',
+          category: 'Drills',
+          courtMode: 'full',
+          theme: 'maple',
+          markings: 'ncaa',
+          frames: [
+            {
+              note: 'Full-court passing and sprinting behind the receiver.',
+              tokens: [
+                { id: 'o1', type: 'offense', label: '1', x: 110, y: 250 },
+                { id: 'o2', type: 'offense', label: '2', x: 110, y: 110 },
+                { id: 'o3', type: 'offense', label: '3', x: 110, y: 390 },
+                { id: 'b1', type: 'ball', label: 'B', x: 130, y: 250 }
+              ],
+              actions: [
+                { id: 'w1', type: 'pass', x1: 110, y1: 250, x2: 240, y2: 110 },
+                { id: 'w2', type: 'cut', x1: 110, y1: 250, x2: 260, y2: 85 }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'play-shell-drill',
+          title: 'Shell Defense Drill',
+          category: 'Drills',
+          courtMode: 'half',
+          theme: 'slate',
+          markings: 'ncaa',
+          frames: [
+            {
+              note: '4-on-4 defensive positioning: ball, deny, help-side gap.',
+              tokens: makeDefaultTokens().filter(t => t.label !== '5' && t.label !== 'X5'),
+              actions: [{ id: 'sh1', type: 'pass', x1: 250, y1: 345, x2: 78, y2: 175 }]
+            }
+          ]
+        },
+        {
+          id: 'play-secondary-break',
+          title: 'Secondary Break',
+          category: 'Transition',
+          courtMode: 'full',
+          theme: 'maple',
+          markings: 'ncaa',
+          frames: [
+            {
+              note: 'Early drag screen by trailing 5 with wings sprinting to corners.',
+              tokens: [
+                { id: 'o1', type: 'offense', label: '1', x: 470, y: 250 },
+                { id: 'o2', type: 'offense', label: '2', x: 640, y: 80 },
+                { id: 'o3', type: 'offense', label: '3', x: 640, y: 420 },
+                { id: 'o4', type: 'offense', label: '4', x: 760, y: 250 },
+                { id: 'o5', type: 'offense', label: '5', x: 350, y: 280 },
+                { id: 'b1', type: 'ball', label: 'B', x: 490, y: 250 }
+              ],
+              actions: [
+                { id: 'sb1', type: 'dribble', x1: 470, y1: 250, x2: 660, y2: 210 },
+                { id: 'sb2', type: 'screen', x1: 350, y1: 280, x2: 560, y2: 240 }
+              ]
+            }
+          ]
+        }
+      ];
+    }
+
+    function createDefaultRoster() {
+      return [
+        { id: 'p1', name: 'Marcus Cole', number: '1', pos: 'PG', notes: 'Primary ball handler' },
+        { id: 'p2', name: 'Devon Brooks', number: '4', pos: 'SG', notes: 'Spot-up shooter' },
+        { id: 'p3', name: 'Jalen Carter', number: '11', pos: 'SF', notes: 'Wing defender' },
+        { id: 'p4', name: 'Toby Alvarez', number: '23', pos: 'PF', notes: 'Stretch four' },
+        { id: 'p5', name: 'Noah Bennett', number: '34', pos: 'C', notes: 'Rim protector' },
+        { id: 'p6', name: 'Eliot Park', number: '2', pos: 'PG', notes: 'Bench spark' },
+        { id: 'p7', name: 'Samir Patel', number: '10', pos: 'SG', notes: 'High energy guard' },
+        { id: 'p8', name: 'Caleb Ortiz', number: '15', pos: 'SF', notes: 'Slasher' },
+        { id: 'p9', name: 'Owen Grant', number: '21', pos: 'PF', notes: 'Rebounder' },
+        { id: 'p10', name: 'Lucas Reid', number: '44', pos: 'C', notes: 'Post passer' }
+      ];
+    }
+
+    function createDefaultRotation(roster) {
+      const grid = {};
+      roster.forEach((p, idx) => {
+        grid[p.id] = Array.from({ length: 16 }, (_, slot) => (idx < 5 ? slot % 2 === 0 : slot % 2 === 1));
+      });
+      return { id: 'rot-default', name: 'Game Rotation', quarterMinutes: 8, slotsPerQuarter: 4, grid };
+    }
+
+    function createDefaultPractices() {
+      return [
+        {
+          id: 'prac-1',
+          title: 'Game Prep: Half-Court Execution',
+          date: '2026-12-06',
+          startTime: '15:30',
+          location: 'Main Gym',
+          segments: [
+            { id: 's1', name: 'Dynamic Warmup & Ball Handling', category: 'Warmup', minutes: 10, playId: '', videoUrl: '', notes: 'Two-ball stationary and full-court layups.' },
+            { id: 's2', name: '3-Man Weave Transition', category: 'Skill', minutes: 12, playId: 'play-3man-weave', videoUrl: '', notes: 'Crisp chest passes, no ball hits the floor.' },
+            { id: 's3', name: 'Horns Flare & Spain PnR Walkthrough', category: 'Offense', minutes: 20, playId: 'play-horns-flare', videoUrl: '', notes: '5v0 into 5v5 live reads.' },
+            { id: 's4', name: 'Shell Defense Breakdown', category: 'Defense', minutes: 18, playId: 'play-shell-drill', videoUrl: '', notes: 'Jump to the ball, talk on every pass.' },
+            { id: 's5', name: 'Situational Scrimmage (BLOBS)', category: 'Scrimmage', minutes: 20, playId: 'play-blobs-box', videoUrl: '', notes: 'Down 2 with 45 seconds left.' },
+            { id: 's6', name: 'Free Throws & Conditioning', category: 'Conditioning', minutes: 10, playId: '', videoUrl: '', notes: 'Make 2 in a row under fatigue.' }
+          ]
+        },
+        {
+          id: 'prac-2',
+          title: 'Skill & Transition Fundamentals',
+          date: '2026-12-08',
+          startTime: '16:00',
+          location: 'Aux Gym',
+          segments: [
+            { id: 's7', name: 'Form Shooting & Footwork', category: 'Warmup', minutes: 15, playId: '', videoUrl: '', notes: '1-2 step and hop shooting.' },
+            { id: 's8', name: 'Secondary Break Reads', category: 'Offense', minutes: 20, playId: 'play-secondary-break', videoUrl: '', notes: 'Sprint lanes and drag screen timing.' },
+            { id: 's9', name: '5-Out Motion Live', category: 'Scrimmage', minutes: 25, playId: 'play-5out-motion', videoUrl: '', notes: 'No dribbles allowed on first 2 passes.' }
+          ]
+        }
+      ];
+    }
+
+    function createDefaultEvents() {
+      return [
+        { id: 'ev1', title: 'Varsity Practice', type: 'Practice', date: '2026-12-06', time: '15:30', location: 'Main Gym', rsvp: 'Going' },
+        { id: 'ev2', title: 'Home Game vs Westside', type: 'Game', date: '2026-12-08', time: '19:00', location: 'Main Gym', rsvp: 'Going' },
+        { id: 'ev3', title: 'Film Review Session', type: 'Film', date: '2026-12-09', time: '15:00', location: 'Room 204', rsvp: 'Maybe' }
+      ];
+    }
+
+    function createDefaultTasks() {
+      return [
+        { id: 't1', title: 'Review Horns Flare reads', assignee: 'Marcus Cole', playId: 'play-horns-flare', due: '2026-12-06', done: false },
+        { id: 't2', title: 'Study 2-3 Zone Overload spacing', assignee: 'All Guards', playId: 'play-zone-overload', due: '2026-12-07', done: true }
+      ];
+    }
+
+    function createDefaultMessages() {
+      return [
+        { id: 'm1', channel: '#general', author: 'Coach', text: 'Practice starts at 3:30 PM sharp tomorrow. Review Horns Flare before arriving.', playId: 'play-horns-flare', pinned: true, time: '10:15 AM' },
+        { id: 'm2', channel: '#coaches', author: 'Assistant Coach', text: 'Updated the rotation grid for Friday night.', playId: '', pinned: false, time: '11:40 AM' },
+        { id: 'm3', channel: '#varsity', author: 'Marcus Cole', text: 'Got it Coach, ready to roll.', playId: '', pinned: false, time: '12:05 PM' }
+      ];
+    }
+
+    function createDefaultState() {
+      const plays = createDefaultPlays();
+      const roster = createDefaultRoster();
+      const rot = createDefaultRotation(roster);
+      const practices = createDefaultPractices();
+      const events = createDefaultEvents();
+      const attendance = {};
+      events.forEach(ev => {
+        attendance[ev.id] = {};
+        roster.forEach(p => { attendance[ev.id][p.id] = 'Present'; });
+      });
+      const liveSeconds = {};
+      const liveFouls = {};
+      roster.forEach(p => { liveSeconds[p.id] = 0; liveFouls[p.id] = 0; });
+
+      return {
+        plays,
+        activePlayId: plays[0].id,
+        roster,
+        rotations: [rot],
+        activeRotationId: rot.id,
+        practices,
+        activePracticeId: practices[0].id,
+        events,
+        tasks: createDefaultTasks(),
+        messages: createDefaultMessages(),
+        attendance,
+        liveGame: {
+          quarter: 1,
+          clockSeconds: 480,
+          running: false,
+          homeScore: 0,
+          awayScore: 0,
+          onCourtIds: roster.slice(0, 5).map(p => p.id),
+          secondsPlayed: liveSeconds,
+          fouls: liveFouls,
+          subLog: []
+        }
+      };
+    }
+
+    function sanitizeState(raw) {
+      const def = createDefaultState();
+      if (!raw || typeof raw !== 'object') return def;
+
+      const s = { ...def };
+      if (Array.isArray(raw.plays)) {
+        s.plays = raw.plays.filter(p => p && typeof p === 'object' && Array.isArray(p.frames) && p.frames.length > 0).map(p => ({
+          id: String(p.id || ('play-' + Date.now() + Math.random())),
+          title: String(p.title || 'Untitled Play'),
+          category: String(p.category || 'Half Court Offense'),
+          courtMode: p.courtMode === 'full' ? 'full' : 'half',
+          theme: ['maple', 'slate', 'blueprint'].includes(p.theme) ? p.theme : 'maple',
+          markings: ['ncaa', 'nba', 'fiba'].includes(p.markings) ? p.markings : 'ncaa',
+          frames: p.frames.map(f => ({
+            note: String((f && f.note) || ''),
+            tokens: Array.isArray(f && f.tokens) ? f.tokens : [],
+            actions: Array.isArray(f && f.actions) ? f.actions : []
+          }))
+        }));
+      }
+      s.activePlayId = typeof raw.activePlayId === 'string' ? raw.activePlayId : (s.plays[0] ? s.plays[0].id : null);
+
+      if (Array.isArray(raw.roster) && raw.roster.length > 0) {
+        s.roster = raw.roster.filter(p => p && p.id && p.name).map(p => ({
+          id: String(p.id),
+          name: String(p.name),
+          number: String(p.number || '0'),
+          pos: String(p.pos || 'G'),
+          notes: String(p.notes || '')
+        }));
+      }
+
+      if (Array.isArray(raw.rotations) && raw.rotations.length > 0) {
+        s.rotations = raw.rotations.map(r => {
+          const grid = (r && typeof r.grid === 'object' && r.grid) ? { ...r.grid } : {};
+          s.roster.forEach(p => {
+            if (!Array.isArray(grid[p.id]) || grid[p.id].length !== 16) {
+              grid[p.id] = Array(16).fill(false);
+            }
+          });
+          return {
+            id: String((r && r.id) || 'rot-default'),
+            name: String((r && r.name) || 'Game Rotation'),
+            quarterMinutes: [8, 10, 12].includes(Number(r && r.quarterMinutes)) ? Number(r.quarterMinutes) : 8,
+            slotsPerQuarter: 4,
+            grid
+          };
+        });
+      } else {
+        s.rotations = [createDefaultRotation(s.roster)];
+      }
+      s.activeRotationId = s.rotations.some(r => r.id === raw.activeRotationId) ? raw.activeRotationId : s.rotations[0].id;
+
+      if (Array.isArray(raw.practices) && raw.practices.length > 0) {
+        s.practices = raw.practices.filter(pr => pr && pr.id).map(pr => ({
+          id: String(pr.id),
+          title: String(pr.title || 'Practice Plan'),
+          date: String(pr.date || '2026-12-06'),
+          startTime: String(pr.startTime || '15:30'),
+          location: String(pr.location || 'Main Gym'),
+          segments: Array.isArray(pr.segments) ? pr.segments : []
+        }));
+      }
+      s.activePracticeId = s.practices.some(p => p.id === raw.activePracticeId) ? raw.activePracticeId : s.practices[0].id;
+
+      if (Array.isArray(raw.events)) s.events = raw.events;
+      if (Array.isArray(raw.tasks)) s.tasks = raw.tasks;
+      if (Array.isArray(raw.messages)) s.messages = raw.messages;
+      if (raw.attendance && typeof raw.attendance === 'object') s.attendance = raw.attendance;
+
+      if (raw.liveGame && typeof raw.liveGame === 'object') {
+        const lg = raw.liveGame;
+        const validIds = new Set(s.roster.map(p => p.id));
+        let onCourt = Array.isArray(lg.onCourtIds) ? lg.onCourtIds.filter(id => validIds.has(id)) : [];
+        if (onCourt.length === 0) onCourt = s.roster.slice(0, 5).map(p => p.id);
+        const secondsPlayed = {};
+        const fouls = {};
+        s.roster.forEach(p => {
+          secondsPlayed[p.id] = Number((lg.secondsPlayed && lg.secondsPlayed[p.id]) || 0);
+          fouls[p.id] = Number((lg.fouls && lg.fouls[p.id]) || 0);
+        });
+        s.liveGame = {
+          quarter: Number(lg.quarter || 1),
+          clockSeconds: Number.isFinite(Number(lg.clockSeconds)) ? Number(lg.clockSeconds) : 480,
+          running: false,
+          homeScore: Number(lg.homeScore || 0),
+          awayScore: Number(lg.awayScore || 0),
+          onCourtIds: onCourt,
+          secondsPlayed,
+          fouls,
+          subLog: Array.isArray(lg.subLog) ? lg.subLog : []
+        };
+      }
+
+      return s;
+    }
+
+    /* =========================================================================
+       3. GLOBAL RUNTIME STATE
+       ========================================================================= */
+    let appState = createDefaultState();
+    let currentPlay = null;
+    let currentFrameIdx = 0;
+    let activeTool = 'select';
+    let undoStack = [];
+    let redoStack = [];
+    let isPlaying = false;
+    let isLooping = false;
+    let playbackSpeed = 1;
+    let playbackRaf = null;
+    let playbackStartTs = 0;
+    let activeHubTab = 'roster';
+    let activeChannel = '#general';
+    let selectedAttendanceEventId = null;
+    let liveTimerInterval = null;
+    let rotDragging = false;
+    let rotDragTargetVal = true;
+
+    // Export modal state
+    let exportFramingMode = 'native';
+    let exportPreviewPlaying = false;
+    let exportPreviewRaf = null;
+    let exportPreviewStart = 0;
+
+    // Library preview modal state
+    let libPreviewRaf = null;
+
+    function saveState() {
+      StorageSafe.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+
+    function loadState() {
+      try {
+        const raw = StorageSafe.getItem(STORAGE_KEY);
+        if (raw) {
+          appState = sanitizeState(JSON.parse(raw));
+        } else {
+          appState = createDefaultState();
+        }
+      } catch (e) {
+        appState = createDefaultState();
+      }
+    }
+
+    function resetToCleanDefaults() {
+      appState = createDefaultState();
+      saveState();
+      loadPlayIntoEditor(appState.plays[0]);
+      renderRecoveryBanners();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function slugify(str) {
+      return String(str || 'play')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'play';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* =========================================================================
+       4. NAVIGATION & MODALS
+       ========================================================================= */
+    function switchView(viewName) {
+      stopPlayback();
+      ['creator', 'library', 'rotations', 'live', 'practice', 'hub'].forEach(v => {
+        const sec = document.getElementById('view-' + v);
+        if (sec) sec.classList.toggle('hidden', v !== viewName);
+      });
+      document.querySelectorAll('.nav-tab, .mobile-nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === viewName);
+      });
+      if (viewName === 'library') renderLibrary();
+      if (viewName === 'rotations') renderRotationMaker();
+      if (viewName === 'live') renderLiveSubs();
+      if (viewName === 'practice') renderPracticePlanner();
+      if (viewName === 'hub') renderTeamHub();
+    }
+
+    function openModal(title, html) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      stopExportPreview();
+      if (libPreviewRaf) { cancelAnimationFrame(libPreviewRaf); libPreviewRaf = null; }
+      document.getElementById('modalBackdrop').classList.add('hidden');
+      document.getElementById('modalBody').innerHTML = '';
+    }
+
+    /* =========================================================================
+       5. VERSIONING, BACKUP & 4-LAYER CLEAR PLAYBOOK SAFEGUARDS
+       ========================================================================= */
+    function getRecoveryVault() {
+      try {
+        const raw = StorageSafe.getItem(RECOVERY_VAULT_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.plays) && parsed.plays.length > 0) return parsed;
+        return null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveRecoveryVault() {
+      const snapshot = {
+        timestamp: new Date().toISOString(),
+        playCount: appState.plays.length,
+        activePlayId: currentPlay ? currentPlay.id : null,
+        plays: JSON.parse(JSON.stringify(appState.plays)),
+        dismissed: false
+      };
+      StorageSafe.setItem(RECOVERY_VAULT_KEY, JSON.stringify(snapshot));
+    }
+
+    function dismissRecoveryBanner() {
+      const vault = getRecoveryVault();
+      if (vault) {
+        vault.dismissed = true;
+        StorageSafe.setItem(RECOVERY_VAULT_KEY, JSON.stringify(vault));
+      }
+      renderRecoveryBanners();
+    }
+
+    function restoreFromRecoveryVault() {
+      const vault = getRecoveryVault();
+      if (!vault || !vault.plays || !vault.plays.length) {
+        showToast('No Recovery Vault snapshot found.');
+        return;
+      }
+      appState.plays = JSON.parse(JSON.stringify(vault.plays));
+      saveState();
+      StorageSafe.removeItem(RECOVERY_VAULT_KEY);
+      const target = appState.plays.find(p => p.id === vault.activePlayId) || appState.plays[0];
+      if (target) loadPlayIntoEditor(target);
+      renderRecoveryBanners();
+      if (!document.getElementById('view-library').classList.contains('hidden')) renderLibrary();
+      showToast('Restored ' + appState.plays.length + ' plays from Recovery Vault.');
+    }
+
+    function renderRecoveryBanners() {
+      const vault = getRecoveryVault();
+      const show = Boolean(vault && !vault.dismissed && appState.plays.length === 0);
+      const playWord = vault && vault.playCount === 1 ? 'play' : 'plays';
+      const html = show ? `
+        <div class="text-sm">
+          <strong>Playbook cleared</strong> (${vault.playCount} ${playWord} saved in Recovery Vault)
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button type="button" class="btn btn-primary" onclick="restoreFromRecoveryVault()">Restore ${vault.playCount} ${vault.playCount === 1 ? 'Play' : 'Plays'}</button>
+          <button type="button" class="btn" style="background:transparent; color:#CBD5E1; border-color:#475569;" onclick="dismissRecoveryBanner()">Dismiss</button>
+        </div>
+      ` : '';
+      ['creatorRecoveryBanner', 'libraryRecoveryBanner'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = html;
+        el.classList.toggle('hidden', !show);
+      });
+    }
+
+    function openClearPlaybookModal() {
+      const count = appState.plays.length;
+      if (count === 0) {
+        loadPlayIntoEditor(createEmptyBlankPlay());
+        switchView('creator');
+        showToast('Playbook is already empty. Started a blank canvas.');
+        return;
+      }
+      const playWord = count === 1 ? 'play' : 'plays';
+      openModal('Clear Playbook', `
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div class="warning-box">
+            <strong>Confirm Playbook Clear:</strong> You are about to remove <strong>${count} ${playWord}</strong> from your active Playbook and open a blank canvas.
+            A safety snapshot will also be saved in your in-app Recovery Vault.
+          </div>
+
+          <label style="display:flex; align-items:flex-start; gap:8px; font-size:13px; cursor:pointer; padding:10px 12px; background:var(--surface-alt); border-radius:6px; border:1px solid var(--border);">
+            <input id="clearAutoBackupCheck" type="checkbox" checked style="margin-top:3px;" />
+            <span>Auto-download JSON backup (<code>CourtSuite-playbook-backup-${APP_VERSION}.json</code>) before clearing</span>
+          </label>
+
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn" onclick="downloadModalSafetyBackup()">Download Backup Now</button>
+            <span id="modalBackupStatus" class="text-sm fw-600" style="color:var(--success);"></span>
+          </div>
+
+          <div>
+            <label class="field-label" for="clearConfirmInput">Type CLEAR (exact case) to confirm</label>
+            <input id="clearConfirmInput" class="input" type="text" placeholder="CLEAR" autocomplete="off" oninput="onClearConfirmInput()" />
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+            <button id="clearConfirmBtn" type="button" class="btn btn-danger-solid" disabled onclick="confirmClearPlaybook()">Clear All Plays (${count})</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function downloadModalSafetyBackup() {
+      exportPlaybookBackupJSON();
+      const status = document.getElementById('modalBackupStatus');
+      if (status) status.textContent = 'Backup downloaded.';
+    }
+
+    function onClearConfirmInput() {
+      const input = document.getElementById('clearConfirmInput');
+      const btn = document.getElementById('clearConfirmBtn');
+      if (!input || !btn) return;
+      btn.disabled = input.value !== 'CLEAR';
+    }
+
+    function confirmClearPlaybook() {
+      const input = document.getElementById('clearConfirmInput');
+      if (!input || input.value !== 'CLEAR') return;
+      const autoCheck = document.getElementById('clearAutoBackupCheck');
+      if (autoCheck && autoCheck.checked) exportPlaybookBackupJSON();
+
+      const clearedCount = appState.plays.length;
+      saveRecoveryVault();
+      appState.plays = [];
+      saveState();
+      loadPlayIntoEditor(createEmptyBlankPlay());
+      closeModal();
+      renderRecoveryBanners();
+      switchView('creator');
+      showToast('Cleared ' + clearedCount + ' plays. Saved to Recovery Vault.');
+    }
+
+    function openVersionModal() {
+      const vault = getRecoveryVault();
+      const vaultHtml = vault ? `
+        <div style="padding:10px 12px; border-radius:6px; background:var(--accent-soft); border:1px solid #FED7AA; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+          <div class="text-sm">
+            <strong>Recovery Vault Available</strong><br/>
+            <span class="text-muted">${vault.playCount} plays saved on ${new Date(vault.timestamp).toLocaleString()}</span>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="restoreFromRecoveryVault(); closeModal();">Restore Last Cleared Playbook</button>
+        </div>
+      ` : '';
+
+      openModal('CourtSuite ' + APP_VERSION + ' Version History & Data Backup', `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="text-sm text-muted">Build ${APP_BUILD_DATE} | Self-contained vanilla HTML/CSS/JS coaching suite</div>
+          ${vaultHtml}
+          <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:6px; font-size:13px;">
+            <div><strong>v1.6 (Current)</strong>: Fixed blank white page with safe storage wrapper, schema migration sanitizer, static HTML shell, and global boot guard.</div>
+            <div><strong>v1.5</strong>: Added 4-layer Clear Playbook safeguards (type CLEAR, auto JSON backup, Recovery Vault, full JSON backup/import).</div>
+            <div><strong>v1.4</strong>: Added Clear Playbook and Blank Canvas workflows, mobile bottom nav, touch hit-targets, and space-free HTML download.</div>
+            <div><strong>v1.3</strong>: Fixed Export Video preview canvas sizing and added live animation preview toggle.</div>
+            <div><strong>v1.2</strong>: Added version numbering across metadata, modal, exports, and print footers.</div>
+            <div><strong>v1.1</strong>: Dedicated Canvas 2D export renderer with uniform scaling and Native / 16:9 framing.</div>
+            <div><strong>v1.0</strong>: Initial release with all 6 basketball coaching modules.</div>
+          </div>
+          <div style="border-top:1px solid var(--border); padding-top:12px; display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" class="btn" onclick="exportWorkspaceJSON()">Export Full Backup (JSON)</button>
+            <label class="btn" style="cursor:pointer;">
+              Import Backup (JSON)
+              <input type="file" accept=".json,application/json" style="display:none;" onchange="handleBackupFileImport(event)" />
+            </label>
+            <button type="button" class="btn" onclick="restoreSampleData()">Restore Sample Plays</button>
+            <button type="button" class="btn btn-primary" onclick="downloadAppHTML()">Download ${APP_HTML_FILENAME}</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function downloadAppHTML() {
+      const content = CLEAN_HTML_SNAPSHOT || ('<!DOCTYPE html>\n' + document.documentElement.outerHTML);
+      const blob = new Blob([content], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = APP_HTML_FILENAME;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Downloaded ' + APP_HTML_FILENAME);
+    }
+
+    function exportWorkspaceJSON() {
+      const payload = { app: 'CourtSuite', version: APP_VERSION, exportedAt: new Date().toISOString(), type: 'full-backup', data: appState };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'CourtSuite-backup-' + APP_VERSION + '.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported CourtSuite-backup-' + APP_VERSION + '.json');
+    }
+
+    function exportPlaybookBackupJSON() {
+      const payload = { app: 'CourtSuite', version: APP_VERSION, exportedAt: new Date().toISOString(), type: 'playbook-backup', plays: appState.plays };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'CourtSuite-playbook-backup-' + APP_VERSION + '.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function handleBackupFileImport(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.type === 'full-backup' && parsed.data) {
+            appState = sanitizeState(parsed.data);
+          } else if (parsed && Array.isArray(parsed.plays)) {
+            appState = sanitizeState({ ...appState, plays: parsed.plays });
+          } else if (Array.isArray(parsed)) {
+            appState = sanitizeState({ ...appState, plays: parsed });
+          } else {
+            showToast('Invalid JSON backup file.');
+            return;
+          }
+          saveState();
+          loadPlayIntoEditor(appState.plays[0] || createEmptyBlankPlay());
+          renderRecoveryBanners();
+          renderLibrary();
+          closeModal();
+          showToast('Backup imported (' + appState.plays.length + ' plays).');
+        } catch (err) {
+          showToast('Could not parse JSON backup file.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function restoreSampleData() {
+      appState.plays = createDefaultPlays();
+      saveState();
+      loadPlayIntoEditor(appState.plays[0]);
+      renderRecoveryBanners();
+      if (!document.getElementById('view-library').classList.contains('hidden')) renderLibrary();
+      closeModal();
+      showToast('Restored 8 sample plays.');
+    }
+
+    /* =========================================================================
+       6. PLAY CREATOR ENGINE (SVG + POINTER MATH + ANIMATION)
+       ========================================================================= */
+    function createEmptyBlankPlay() {
+      return {
+        id: 'play-' + Date.now(),
+        title: 'Untitled Play',
+        category: 'Half Court Offense',
+        courtMode: 'half',
+        theme: 'maple',
+        markings: 'ncaa',
+        frames: [{ note: '', tokens: [], actions: [] }]
+      };
+    }
+
+    function createNewBlankPlay() {
+      loadPlayIntoEditor(createEmptyBlankPlay());
+      showToast('Started a new blank play.');
+    }
+
+    function loadPlayIntoEditor(play) {
+      stopPlayback();
+      currentPlay = JSON.parse(JSON.stringify(play));
+      currentFrameIdx = 0;
+      undoStack = [];
+      redoStack = [];
+      document.getElementById('playTitleInput').value = currentPlay.title || '';
+      document.getElementById('playCategorySelect').value = currentPlay.category || 'Half Court Offense';
+      document.getElementById('courtModeSelect').value = currentPlay.courtMode || 'half';
+      document.getElementById('courtThemeSelect').value = currentPlay.theme || 'maple';
+      document.getElementById('courtMarkingsSelect').value = currentPlay.markings || 'ncaa';
+      renderEditor();
+    }
+
+    function pushUndo() {
+      undoStack.push(JSON.stringify(currentPlay.frames));
+      if (undoStack.length > 40) undoStack.shift();
+      redoStack = [];
+    }
+
+    function undoAction() {
+      if (!undoStack.length) { showToast('Nothing to undo.'); return; }
+      redoStack.push(JSON.stringify(currentPlay.frames));
+      currentPlay.frames = JSON.parse(undoStack.pop());
+      if (currentFrameIdx >= currentPlay.frames.length) currentFrameIdx = currentPlay.frames.length - 1;
+      renderEditor();
+    }
+
+    function redoAction() {
+      if (!redoStack.length) { showToast('Nothing to redo.'); return; }
+      undoStack.push(JSON.stringify(currentPlay.frames));
+      currentPlay.frames = JSON.parse(redoStack.pop());
+      if (currentFrameIdx >= currentPlay.frames.length) currentFrameIdx = currentPlay.frames.length - 1;
+      renderEditor();
+    }
+
+    function setTool(tool) {
+      activeTool = tool;
+      document.querySelectorAll('#toolBar [data-tool]').forEach(btn => {
+        btn.classList.toggle('btn-active', btn.dataset.tool === tool);
+      });
+    }
+
+    function updatePlayMeta() {
+      if (!currentPlay) return;
+      currentPlay.title = document.getElementById('playTitleInput').value;
+      currentPlay.category = document.getElementById('playCategorySelect').value;
+    }
+
+    function updateCourtSettings() {
+      if (!currentPlay) return;
+      currentPlay.courtMode = document.getElementById('courtModeSelect').value;
+      currentPlay.theme = document.getElementById('courtThemeSelect').value;
+      currentPlay.markings = document.getElementById('courtMarkingsSelect').value;
+      renderEditor();
+    }
+
+    function updateFrameNote(val) {
+      if (!currentPlay) return;
+      currentPlay.frames[currentFrameIdx].note = val;
+    }
+
+    function blankCurrentCanvas() {
+      stopPlayback();
+      pushUndo();
+      const f = currentPlay.frames[currentFrameIdx];
+      f.tokens = [];
+      f.actions = [];
+      renderEditor();
+      showToast('Canvas cleared. Click Undo to restore.');
+    }
+
+    function addSpecificToken(type, label) {
+      pushUndo();
+      const f = currentPlay.frames[currentFrameIdx];
+      if (type !== 'cone' && f.tokens.some(t => t.type === type && t.label === label)) {
+        showToast('Token ' + label + ' is already on the court.');
+        return;
+      }
+      const offset = (f.tokens.length % 5) * 36;
+      const x = currentPlay.courtMode === 'full' ? 240 + offset : 160 + offset;
+      const y = type === 'offense' ? 300 : type === 'defense' ? 230 : 265;
+      f.tokens.push({ id: type + '-' + label + '-' + Date.now(), type, label, x, y });
+      renderEditor();
+    }
+
+    function addPresetTokens(mode) {
+      pushUndo();
+      const f = currentPlay.frames[currentFrameIdx];
+      const all = makeDefaultTokens();
+      f.tokens = mode === 'offense5' ? all.filter(t => t.type === 'offense' || t.type === 'ball') : all;
+      renderEditor();
+      showToast(mode === 'offense5' ? 'Added 5 offense players.' : 'Added 5v5 players.');
+    }
+
+    function addFrame() {
+      stopPlayback();
+      pushUndo();
+      const prev = currentPlay.frames[currentFrameIdx];
+      const next = { note: '', tokens: JSON.parse(JSON.stringify(prev.tokens)), actions: [] };
+      currentPlay.frames.splice(currentFrameIdx + 1, 0, next);
+      currentFrameIdx++;
+      renderEditor();
+    }
+
+    function duplicateFrame() {
+      stopPlayback();
+      pushUndo();
+      const copy = JSON.parse(JSON.stringify(currentPlay.frames[currentFrameIdx]));
+      currentPlay.frames.splice(currentFrameIdx + 1, 0, copy);
+      currentFrameIdx++;
+      renderEditor();
+    }
+
+    function deleteFrame() {
+      if (currentPlay.frames.length <= 1) { showToast('A play must have at least 1 frame.'); return; }
+      stopPlayback();
+      pushUndo();
+      currentPlay.frames.splice(currentFrameIdx, 1);
+      if (currentFrameIdx >= currentPlay.frames.length) currentFrameIdx = currentPlay.frames.length - 1;
+      renderEditor();
+    }
+
+    function selectFrame(idx) {
+      stopPlayback();
+      currentFrameIdx = idx;
+      renderEditor();
+    }
+
+    function saveCurrentPlayToLibrary() {
+      updatePlayMeta();
+      const idx = appState.plays.findIndex(p => p.id === currentPlay.id);
+      const copy = JSON.parse(JSON.stringify(currentPlay));
+      if (idx >= 0) appState.plays[idx] = copy;
+      else appState.plays.unshift(copy);
+      appState.activePlayId = copy.id;
+      saveState();
+      renderRecoveryBanners();
+      showToast('Saved "' + copy.title + '" to Play Library.');
+    }
+
+    function getThemeColors(theme) {
+      if (theme === 'slate') return { bg: '#334155', paint: '#1E293B', line: '#E2E8F0' };
+      if (theme === 'blueprint') return { bg: '#1E3A5F', paint: '#172554', line: '#93C5FD' };
+      return { bg: '#E5C29F', paint: '#D4A373', line: '#1E293B' };
+    }
+
+    function buildCourtSVGMarkup(play, frame, interactive) {
+      const isFull = play.courtMode === 'full';
+      const vbW = isFull ? 940 : 500;
+      const vbH = isFull ? 500 : 470;
+      const c = getThemeColors(play.theme);
+      const threeR = play.markings === 'nba' ? 237 : play.markings === 'fiba' ? 215 : 221;
+      const uid = interactive ? 'main' : ('t' + Math.floor(Math.random() * 100000));
+
+      let lines = '';
+      if (!isFull) {
+        lines = `
+          <rect x="0" y="0" width="500" height="470" fill="${c.bg}" />
+          <rect x="170" y="0" width="160" height="190" fill="${c.paint}" stroke="${c.line}" stroke-width="2" />
+          <rect x="10" y="10" width="480" height="450" fill="none" stroke="${c.line}" stroke-width="2.5" />
+          <circle cx="250" cy="190" r="60" fill="none" stroke="${c.line}" stroke-width="2" />
+          <path d="M ${250 - threeR + 25} 10 L ${250 - threeR + 25} 105 A ${threeR} ${threeR} 0 0 0 ${250 + threeR - 25} 105 L ${250 + threeR - 25} 10" fill="none" stroke="${c.line}" stroke-width="2" />
+          <line x1="220" y1="45" x2="280" y2="45" stroke="${c.line}" stroke-width="3" />
+          <circle cx="250" cy="58" r="9" fill="none" stroke="#EA580C" stroke-width="2.5" />
+          <path d="M 190 460 A 60 60 0 0 1 310 460" fill="none" stroke="${c.line}" stroke-width="2" />
+        `;
+      } else {
+        lines = `
+          <rect x="0" y="0" width="940" height="500" fill="${c.bg}" />
+          <rect x="10" y="10" width="920" height="480" fill="none" stroke="${c.line}" stroke-width="2.5" />
+          <line x1="470" y1="10" x2="470" y2="490" stroke="${c.line}" stroke-width="2" />
+          <circle cx="470" cy="250" r="60" fill="none" stroke="${c.line}" stroke-width="2" />
+          <rect x="10" y="170" width="190" height="160" fill="${c.paint}" stroke="${c.line}" stroke-width="2" />
+          <circle cx="200" cy="250" r="60" fill="none" stroke="${c.line}" stroke-width="2" />
+          <circle cx="58" cy="250" r="9" fill="none" stroke="#EA580C" stroke-width="2.5" />
+          <rect x="740" y="170" width="190" height="160" fill="${c.paint}" stroke="${c.line}" stroke-width="2" />
+          <circle cx="740" cy="250" r="60" fill="none" stroke="${c.line}" stroke-width="2" />
+          <circle cx="882" cy="250" r="9" fill="none" stroke="#EA580C" stroke-width="2.5" />
+        `;
+      }
+
+      let actionsSvg = '';
+      (frame.actions || []).forEach(a => {
+        const hitAttr = interactive ? `data-action-id="${a.id}" style="cursor:pointer;"` : '';
+        if (a.type === 'cut') {
+          actionsSvg += `<line ${hitAttr} x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="#0F172A" stroke-width="3" marker-end="url(#arr-dark-${uid})" />`;
+        } else if (a.type === 'pass') {
+          actionsSvg += `<line ${hitAttr} x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="#0F172A" stroke-width="2.5" stroke-dasharray="7,5" marker-end="url(#arr-dark-${uid})" />`;
+        } else if (a.type === 'shot') {
+          actionsSvg += `<line ${hitAttr} x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="#C2571A" stroke-width="3" stroke-dasharray="4,4" marker-end="url(#arr-acc-${uid})" />`;
+        } else if (a.type === 'screen') {
+          const dx = a.x2 - a.x1;
+          const dy = a.y2 - a.y1;
+          const len = Math.hypot(dx, dy) || 1;
+          const px = (-dy / len) * 12;
+          const py = (dx / len) * 12;
+          actionsSvg += `
+            <g ${hitAttr}>
+              <line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="#0F172A" stroke-width="3" />
+              <line x1="${a.x2 - px}" y1="${a.y2 - py}" x2="${a.x2 + px}" y2="${a.y2 + py}" stroke="#0F172A" stroke-width="4" />
+            </g>`;
+        } else if (a.type === 'dribble') {
+          const d = buildWavyPath(a.x1, a.y1, a.x2, a.y2);
+          actionsSvg += `<path ${hitAttr} d="${d}" fill="none" stroke="#0F172A" stroke-width="2.8" marker-end="url(#arr-dark-${uid})" />`;
+        }
+      });
+
+      let tokensSvg = '';
+      (frame.tokens || []).forEach(t => {
+        const attr = interactive ? `data-token-id="${t.id}" style="cursor:grab;"` : '';
+        const touchHit = interactive ? `<circle cx="${t.x}" cy="${t.y}" r="24" fill="transparent" />` : '';
+        if (t.type === 'offense') {
+          tokensSvg += `
+            <g ${attr}>
+              ${touchHit}
+              <circle cx="${t.x}" cy="${t.y}" r="16" fill="#C2571A" stroke="#FFFFFF" stroke-width="2.2" />
+              <text x="${t.x}" y="${t.y + 5}" text-anchor="middle" fill="#FFFFFF" font-family="Inter,sans-serif" font-size="13" font-weight="700" pointer-events="none">${escapeHtml(t.label)}</text>
+            </g>`;
+        } else if (t.type === 'defense') {
+          tokensSvg += `
+            <g ${attr}>
+              ${touchHit}
+              <circle cx="${t.x}" cy="${t.y}" r="15" fill="#0F172A" stroke="#FFFFFF" stroke-width="2" />
+              <text x="${t.x}" y="${t.y + 4.5}" text-anchor="middle" fill="#FFFFFF" font-family="Inter,sans-serif" font-size="11" font-weight="700" pointer-events="none">${escapeHtml(t.label)}</text>
+            </g>`;
+        } else if (t.type === 'ball') {
+          tokensSvg += `
+            <g ${attr}>
+              ${touchHit}
+              <circle cx="${t.x}" cy="${t.y}" r="9" fill="#EA580C" stroke="#0F172A" stroke-width="1.8" />
+            </g>`;
+        } else if (t.type === 'cone') {
+          tokensSvg += `
+            <g ${attr}>
+              ${touchHit}
+              <polygon points="${t.x},${t.y - 12} ${t.x - 10},${t.y + 10} ${t.x + 10},${t.y + 10}" fill="#FACC15" stroke="#0F172A" stroke-width="1.8" />
+            </g>`;
+        } else if (t.type === 'coach') {
+          tokensSvg += `
+            <g ${attr}>
+              ${touchHit}
+              <rect x="${t.x - 13}" y="${t.y - 13}" width="26" height="26" rx="5" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="2" />
+              <text x="${t.x}" y="${t.y + 4.5}" text-anchor="middle" fill="#FFFFFF" font-family="Inter,sans-serif" font-size="12" font-weight="700" pointer-events="none">C</text>
+            </g>`;
+        }
+      });
+
+      return {
+        vbW,
+        vbH,
+        inner: `
+          <defs>
+            <marker id="arr-dark-${uid}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F172A" />
+            </marker>
+            <marker id="arr-acc-${uid}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#C2571A" />
+            </marker>
+          </defs>
+          ${lines}
+          ${actionsSvg}
+          ${tokensSvg}
+        `
+      };
+    }
+
+    function buildWavyPath(x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const dist = Math.hypot(dx, dy) || 1;
+      const steps = Math.max(4, Math.floor(dist / 16));
+      const nx = -dy / dist;
+      const ny = dx / dist;
+      let d = `M ${x1} ${y1}`;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const bx = x1 + dx * t;
+        const by = y1 + dy * t;
+        const amp = (i === steps) ? 0 : (i % 2 === 0 ? 6 : -6);
+        d += ` L ${(bx + nx * amp).toFixed(1)} ${(by + ny * amp).toFixed(1)}`;
+      }
+      return d;
+    }
+
+    function renderEditor(customFrame) {
+      if (!currentPlay) return;
+      const frame = customFrame || currentPlay.frames[currentFrameIdx];
+      const svg = document.getElementById('courtSvg');
+      const res = buildCourtSVGMarkup(currentPlay, frame, !customFrame);
+      svg.setAttribute('viewBox', `0 0 ${res.vbW} ${res.vbH}`);
+      svg.innerHTML = res.inner;
+
+      if (!customFrame) {
+        const strip = document.getElementById('frameStrip');
+        strip.innerHTML = currentPlay.frames.map((_, i) =>
+          `<button type="button" class="frame-btn ${i === currentFrameIdx ? 'active' : ''}" onclick="selectFrame(${i})">Frame ${i + 1}</button>`
+        ).join('');
+        document.getElementById('frameNoteInput').value = frame.note || '';
+      }
+    }
+
+    function setupCourtPointerEvents() {
+      const svg = document.getElementById('courtSvg');
+      let draggingToken = null;
+      let drawingAction = null;
+
+      function getSvgPoint(e) {
+        const pt = svg.createSVGPoint();
+        pt.x = e.clientX;
+        pt.y = e.clientY;
+        const ctm = svg.getScreenCTM();
+        if (!ctm) return { x: 0, y: 0 };
+        const res = pt.matrixTransform(ctm.inverse());
+        return { x: Math.round(res.x), y: Math.round(res.y) };
+      }
+
+      svg.addEventListener('pointerdown', (e) => {
+        if (isPlaying || !currentPlay) return;
+        const frame = currentPlay.frames[currentFrameIdx];
+        const pt = getSvgPoint(e);
+
+        if (activeTool === 'eraser') {
+          const actEl = e.target.closest('[data-action-id]');
+          if (actEl) {
+            pushUndo();
+            frame.actions = frame.actions.filter(a => a.id !== actEl.dataset.actionId);
+            renderEditor();
+          }
+          return;
+        }
+
+        if (activeTool === 'select') {
+          const tokEl = e.target.closest('[data-token-id]');
+          if (tokEl) {
+            const tok = frame.tokens.find(t => t.id === tokEl.dataset.tokenId);
+            if (tok) {
+              pushUndo();
+              draggingToken = tok;
+              svg.setPointerCapture(e.pointerId);
+            }
+          }
+          return;
+        }
+
+        pushUndo();
+        drawingAction = { id: 'act-' + Date.now(), type: activeTool, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+        frame.actions.push(drawingAction);
+        svg.setPointerCapture(e.pointerId);
+        renderEditor();
+      });
+
+      svg.addEventListener('pointermove', (e) => {
+        if (!draggingToken && !drawingAction) return;
+        const pt = getSvgPoint(e);
+        if (draggingToken) {
+          const isFull = currentPlay.courtMode === 'full';
+          draggingToken.x = Math.max(15, Math.min(isFull ? 925 : 485, pt.x));
+          draggingToken.y = Math.max(15, Math.min(isFull ? 485 : 455, pt.y));
+          renderEditor();
+        } else if (drawingAction) {
+          drawingAction.x2 = pt.x;
+          drawingAction.y2 = pt.y;
+          renderEditor();
+        }
+      });
+
+      function endPointer(e) {
+        if (drawingAction) {
+          if (Math.hypot(drawingAction.x2 - drawingAction.x1, drawingAction.y2 - drawingAction.y1) < 8) {
+            currentPlay.frames[currentFrameIdx].actions.pop();
+            renderEditor();
+          }
+          drawingAction = null;
+        }
+        draggingToken = null;
+        try { svg.releasePointerCapture(e.pointerId); } catch (err) {}
+      }
+
+      svg.addEventListener('pointerup', endPointer);
+      svg.addEventListener('pointercancel', endPointer);
+    }
+
+    function interpolateFrames(play, progress) {
+      const frames = play.frames;
+      if (frames.length <= 1) return frames[0];
+      const totalSegs = frames.length - 1;
+      const clamped = Math.max(0, Math.min(totalSegs, progress));
+      const idx = Math.min(totalSegs - 1, Math.floor(clamped));
+      const t = clamped - idx;
+      const fA = frames[idx];
+      const fB = frames[idx + 1];
+      const tokens = fA.tokens.map(tokA => {
+        const tokB = fB.tokens.find(b => b.id === tokA.id) || tokA;
+        return { ...tokA, x: tokA.x + (tokB.x - tokA.x) * t, y: tokA.y + (tokB.y - tokA.y) * t };
+      });
+      return { note: fA.note, tokens, actions: t < 0.85 ? fA.actions : fB.actions };
+    }
+
+    function togglePlayback() {
+      if (isPlaying) { stopPlayback(); return; }
+      if (!currentPlay || currentPlay.frames.length < 2) { showToast('Add at least 2 frames to animate.'); return; }
+      isPlaying = true;
+      document.getElementById('playPauseBtn').textContent = 'Pause';
+      playbackStartTs = performance.now();
+      const segMs = 1400 / playbackSpeed;
+      const totalSegs = currentPlay.frames.length - 1;
+
+      function tick(now) {
+        if (!isPlaying) return;
+        const elapsed = now - playbackStartTs;
+        let prog = elapsed / segMs;
+        if (prog >= totalSegs) {
+          if (isLooping) {
+            playbackStartTs = now;
+            prog = 0;
+          } else {
+            renderEditor(currentPlay.frames[totalSegs]);
+            stopPlayback();
+            return;
+          }
+        }
+        renderEditor(interpolateFrames(currentPlay, prog));
+        playbackRaf = requestAnimationFrame(tick);
+      }
+      playbackRaf = requestAnimationFrame(tick);
+    }
+
+    function stopPlayback() {
+      isPlaying = false;
+      if (playbackRaf) { cancelAnimationFrame(playbackRaf); playbackRaf = null; }
+      const btn = document.getElementById('playPauseBtn');
+      if (btn) btn.textContent = 'Play';
+      if (currentPlay) renderEditor();
+    }
+
+    function toggleLoop() {
+      isLooping = !isLooping;
+      document.getElementById('loopBtn').textContent = 'Loop: ' + (isLooping ? 'On' : 'Off');
+    }
+
+    function setPlaybackSpeed(val) {
+      playbackSpeed = Number(val) || 1;
+    }
+
+    /* =========================================================================
+       7. DEDICATED CANVAS 2D EXPORT RENDERER (STRICT UNIFORM SCALING)
+       ========================================================================= */
+    function renderPlayToCanvas(ctx, width, height, play, frameOrState) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#0B1120';
+      ctx.fillRect(0, 0, width, height);
+
+      const headerH = 56;
+      const footerH = 36;
+      const pad = 20;
+      const availW = width - pad * 2;
+      const availH = height - headerH - footerH - pad * 2;
+
+      const isFull = play.courtMode === 'full';
+      const vbW = isFull ? 940 : 500;
+      const vbH = isFull ? 500 : 470;
+      const scale = Math.min(availW / vbW, availH / vbH);
+      const drawW = vbW * scale;
+      const drawH = vbH * scale;
+      const offX = (width - drawW) / 2;
+      const offY = headerH + pad + (availH - drawH) / 2;
+
+      // Header
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 22px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(play.title || 'Untitled Play', 24, headerH / 2);
+
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '500 14px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('CourtSuite ' + APP_VERSION, width - 24, headerH / 2);
+
+      // Court transform
+      ctx.save();
+      ctx.translate(offX, offY);
+      ctx.scale(scale, scale);
+
+      const c = getThemeColors(play.theme);
+      const threeR = play.markings === 'nba' ? 237 : play.markings === 'fiba' ? 215 : 221;
+      ctx.fillStyle = c.bg;
+      ctx.fillRect(0, 0, vbW, vbH);
+      ctx.strokeStyle = c.line;
+      ctx.lineWidth = 2.5;
+
+      if (!isFull) {
+        ctx.fillStyle = c.paint;
+        ctx.fillRect(170, 0, 160, 190);
+        ctx.strokeRect(170, 0, 160, 190);
+        ctx.strokeRect(10, 10, 480, 450);
+        ctx.beginPath(); ctx.arc(250, 190, 60, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(250 - threeR + 25, 10);
+        ctx.lineTo(250 - threeR + 25, 105);
+        ctx.arc(250, 105, threeR - 25, Math.PI, 0, true);
+        ctx.lineTo(250 + threeR - 25, 10);
+        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(220, 45); ctx.lineTo(280, 45); ctx.stroke();
+        ctx.strokeStyle = '#EA580C';
+        ctx.beginPath(); ctx.arc(250, 58, 9, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.strokeRect(10, 10, 920, 480);
+        ctx.beginPath(); ctx.moveTo(470, 10); ctx.lineTo(470, 490); ctx.stroke();
+        ctx.beginPath(); ctx.arc(470, 250, 60, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = c.paint;
+        ctx.fillRect(10, 170, 190, 160); ctx.strokeRect(10, 170, 190, 160);
+        ctx.fillRect(740, 170, 190, 160); ctx.strokeRect(740, 170, 190, 160);
+        ctx.beginPath(); ctx.arc(200, 250, 60, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(740, 250, 60, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      const frame = typeof frameOrState === 'number' ? play.frames[frameOrState] : frameOrState;
+
+      // Actions
+      (frame.actions || []).forEach(a => {
+        ctx.save();
+        ctx.strokeStyle = a.type === 'shot' ? '#C2571A' : '#0F172A';
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.lineWidth = 3;
+        if (a.type === 'pass') ctx.setLineDash([7, 5]);
+        if (a.type === 'shot') ctx.setLineDash([4, 4]);
+
+        ctx.beginPath();
+        ctx.moveTo(a.x1, a.y1);
+        ctx.lineTo(a.x2, a.y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const ang = Math.atan2(a.y2 - a.y1, a.x2 - a.x1);
+        if (a.type === 'screen') {
+          const px = -Math.sin(ang) * 12;
+          const py = Math.cos(ang) * 12;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(a.x2 - px, a.y2 - py);
+          ctx.lineTo(a.x2 + px, a.y2 + py);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(a.x2, a.y2);
+          ctx.lineTo(a.x2 - 11 * Math.cos(ang - 0.45), a.y2 - 11 * Math.sin(ang - 0.45));
+          ctx.lineTo(a.x2 - 11 * Math.cos(ang + 0.45), a.y2 - 11 * Math.sin(ang + 0.45));
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      // Tokens
+      (frame.tokens || []).forEach(t => {
+        ctx.save();
+        if (t.type === 'offense' || t.type === 'defense') {
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, t.type === 'offense' ? 16 : 15, 0, Math.PI * 2);
+          ctx.fillStyle = t.type === 'offense' ? '#C2571A' : '#0F172A';
+          ctx.fill();
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '700 12px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(t.label, t.x, t.y + 1);
+        } else if (t.type === 'ball') {
+          ctx.beginPath(); ctx.arc(t.x, t.y, 9, 0, Math.PI * 2);
+          ctx.fillStyle = '#EA580C'; ctx.fill();
+          ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 1.8; ctx.stroke();
+        } else if (t.type === 'cone') {
+          ctx.beginPath();
+          ctx.moveTo(t.x, t.y - 12); ctx.lineTo(t.x - 10, t.y + 10); ctx.lineTo(t.x + 10, t.y + 10);
+          ctx.closePath(); ctx.fillStyle = '#FACC15'; ctx.fill();
+          ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 1.8; ctx.stroke();
+        } else if (t.type === 'coach') {
+          ctx.fillStyle = '#1D4ED8'; ctx.fillRect(t.x - 13, t.y - 13, 26, 26);
+          ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.strokeRect(t.x - 13, t.y - 13, 26, 26);
+          ctx.fillStyle = '#FFFFFF'; ctx.font = '700 12px Inter, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('C', t.x, t.y + 1);
+        }
+        ctx.restore();
+      });
+
+      ctx.restore();
+
+      // Footer note
+      if (frame.note) {
+        ctx.fillStyle = '#CBD5E1';
+        ctx.font = '400 13px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(frame.note.slice(0, 95), width / 2, height - footerH / 2);
+      }
+    }
+
+    function getExportDims() {
+      if (exportFramingMode === 'widescreen') return { w: 1280, h: 720 };
+      return currentPlay.courtMode === 'full' ? { w: 1280, h: 760 } : { w: 1080, h: 1080 };
+    }
+
+    function fitExportPreviewCanvas() {
+      const stage = document.getElementById('exportPreviewStage');
+      const canvas = document.getElementById('export-preview-canvas');
+      if (!stage || !canvas) return;
+      const dims = getExportDims();
+      canvas.width = dims.w;
+      canvas.height = dims.h;
+      const sw = Math.max(100, stage.clientWidth - 20);
+      const sh = Math.max(100, stage.clientHeight - 20);
+      const fitScale = Math.min(sw / dims.w, sh / dims.h);
+      canvas.style.width = Math.floor(dims.w * fitScale) + 'px';
+      canvas.style.height = Math.floor(dims.h * fitScale) + 'px';
+      const ctx = canvas.getContext('2d');
+      renderPlayToCanvas(ctx, dims.w, dims.h, currentPlay, currentPlay.frames[currentFrameIdx]);
+    }
+
+    function openExportVideoModal() {
+      exportFramingMode = 'native';
+      exportPreviewPlaying = false;
+      openModal('Export Play Video', `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn btn-active" id="expModeNative" onclick="setExportFraming('native')">Native court fit</button>
+              <button type="button" class="btn" id="expModeWide" onclick="setExportFraming('widescreen')">16:9 widescreen</button>
+            </div>
+            <button type="button" class="btn" id="expPreviewToggleBtn" onclick="toggleExportPreview()">Preview animation</button>
+          </div>
+          <div id="exportPreviewStage" class="export-preview-stage">
+            <canvas id="export-preview-canvas"></canvas>
+          </div>
+          <div id="exportProgressWrap" class="hidden">
+            <div class="text-sm fw-600" id="exportProgressLabel">Rendering video...</div>
+            <div style="height:8px; background:var(--surface-alt); border-radius:4px; overflow:hidden; margin-top:4px;">
+              <div id="exportProgressBar" style="height:100%; width:0%; background:var(--accent);"></div>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+            <button type="button" class="btn btn-primary" id="startRecordBtn" onclick="recordAndDownloadVideo()">Record &amp; Download Video</button>
+          </div>
+        </div>
+      `);
+      requestAnimationFrame(fitExportPreviewCanvas);
+    }
+
+    function setExportFraming(mode) {
+      exportFramingMode = mode;
+      document.getElementById('expModeNative').classList.toggle('btn-active', mode === 'native');
+      document.getElementById('expModeWide').classList.toggle('btn-active', mode === 'widescreen');
+      fitExportPreviewCanvas();
+    }
+
+    function toggleExportPreview() {
+      if (exportPreviewPlaying) { stopExportPreview(); return; }
+      if (currentPlay.frames.length < 2) { showToast('Add at least 2 frames to preview animation.'); return; }
+      exportPreviewPlaying = true;
+      const btn = document.getElementById('expPreviewToggleBtn');
+      if (btn) btn.textContent = 'Pause preview';
+      exportPreviewStart = performance.now();
+      const totalSegs = currentPlay.frames.length - 1;
+      const segMs = 1400;
+
+      function tick(now) {
+        if (!exportPreviewPlaying) return;
+        const canvas = document.getElementById('export-preview-canvas');
+        if (!canvas) { stopExportPreview(); return; }
+        const prog = ((now - exportPreviewStart) / segMs) % totalSegs;
+        renderPlayToCanvas(canvas.getContext('2d'), canvas.width, canvas.height, currentPlay, interpolateFrames(currentPlay, prog));
+        exportPreviewRaf = requestAnimationFrame(tick);
+      }
+      exportPreviewRaf = requestAnimationFrame(tick);
+    }
+
+    function stopExportPreview() {
+      exportPreviewPlaying = false;
+      if (exportPreviewRaf) { cancelAnimationFrame(exportPreviewRaf); exportPreviewRaf = null; }
+      const btn = document.getElementById('expPreviewToggleBtn');
+      if (btn) btn.textContent = 'Preview animation';
+    }
+
+    function recordAndDownloadVideo() {
+      if (typeof MediaRecorder === 'undefined') {
+        showToast('Video recording is not supported in this browser.');
+        return;
+      }
+      stopExportPreview();
+      const canvas = document.getElementById('export-preview-canvas');
+      if (!canvas) return;
+      const dims = getExportDims();
+      canvas.width = dims.w;
+      canvas.height = dims.h;
+      const ctx = canvas.getContext('2d');
+
+      const mimes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+      const mimeType = mimes.find(m => MediaRecorder.isTypeSupported(m)) || '';
+      const stream = canvas.captureStream(30);
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const chunks = [];
+      recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+      const progWrap = document.getElementById('exportProgressWrap');
+      const progBar = document.getElementById('exportProgressBar');
+      const btn = document.getElementById('startRecordBtn');
+      progWrap.classList.remove('hidden');
+      btn.disabled = true;
+
+      recorder.onstop = () => {
+        const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = slugify(currentPlay.title) + '-' + APP_VERSION + '.' + ext;
+        a.click();
+        URL.revokeObjectURL(url);
+        btn.disabled = false;
+        showToast('Downloaded ' + a.download);
+        closeModal();
+      };
+
+      const totalSegs = Math.max(1, currentPlay.frames.length - 1);
+      const durationMs = totalSegs * 1400;
+      const start = performance.now();
+      recorder.start();
+
+      function step(now) {
+        const elapsed = now - start;
+        const pct = Math.min(1, elapsed / durationMs);
+        progBar.style.width = Math.round(pct * 100) + '%';
+        const frameState = currentPlay.frames.length > 1 ? interpolateFrames(currentPlay, pct * totalSegs) : currentPlay.frames[0];
+        renderPlayToCanvas(ctx, dims.w, dims.h, currentPlay, frameState);
+        if (pct < 1) requestAnimationFrame(step);
+        else setTimeout(() => recorder.stop(), 180);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function exportPlayPNG() {
+      const dims = currentPlay.courtMode === 'full' ? { w: 1280, h: 760 } : { w: 1080, h: 1080 };
+      const canvas = document.createElement('canvas');
+      canvas.width = dims.w;
+      canvas.height = dims.h;
+      renderPlayToCanvas(canvas.getContext('2d'), dims.w, dims.h, currentPlay, currentPlay.frames[currentFrameIdx]);
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = slugify(currentPlay.title) + '-' + APP_VERSION + '.png';
+      a.click();
+      showToast('Exported ' + a.download);
+    }
+
+    function copyShareLink() {
+      try {
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(currentPlay))));
+        const url = window.location.href.split('#')[0] + '#play=' + encoded;
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Share link copied to clipboard.');
+      } catch (e) {
+        showToast('Could not generate share link.');
+      }
+    }
+
+    function checkHashImport() {
+      try {
+        if (window.location.hash && window.location.hash.startsWith('#play=')) {
+          const raw = window.location.hash.slice(6);
+          const decoded = JSON.parse(decodeURIComponent(escape(atob(raw))));
+          if (decoded && Array.isArray(decoded.frames) && decoded.frames.length > 0) {
+            loadPlayIntoEditor(decoded);
+            showToast('Loaded shared play: ' + (decoded.title || 'Untitled'));
+            return true;
+          }
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function printPlaySheet() {
+      const framesHtml = currentPlay.frames.map((f, i) => {
+        const res = buildCourtSVGMarkup(currentPlay, f, false);
+        return `
+          <div style="page-break-inside:avoid; margin-bottom:16px; border:1px solid #CBD5E1; padding:10px; border-radius:6px;">
+            <div style="font-weight:700; margin-bottom:6px;">Frame ${i + 1}</div>
+            <svg viewBox="0 0 ${res.vbW} ${res.vbH}" style="width:100%; max-height:300px;">${res.inner}</svg>
+            <div style="margin-top:6px; font-size:13px;">${escapeHtml(f.note || '')}</div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('printArea').innerHTML = `
+        <h1 style="margin:0 0 4px;">${escapeHtml(currentPlay.title)}</h1>
+        <div style="margin-bottom:14px; color:#475569;">${escapeHtml(currentPlay.category)} | CourtSuite ${APP_VERSION}</div>
+        ${framesHtml}
+        <div style="margin-top:16px; font-size:12px; color:#475569; border-top:1px solid #CBD5E1; padding-top:8px;">Printed from CourtSuite ${APP_VERSION}</div>
+      `;
+      window.print();
+    }
+
+    /* =========================================================================
+       8. PLAY & DRILL LIBRARY
+       ========================================================================= */
+    function renderLibrary() {
+      const grid = document.getElementById('libraryGrid');
+      if (!grid) return;
+      const q = (document.getElementById('libSearch').value || '').toLowerCase();
+      const cat = document.getElementById('libCategoryFilter').value;
+
+      if (appState.plays.length === 0) {
+        const vault = getRecoveryVault();
+        const vaultBtn = vault ? `<button type="button" class="btn btn-primary" onclick="restoreFromRecoveryVault()">Restore Cleared Playbook (${vault.playCount} ${vault.playCount === 1 ? 'play' : 'plays'})</button>` : '';
+        grid.innerHTML = `
+          <div style="grid-column:1 / -1; text-align:center; padding:36px 16px; border:1px dashed var(--border-strong); border-radius:var(--radius);">
+            <div class="text-lg fw-700" style="margin-bottom:6px;">Your Playbook is Empty</div>
+            <div class="text-sm text-muted" style="margin-bottom:14px;">Start drawing on a blank canvas, restore your cleared playbook, or load the 8 sample plays.</div>
+            <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">
+              ${vaultBtn}
+              <button type="button" class="btn ${vault ? '' : 'btn-primary'}" onclick="createNewBlankPlay(); switchView('creator');">Start Blank Play</button>
+              <button type="button" class="btn" onclick="restoreSampleData()">Restore Sample Plays</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const filtered = appState.plays.filter(p =>
+        (cat === 'all' || p.category === cat) &&
+        (!q || p.title.toLowerCase().includes(q) || p.category.toLowerCase().includes(q))
+      );
+
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="text-sm text-muted">No plays match your search.</div>';
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const res = buildCourtSVGMarkup(p, p.frames[0], false);
+        return `
+          <div class="play-item">
+            <div class="play-thumb" onclick="previewPlayModal('${p.id}')" title="Click to preview animation">
+              <svg viewBox="0 0 ${res.vbW} ${res.vbH}" preserveAspectRatio="xMidYMid meet">${res.inner}</svg>
+            </div>
+            <div class="play-meta">
+              <div>
+                <div class="fw-700">${escapeHtml(p.title)}</div>
+                <div class="text-sm text-muted">${escapeHtml(p.category)} | ${p.frames.length} ${p.frames.length === 1 ? 'frame' : 'frames'}</div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto;">
+                <button type="button" class="btn btn-primary" onclick="openPlayFromLibrary('${p.id}')">Open</button>
+                <button type="button" class="btn" onclick="previewPlayModal('${p.id}')">Preview</button>
+                <button type="button" class="btn" onclick="duplicateLibraryPlay('${p.id}')">Duplicate</button>
+                <button type="button" class="btn btn-danger" onclick="deleteLibraryPlay('${p.id}')">Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openPlayFromLibrary(id) {
+      const p = appState.plays.find(x => x.id === id);
+      if (!p) return;
+      loadPlayIntoEditor(p);
+      switchView('creator');
+    }
+
+    function duplicateLibraryPlay(id) {
+      const p = appState.plays.find(x => x.id === id);
+      if (!p) return;
+      const copy = JSON.parse(JSON.stringify(p));
+      copy.id = 'play-' + Date.now();
+      copy.title = p.title + ' (Copy)';
+      appState.plays.unshift(copy);
+      saveState();
+      renderLibrary();
+      showToast('Duplicated play.');
+    }
+
+    function deleteLibraryPlay(id) {
+      appState.plays = appState.plays.filter(x => x.id !== id);
+      saveState();
+      renderLibrary();
+      showToast('Play deleted.');
+    }
+
+    function previewPlayModal(id) {
+      const p = appState.plays.find(x => x.id === id);
+      if (!p) return;
+      openModal('Preview: ' + p.title, `
+        <div class="export-preview-stage" style="height:340px;">
+          <svg id="libPreviewSvg" preserveAspectRatio="xMidYMid meet" style="width:100%; height:100%;"></svg>
+        </div>
+        <div id="libPreviewNote" class="text-sm text-muted" style="margin-top:10px;"></div>
+      `);
+      const svg = document.getElementById('libPreviewSvg');
+      const noteEl = document.getElementById('libPreviewNote');
+      const start = performance.now();
+      const totalSegs = Math.max(1, p.frames.length - 1);
+
+      function tick(now) {
+        if (!document.getElementById('libPreviewSvg')) return;
+        const f = p.frames.length > 1 ? interpolateFrames(p, ((now - start) / 1400) % totalSegs) : p.frames[0];
+        const res = buildCourtSVGMarkup(p, f, false);
+        svg.setAttribute('viewBox', `0 0 ${res.vbW} ${res.vbH}`);
+        svg.innerHTML = res.inner;
+        noteEl.textContent = f.note || '';
+        if (p.frames.length > 1) libPreviewRaf = requestAnimationFrame(tick);
+      }
+      libPreviewRaf = requestAnimationFrame(tick);
+    }
+
+    /* =========================================================================
+       9. ROTATION MAKER
+       ========================================================================= */
+    function getActiveRotation() {
+      return appState.rotations.find(r => r.id === appState.activeRotationId) || appState.rotations[0];
+    }
+
+    function changeRotationFormat(qMins) {
+      const rot = getActiveRotation();
+      rot.quarterMinutes = Number(qMins) || 8;
+      saveState();
+      renderRotationMaker();
+    }
+
+    function renderRotationMaker() {
+      const rot = getActiveRotation();
+      document.getElementById('rotFormatSelect').value = String(rot.quarterMinutes);
+      const slotMins = rot.quarterMinutes / 4;
+
+      let headHtml = '<tr><th class="rot-player-col">Player</th>';
+      for (let q = 1; q <= 4; q++) {
+        for (let s = 1; s <= 4; s++) {
+          headHtml += `<th class="tabular">Q${q}.${s}</th>`;
+        }
+      }
+      headHtml += '<th class="tabular">Mins</th></tr>';
+
+      let bodyHtml = '';
+      appState.roster.forEach(p => {
+        if (!Array.isArray(rot.grid[p.id]) || rot.grid[p.id].length !== 16) rot.grid[p.id] = Array(16).fill(false);
+        const row = rot.grid[p.id];
+        const mins = (row.filter(Boolean).length * slotMins).toFixed(1).replace(/\.0$/, '');
+        bodyHtml += `<tr><td class="rot-player-col">#${escapeHtml(p.number)} ${escapeHtml(p.name)}</td>`;
+        for (let i = 0; i < 16; i++) {
+          bodyHtml += `<td class="rot-cell ${row[i] ? 'on' : ''}" onmousedown="startRotDrag('${p.id}', ${i})" onmouseenter="enterRotDrag('${p.id}', ${i})">${row[i] ? 'IN' : ''}</td>`;
+        }
+        bodyHtml += `<td class="fw-700 tabular">${mins}</td></tr>`;
+      });
+
+      let footHtml = '<tr><td class="rot-player-col fw-700">On Court</td>';
+      for (let i = 0; i < 16; i++) {
+        const cnt = appState.roster.filter(p => rot.grid[p.id] && rot.grid[p.id][i]).length;
+        footHtml += `<td class="tabular ${cnt === 5 ? 'rot-count-ok' : 'rot-count-bad'}">${cnt}</td>`;
+      }
+      footHtml += '<td></td></tr>';
+
+      document.getElementById('rotationGridWrap').innerHTML = `<table class="rot-table"><thead>${headHtml}</thead><tbody>${bodyHtml}${footHtml}</tbody></table>`;
+    }
+
+    function startRotDrag(pid, slot) {
+      const rot = getActiveRotation();
+      rotDragging = true;
+      rotDragTargetVal = !rot.grid[pid][slot];
+      rot.grid[pid][slot] = rotDragTargetVal;
+      saveState();
+      renderRotationMaker();
+    }
+
+    function enterRotDrag(pid, slot) {
+      if (!rotDragging) return;
+      const rot = getActiveRotation();
+      rot.grid[pid][slot] = rotDragTargetVal;
+      saveState();
+      renderRotationMaker();
+    }
+
+    window.addEventListener('mouseup', () => { rotDragging = false; });
+
+    function autoEqualMinutes() {
+      const rot = getActiveRotation();
+      const n = appState.roster.length;
+      if (n === 0) return;
+      appState.roster.forEach(p => { rot.grid[p.id] = Array(16).fill(false); });
+      let cursor = 0;
+      for (let slot = 0; slot < 16; slot++) {
+        for (let k = 0; k < Math.min(5, n); k++) {
+          const p = appState.roster[cursor % n];
+          rot.grid[p.id][slot] = true;
+          cursor++;
+        }
+      }
+      saveState();
+      renderRotationMaker();
+      showToast('Distributed equal minutes across roster.');
+    }
+
+    function clearRotationGrid() {
+      const rot = getActiveRotation();
+      appState.roster.forEach(p => { rot.grid[p.id] = Array(16).fill(false); });
+      saveState();
+      renderRotationMaker();
+    }
+
+    function syncRotationToLiveSubs() {
+      const rot = getActiveRotation();
+      const q = Math.min(4, Math.max(1, appState.liveGame.quarter));
+      const slot = (q - 1) * 4;
+      const planned = appState.roster.filter(p => rot.grid[p.id] && rot.grid[p.id][slot]).map(p => p.id);
+      if (planned.length > 0) {
+        appState.liveGame.onCourtIds = planned;
+        saveState();
+        showToast('Synced Q' + q + ' lineup to Live Subs.');
+      } else {
+        showToast('No players assigned to Q' + q + ' slot 1.');
+      }
+    }
+
+    function printRotationSheet() {
+      document.getElementById('printArea').innerHTML = `
+        <h1>Rotation Sheet</h1>
+        <div style="margin-bottom:10px; color:#475569;">CourtSuite ${APP_VERSION}</div>
+        ${document.getElementById('rotationGridWrap').innerHTML}
+        <div style="margin-top:16px; font-size:12px; color:#475569;">Printed from CourtSuite ${APP_VERSION}</div>
+      `;
+      window.print();
+    }
+
+    /* =========================================================================
+       10. LIVE SUBSTITUTION MANAGER
+       ========================================================================= */
+    function formatClock(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    }
+
+    function renderLiveSubs() {
+      const lg = appState.liveGame;
+      document.getElementById('liveQuarterSelect').value = String(lg.quarter);
+      document.getElementById('liveClockDisplay').textContent = formatClock(lg.clockSeconds);
+      document.getElementById('liveClockBtn').textContent = lg.running ? 'Pause Clock' : 'Start Clock';
+      document.getElementById('homeScoreDisplay').textContent = String(lg.homeScore);
+      document.getElementById('awayScoreDisplay').textContent = String(lg.awayScore);
+      document.getElementById('onCourtCount').textContent = String(lg.onCourtIds.length);
+
+      // Rotation sync banner
+      const rot = getActiveRotation();
+      const q = Math.min(4, Math.max(1, lg.quarter));
+      const slot = (q - 1) * 4;
+      const planned = appState.roster.filter(p => rot.grid[p.id] && rot.grid[p.id][slot]);
+      const plannedNames = planned.length ? planned.map(p => '#' + p.number + ' ' + p.name.split(' ')[0]).join(', ') : 'None assigned';
+      document.getElementById('rotationSyncBanner').innerHTML = `
+        <div class="text-sm"><strong>Planned Q${q} Lineup:</strong> ${escapeHtml(plannedNames)}</div>
+        <button type="button" class="btn btn-primary" onclick="applyPlannedLineup()">Apply Planned Lineup</button>
+      `;
+
+      const onCourtSet = new Set(lg.onCourtIds);
+      const onCourtPlayers = appState.roster.filter(p => onCourtSet.has(p.id));
+      const benchPlayers = appState.roster.filter(p => !onCourtSet.has(p.id));
+
+      function renderRow(p, isOn) {
+        const fouls = lg.fouls[p.id] || 0;
+        const dots = [1, 2, 3, 4, 5].map(n =>
+          `<button type="button" class="foul-dot ${fouls >= n ? 'active' : ''}" onclick="setPlayerFouls('${p.id}', ${fouls === n ? n - 1 : n})" title="${n} fouls"></button>`
+        ).join('');
+        return `
+          <div class="player-row">
+            <div>
+              <div class="fw-600">#${escapeHtml(p.number)} ${escapeHtml(p.name)} <span class="text-sm text-muted">(${escapeHtml(p.pos)})</span></div>
+              <div style="display:flex; align-items:center; gap:10px; margin-top:4px;">
+                <span class="text-sm text-muted tabular">Time: ${formatClock(lg.secondsPlayed[p.id] || 0)}</span>
+                <span class="foul-dots">${dots}</span>
+              </div>
+            </div>
+            <button type="button" class="btn ${isOn ? '' : 'btn-primary'}" onclick="toggleSubPlayer('${p.id}')">${isOn ? 'Sub Out' : 'Sub In'}</button>
+          </div>
+        `;
+      }
+
+      document.getElementById('liveOnCourtList').innerHTML = onCourtPlayers.length ? onCourtPlayers.map(p => renderRow(p, true)).join('') : '<div class="text-sm text-muted">No players on court.</div>';
+      document.getElementById('liveBenchList').innerHTML = benchPlayers.length ? benchPlayers.map(p => renderRow(p, false)).join('') : '<div class="text-sm text-muted">No players on bench.</div>';
+
+      const logEl = document.getElementById('liveSubLog');
+      logEl.innerHTML = lg.subLog.length
+        ? lg.subLog.map(item => `<div class="text-sm" style="padding:4px 0; border-bottom:1px solid var(--border);">${escapeHtml(item)}</div>`).join('')
+        : '<div class="text-sm text-muted">No substitutions logged yet.</div>';
+    }
+
+    function toggleLiveClock() {
+      const lg = appState.liveGame;
+      if (lg.running) {
+        lg.running = false;
+        clearInterval(liveTimerInterval);
+        liveTimerInterval = null;
+      } else {
+        lg.running = true;
+        liveTimerInterval = setInterval(() => {
+          if (lg.clockSeconds > 0) {
+            lg.clockSeconds--;
+            lg.onCourtIds.forEach(id => { lg.secondsPlayed[id] = (lg.secondsPlayed[id] || 0) + 1; });
+            renderLiveSubs();
+          } else {
+            toggleLiveClock();
+          }
+        }, 1000);
+      }
+      renderLiveSubs();
+    }
+
+    function resetLiveClock() {
+      if (appState.liveGame.running) toggleLiveClock();
+      appState.liveGame.clockSeconds = getActiveRotation().quarterMinutes * 60;
+      saveState();
+      renderLiveSubs();
+    }
+
+    function setLiveQuarter(q) {
+      appState.liveGame.quarter = Number(q) || 1;
+      saveState();
+      renderLiveSubs();
+    }
+
+    function adjustScore(side, delta) {
+      const key = side === 'home' ? 'homeScore' : 'awayScore';
+      appState.liveGame[key] = Math.max(0, (appState.liveGame[key] || 0) + delta);
+      saveState();
+      renderLiveSubs();
+    }
+
+    function setPlayerFouls(pid, count) {
+      appState.liveGame.fouls[pid] = count;
+      saveState();
+      renderLiveSubs();
+    }
+
+    function toggleSubPlayer(pid) {
+      const lg = appState.liveGame;
+      const p = appState.roster.find(x => x.id === pid);
+      const idx = lg.onCourtIds.indexOf(pid);
+      const stamp = 'Q' + lg.quarter + ' ' + formatClock(lg.clockSeconds);
+      if (idx >= 0) {
+        lg.onCourtIds.splice(idx, 1);
+        lg.subLog.unshift(stamp + ' | SUB OUT: #' + p.number + ' ' + p.name);
+      } else {
+        lg.onCourtIds.push(pid);
+        lg.subLog.unshift(stamp + ' | SUB IN: #' + p.number + ' ' + p.name);
+      }
+      saveState();
+      renderLiveSubs();
+    }
+
+    function applyPlannedLineup() {
+      const rot = getActiveRotation();
+      const q = Math.min(4, Math.max(1, appState.liveGame.quarter));
+      const planned = appState.roster.filter(p => rot.grid[p.id] && rot.grid[p.id][(q - 1) * 4]).map(p => p.id);
+      if (!planned.length) { showToast('No planned players for Q' + q + '.'); return; }
+      appState.liveGame.onCourtIds = planned;
+      appState.liveGame.subLog.unshift('Q' + q + ' ' + formatClock(appState.liveGame.clockSeconds) + ' | Applied planned lineup');
+      saveState();
+      renderLiveSubs();
+      showToast('Applied planned Q' + q + ' lineup.');
+    }
+
+    function clearSubLog() {
+      appState.liveGame.subLog = [];
+      saveState();
+      renderLiveSubs();
+    }
+
+    /* =========================================================================
+       11. PRACTICE PLANNER
+       ========================================================================= */
+    function getActivePractice() {
+      return appState.practices.find(p => p.id === appState.activePracticeId) || appState.practices[0];
+    }
+
+    function selectPracticePlan(id) {
+      appState.activePracticeId = id;
+      saveState();
+      renderPracticePlanner();
+    }
+
+    function createNewPracticePlan() {
+      const plan = {
+        id: 'prac-' + Date.now(),
+        title: 'New Practice Plan',
+        date: '2026-12-10',
+        startTime: '15:30',
+        location: 'Main Gym',
+        segments: [{ id: 'seg-' + Date.now(), name: 'Warmup', category: 'Warmup', minutes: 10, playId: '', videoUrl: '', notes: '' }]
+      };
+      appState.practices.unshift(plan);
+      appState.activePracticeId = plan.id;
+      saveState();
+      renderPracticePlanner();
+    }
+
+    function addPracticeSegment() {
+      const plan = getActivePractice();
+      plan.segments.push({ id: 'seg-' + Date.now(), name: 'New Drill', category: 'Skill', minutes: 10, playId: '', videoUrl: '', notes: '' });
+      saveState();
+      renderPracticePlanner();
+    }
+
+    function moveSegment(idx, dir) {
+      const segs = getActivePractice().segments;
+      const target = idx + dir;
+      if (target < 0 || target >= segs.length) return;
+      const tmp = segs[idx];
+      segs[idx] = segs[target];
+      segs[target] = tmp;
+      saveState();
+      renderPracticePlanner();
+    }
+
+    function deleteSegment(idx) {
+      getActivePractice().segments.splice(idx, 1);
+      saveState();
+      renderPracticePlanner();
+    }
+
+    function updateSegmentField(idx, field, val) {
+      getActivePractice().segments[idx][field] = field === 'minutes' ? Math.max(1, Number(val) || 1) : val;
+      saveState();
+      renderPracticePlanner();
+    }
+
+    function addMinutesToTime(hhmm, mins) {
+      const parts = String(hhmm || '15:30').split(':');
+      const total = (Number(parts[0]) || 0) * 60 + (Number(parts[1]) || 0) + mins;
+      const h = Math.floor(total / 60) % 24;
+      const m = total % 60;
+      return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+    }
+
+    function renderPracticePlanner() {
+      const sel = document.getElementById('practicePlanSelect');
+      sel.innerHTML = appState.practices.map(p =>
+        `<option value="${p.id}" ${p.id === appState.activePracticeId ? 'selected' : ''}>${escapeHtml(p.title)}</option>`
+      ).join('');
+
+      const plan = getActivePractice();
+      const catColors = { Warmup: '#0EA5E9', Skill: '#8B5CF6', Offense: '#C2571A', Defense: '#0F172A', Scrimmage: '#15803D', Conditioning: '#D97706' };
+      const totalMins = plan.segments.reduce((acc, s) => acc + (Number(s.minutes) || 0), 0);
+
+      const barHtml = totalMins > 0 ? plan.segments.map(s => {
+        const pct = ((Number(s.minutes) || 0) / totalMins) * 100;
+        return `<div style="width:${pct}%; background:${catColors[s.category] || '#64748B'};" title="${escapeHtml(s.category)}: ${s.minutes}m"></div>`;
+      }).join('') : '';
+
+      let elapsed = 0;
+      const segsHtml = plan.segments.map((s, idx) => {
+        const startStr = addMinutesToTime(plan.startTime, elapsed);
+        elapsed += Number(s.minutes) || 0;
+        const endStr = addMinutesToTime(plan.startTime, elapsed);
+        const playOpts = '<option value="">Attach Play (Optional)</option>' + appState.plays.map(pl =>
+          `<option value="${pl.id}" ${pl.id === s.playId ? 'selected' : ''}>${escapeHtml(pl.title)}</option>`
+        ).join('');
+
+        return `
+          <div class="seg-row">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1;">
+                <span class="text-sm fw-600 tabular text-muted">${startStr} - ${endStr}</span>
+                <input class="input" style="max-width:240px;" value="${escapeHtml(s.name)}" onchange="updateSegmentField(${idx}, 'name', this.value)" />
+                <select class="select" style="width:130px;" onchange="updateSegmentField(${idx}, 'category', this.value)">
+                  ${['Warmup', 'Skill', 'Offense', 'Defense', 'Scrimmage', 'Conditioning'].map(c => `<option value="${c}" ${c === s.category ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+                <input type="number" min="1" class="input tabular" style="width:72px;" value="${s.minutes}" onchange="updateSegmentField(${idx}, 'minutes', this.value)" />
+                <span class="text-sm text-muted">min</span>
+              </div>
+              <div style="display:flex; gap:4px;">
+                <button type="button" class="btn" onclick="moveSegment(${idx}, -1)">Up</button>
+                <button type="button" class="btn" onclick="moveSegment(${idx}, 1)">Down</button>
+                <button type="button" class="btn btn-danger" onclick="deleteSegment(${idx})">Delete</button>
+              </div>
+            </div>
+            <div class="practice-seg-grid">
+              <input class="input" placeholder="Coaching notes..." value="${escapeHtml(s.notes || '')}" onchange="updateSegmentField(${idx}, 'notes', this.value)" />
+              <div style="display:flex; gap:4px;">
+                <select class="select" onchange="updateSegmentField(${idx}, 'playId', this.value)">${playOpts}</select>
+                ${s.playId ? `<button type="button" class="btn" onclick="previewPlayModal('${s.playId}')">View</button>` : ''}
+              </div>
+              <input class="input" placeholder="Video URL (optional)" value="${escapeHtml(s.videoUrl || '')}" onchange="updateSegmentField(${idx}, 'videoUrl', this.value)" />
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('practiceBody').innerHTML = `
+        <div class="practice-meta-grid">
+          <div><label class="field-label">Plan title</label><input class="input" value="${escapeHtml(plan.title)}" onchange="getActivePractice().title=this.value; saveState(); renderPracticePlanner();" /></div>
+          <div><label class="field-label">Date</label><input type="date" class="input" value="${escapeHtml(plan.date)}" onchange="getActivePractice().date=this.value; saveState();" /></div>
+          <div><label class="field-label">Start time</label><input type="time" class="input" value="${escapeHtml(plan.startTime)}" onchange="getActivePractice().startTime=this.value; saveState(); renderPracticePlanner();" /></div>
+          <div><label class="field-label">Location</label><input class="input" value="${escapeHtml(plan.location)}" onchange="getActivePractice().location=this.value; saveState();" /></div>
+        </div>
+        <div class="text-sm fw-600 tabular">Total Duration: ${totalMins} minutes</div>
+        <div class="breakdown-bar">${barHtml}</div>
+        <div>${segsHtml}</div>
+      `;
+    }
+
+    function printPracticePlan() {
+      const plan = getActivePractice();
+      let elapsed = 0;
+      const rows = plan.segments.map(s => {
+        const t1 = addMinutesToTime(plan.startTime, elapsed);
+        elapsed += Number(s.minutes) || 0;
+        const t2 = addMinutesToTime(plan.startTime, elapsed);
+        return `<tr><td style="border:1px solid #CBD5E1; padding:6px;">${t1} - ${t2}</td><td style="border:1px solid #CBD5E1; padding:6px;">${s.minutes}m</td><td style="border:1px solid #CBD5E1; padding:6px;"><strong>${escapeHtml(s.name)}</strong> (${escapeHtml(s.category)})<br/>${escapeHtml(s.notes || '')}</td></tr>`;
+      }).join('');
+      document.getElementById('printArea').innerHTML = `
+        <h1>${escapeHtml(plan.title)}</h1>
+        <div style="margin-bottom:12px; color:#475569;">${escapeHtml(plan.date)} | ${escapeHtml(plan.location)} | CourtSuite ${APP_VERSION}</div>
+        <table style="width:100%; border-collapse:collapse;"><thead><tr><th style="border:1px solid #CBD5E1; padding:6px; text-align:left;">Time</th><th style="border:1px solid #CBD5E1; padding:6px; text-align:left;">Dur</th><th style="border:1px solid #CBD5E1; padding:6px; text-align:left;">Activity</th></tr></thead><tbody>${rows}</tbody></table>
+        <div style="margin-top:16px; font-size:12px; color:#475569;">Printed from CourtSuite ${APP_VERSION}</div>
+      `;
+      window.print();
+    }
+
+    /* =========================================================================
+       12. TEAM HUB (ROSTER, CALENDAR, TASKS, MESSENGER)
+       ========================================================================= */
+    function switchHubTab(tab) {
+      activeHubTab = tab;
+      document.querySelectorAll('[data-hubtab]').forEach(btn => {
+        btn.classList.toggle('btn-active', btn.dataset.hubtab === tab);
+      });
+      renderTeamHub();
+    }
+
+    function renderTeamHub() {
+      const el = document.getElementById('hubContent');
+      if (!el) return;
+
+      if (activeHubTab === 'roster') {
+        if (!selectedAttendanceEventId && appState.events.length) selectedAttendanceEventId = appState.events[0].id;
+        const evOpts = appState.events.map(e => `<option value="${e.id}" ${e.id === selectedAttendanceEventId ? 'selected' : ''}>${escapeHtml(e.title)} (${escapeHtml(e.date)})</option>`).join('');
+        const attMap = (selectedAttendanceEventId && appState.attendance[selectedAttendanceEventId]) || {};
+
+        const rows = appState.roster.map(p => {
+          const totalEvs = appState.events.length || 1;
+          const presentCnt = appState.events.filter(e => appState.attendance[e.id] && appState.attendance[e.id][p.id] === 'Present').length;
+          const pct = Math.round((presentCnt / totalEvs) * 100);
+          const status = attMap[p.id] || 'Present';
+          return `
+            <div class="hub-list-row">
+              <div>
+                <div class="fw-600">#${escapeHtml(p.number)} ${escapeHtml(p.name)} <span class="text-sm text-muted">(${escapeHtml(p.pos)})</span></div>
+                <div class="text-sm text-muted">${escapeHtml(p.notes || '')} | Attendance: <span class="tabular fw-600">${pct}%</span></div>
+              </div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <select class="select" style="width:120px;" onchange="setAttendance('${p.id}', this.value)">
+                  ${['Present', 'Late', 'Excused', 'Absent'].map(st => `<option value="${st}" ${st === status ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+                <button type="button" class="btn btn-danger" onclick="removeRosterPlayer('${p.id}')">Remove</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        el.innerHTML = `
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:14px;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <input id="newPlayerName" class="input" style="width:160px;" placeholder="Player name" />
+              <input id="newPlayerNum" class="input" style="width:70px;" placeholder="#" />
+              <input id="newPlayerPos" class="input" style="width:70px;" placeholder="Pos" />
+              <button type="button" class="btn btn-primary" onclick="addRosterPlayer()">Add Player</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="text-sm fw-600">Event:</span>
+              <select class="select" style="width:220px;" onchange="selectedAttendanceEventId=this.value; renderTeamHub();">${evOpts}</select>
+            </div>
+          </div>
+          ${rows}
+        `;
+      } else if (activeHubTab === 'calendar') {
+        const rows = appState.events.map(ev => `
+          <div class="hub-list-row">
+            <div>
+              <div class="fw-600">${escapeHtml(ev.title)} <span class="text-sm text-muted">(${escapeHtml(ev.type)})</span></div>
+              <div class="text-sm text-muted">${escapeHtml(ev.date)} at ${escapeHtml(ev.time)} | ${escapeHtml(ev.location)}</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              ${['Going', 'Maybe', 'Out'].map(r => `<button type="button" class="btn ${ev.rsvp === r ? 'btn-active' : ''}" onclick="setEventRsvp('${ev.id}', '${r}')">${r}</button>`).join('')}
+            </div>
+          </div>
+        `).join('');
+        el.innerHTML = `
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+            <input id="newEvTitle" class="input" style="width:180px;" placeholder="Event title" />
+            <select id="newEvType" class="select" style="width:110px;"><option>Practice</option><option>Game</option><option>Film</option></select>
+            <input id="newEvDate" type="date" class="input" style="width:140px;" value="2026-12-10" />
+            <input id="newEvTime" type="time" class="input" style="width:110px;" value="16:00" />
+            <input id="newEvLoc" class="input" style="width:130px;" placeholder="Location" value="Main Gym" />
+            <button type="button" class="btn btn-primary" onclick="addCalendarEvent()">Add Event</button>
+          </div>
+          ${rows}
+        `;
+      } else if (activeHubTab === 'tasks') {
+        const playOpts = '<option value="">Assign Play (Optional)</option>' + appState.plays.map(p => `<option value="${p.id}">${escapeHtml(p.title)}</option>`).join('');
+        const rows = appState.tasks.map(t => `
+          <div class="hub-list-row">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+              <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTaskDone('${t.id}')" />
+              <span class="${t.done ? 'text-muted' : 'fw-600'}" style="${t.done ? 'text-decoration:line-through;' : ''}">${escapeHtml(t.title)}</span>
+              <span class="text-sm text-muted">(${escapeHtml(t.assignee)} | Due ${escapeHtml(t.due)})</span>
+            </label>
+            <div style="display:flex; gap:6px;">
+              ${t.playId ? `<button type="button" class="btn" onclick="previewPlayModal('${t.playId}')">View Play</button>` : ''}
+              <button type="button" class="btn btn-danger" onclick="deleteTask('${t.id}')">Delete</button>
+            </div>
+          </div>
+        `).join('');
+        el.innerHTML = `
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+            <input id="newTaskTitle" class="input" style="width:200px;" placeholder="Homework or task..." />
+            <input id="newTaskAssignee" class="input" style="width:140px;" placeholder="Assignee" value="All Players" />
+            <select id="newTaskPlay" class="select" style="width:180px;">${playOpts}</select>
+            <input id="newTaskDue" type="date" class="input" style="width:140px;" value="2026-12-09" />
+            <button type="button" class="btn btn-primary" onclick="addTask()">Add Task</button>
+          </div>
+          ${rows}
+        `;
+      } else if (activeHubTab === 'messenger') {
+        const msgs = appState.messages.filter(m => m.channel === activeChannel);
+        const playOpts = '<option value="">Attach Play</option>' + appState.plays.map(p => `<option value="${p.id}">${escapeHtml(p.title)}</option>`).join('');
+        const msgHtml = msgs.map(m => `
+          <div class="hub-list-row" style="${m.pinned ? 'background:var(--accent-soft); padding:10px; border-radius:6px;' : ''}">
+            <div>
+              <div class="fw-600">${escapeHtml(m.author)} <span class="text-sm text-muted">${escapeHtml(m.time)} ${m.pinned ? '| Pinned' : ''}</span></div>
+              <div class="text-base" style="margin-top:2px;">${escapeHtml(m.text)}</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              ${m.playId ? `<button type="button" class="btn" onclick="previewPlayModal('${m.playId}')">View Play</button>` : ''}
+              <button type="button" class="btn" onclick="togglePinMessage('${m.id}')">${m.pinned ? 'Unpin' : 'Pin'}</button>
+            </div>
+          </div>
+        `).join('');
+        el.innerHTML = `
+          <div style="display:flex; gap:6px; margin-bottom:12px;">
+            ${['#general', '#coaches', '#varsity'].map(ch => `<button type="button" class="btn ${activeChannel === ch ? 'btn-active' : ''}" onclick="activeChannel='${ch}'; renderTeamHub();">${ch}</button>`).join('')}
+          </div>
+          <div style="margin-bottom:14px;">${msgHtml || '<div class="text-sm text-muted">No messages in this channel yet.</div>'}</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <input id="newMsgText" class="input" style="flex:1; min-width:200px;" placeholder="Message ${activeChannel}..." />
+            <select id="newMsgPlay" class="select" style="width:180px;">${playOpts}</select>
+            <button type="button" class="btn btn-primary" onclick="sendChannelMessage()">Send</button>
+          </div>
+        `;
+      }
+    }
+
+    function addRosterPlayer() {
+      const name = (document.getElementById('newPlayerName').value || '').trim();
+      if (!name) return;
+      const p = {
+        id: 'p-' + Date.now(),
+        name,
+        number: (document.getElementById('newPlayerNum').value || '0').trim(),
+        pos: (document.getElementById('newPlayerPos').value || 'G').trim(),
+        notes: ''
+      };
+      appState.roster.push(p);
+      appState.rotations.forEach(r => { r.grid[p.id] = Array(16).fill(false); });
+      appState.liveGame.secondsPlayed[p.id] = 0;
+      appState.liveGame.fouls[p.id] = 0;
+      saveState();
+      renderTeamHub();
+    }
+
+    function removeRosterPlayer(pid) {
+      appState.roster = appState.roster.filter(p => p.id !== pid);
+      appState.liveGame.onCourtIds = appState.liveGame.onCourtIds.filter(id => id !== pid);
+      saveState();
+      renderTeamHub();
+    }
+
+    function setAttendance(pid, status) {
+      if (!selectedAttendanceEventId) return;
+      if (!appState.attendance[selectedAttendanceEventId]) appState.attendance[selectedAttendanceEventId] = {};
+      appState.attendance[selectedAttendanceEventId][pid] = status;
+      saveState();
+      renderTeamHub();
+    }
+
+    function addCalendarEvent() {
+      const title = (document.getElementById('newEvTitle').value || '').trim();
+      if (!title) return;
+      const ev = {
+        id: 'ev-' + Date.now(),
+        title,
+        type: document.getElementById('newEvType').value,
+        date: document.getElementById('newEvDate').value,
+        time: document.getElementById('newEvTime').value,
+        location: document.getElementById('newEvLoc').value,
+        rsvp: 'Going'
+      };
+      appState.events.unshift(ev);
+      appState.attendance[ev.id] = {};
+      appState.roster.forEach(p => { appState.attendance[ev.id][p.id] = 'Present'; });
+      saveState();
+      renderTeamHub();
+    }
+
+    function setEventRsvp(id, rsvp) {
+      const ev = appState.events.find(e => e.id === id);
+      if (ev) { ev.rsvp = rsvp; saveState(); renderTeamHub(); }
+    }
+
+    function addTask() {
+      const title = (document.getElementById('newTaskTitle').value || '').trim();
+      if (!title) return;
+      appState.tasks.unshift({
+        id: 't-' + Date.now(),
+        title,
+        assignee: document.getElementById('newTaskAssignee').value || 'All Players',
+        playId: document.getElementById('newTaskPlay').value || '',
+        due: document.getElementById('newTaskDue').value || '',
+        done: false
+      });
+      saveState();
+      renderTeamHub();
+    }
+
+    function toggleTaskDone(id) {
+      const t = appState.tasks.find(x => x.id === id);
+      if (t) { t.done = !t.done; saveState(); renderTeamHub(); }
+    }
+
+    function deleteTask(id) {
+      appState.tasks = appState.tasks.filter(x => x.id !== id);
+      saveState();
+      renderTeamHub();
+    }
+
+    function sendChannelMessage() {
+      const text = (document.getElementById('newMsgText').value || '').trim();
+      if (!text) return;
+      appState.messages.push({
+        id: 'm-' + Date.now(),
+        channel: activeChannel,
+        author: 'Coach',
+        text,
+        playId: document.getElementById('newMsgPlay').value || '',
+        pinned: false,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      });
+      saveState();
+      renderTeamHub();
+    }
+
+    function togglePinMessage(id) {
+      const m = appState.messages.find(x => x.id === id);
+      if (m) { m.pinned = !m.pinned; saveState(); renderTeamHub(); }
+    }
+
+    /* =========================================================================
+       13. SAFE BOOTSTRAP & WINDOW RESIZE
+       ========================================================================= */
+    function initApp() {
+      loadState();
+      setupCourtPointerEvents();
+      renderRecoveryBanners();
+      if (!checkHashImport()) {
+        if (appState.plays.length > 0) {
+          loadPlayIntoEditor(appState.plays[0]);
+        } else {
+          loadPlayIntoEditor(createEmptyBlankPlay());
+        }
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('modalBackdrop').classList.contains('hidden')) {
+        fitExportPreviewCanvas();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      CLEAN_HTML_SNAPSHOT = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      try {
+        initApp();
+      } catch (err) {
+        console.error('CourtSuite boot error, resetting to defaults:', err);
+        resetToCleanDefaults();
+      }
+    });
+  </script>
+
+</body></html>
