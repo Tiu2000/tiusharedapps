@@ -1,0 +1,2839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>VoxelCraft P2P</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-panel: rgba(15, 18, 25, 0.78);
+      --bg-panel-solid: rgba(18, 22, 31, 0.94);
+      --border-subtle: rgba(255, 255, 255, 0.14);
+      --border-strong: rgba(255, 255, 255, 0.28);
+      --text-primary: #f3f6fc;
+      --text-secondary: #a5b1c5;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #34d399;
+      --danger: #f87171;
+      --warning: #fbbf24;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: var(--text-primary);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Crosshair */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 20px;
+      height: 20px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0.9;
+    }
+    #crosshair::before,
+    #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 2px rgba(0, 0, 0, 0.85);
+    }
+    #crosshair::before {
+      top: 9px;
+      left: 2px;
+      width: 16px;
+      height: 2px;
+    }
+    #crosshair::after {
+      top: 2px;
+      left: 9px;
+      width: 2px;
+      height: 16px;
+    }
+
+    /* HUD Containers */
+    .hud-glass {
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    #hud-top-left {
+      position: fixed;
+      top: calc(12px + var(--safe-top));
+      left: calc(12px + var(--safe-left));
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      max-width: calc(100vw - 180px);
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .peer-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    #hud-top-right {
+      position: fixed;
+      top: calc(12px + var(--safe-top));
+      right: calc(12px + var(--safe-right));
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 11px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      position: relative;
+    }
+    .icon-btn:hover {
+      background: rgba(30, 38, 54, 0.9);
+      border-color: var(--border-strong);
+    }
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+    .icon-btn.active {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: var(--accent);
+      color: #7dd3fc;
+    }
+    .icon-btn .badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #082f49;
+      font-size: 10px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .icon-btn .badge.show {
+      display: flex;
+    }
+
+    /* Hotbar */
+    #hotbar-wrap {
+      position: fixed;
+      bottom: calc(14px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: calc(100vw - 24px);
+    }
+
+    #selected-block-label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(15, 18, 25, 0.72);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      pointer-events: none;
+    }
+
+    #hotbar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px;
+      overflow-x: auto;
+      max-width: 100%;
+      scrollbar-width: none;
+    }
+    #hotbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .hotbar-slot {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      flex: 0 0 44px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 2px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .hotbar-slot:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .hotbar-slot.selected {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.2);
+      transform: translateY(-2px);
+    }
+    .hotbar-slot canvas {
+      width: 28px;
+      height: 28px;
+      image-rendering: pixelated;
+      border-radius: 4px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .hotbar-key {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 9px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.65);
+      pointer-events: none;
+    }
+
+    /* Mobile Touch Controls */
+    #touch-controls {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      display: none;
+    }
+    #touch-controls.visible {
+      display: block;
+    }
+
+    #joystick-zone {
+      position: fixed;
+      left: calc(18px + var(--safe-left));
+      bottom: calc(92px + var(--safe-bottom));
+      width: 124px;
+      height: 124px;
+      border-radius: 50%;
+      background: rgba(15, 18, 25, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #joystick-knob {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      transform: translate(0px, 0px);
+      pointer-events: none;
+    }
+
+    #action-pad {
+      position: fixed;
+      right: calc(16px + var(--safe-right));
+      bottom: calc(92px + var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .touch-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      background: rgba(15, 18, 25, 0.68);
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(8px);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 10px;
+      font-weight: 600;
+      pointer-events: auto;
+      touch-action: none;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease, background 0.1s ease;
+    }
+    .touch-btn:active,
+    .touch-btn.pressed {
+      transform: scale(0.92);
+      background: rgba(56, 189, 248, 0.35);
+      border-color: var(--accent);
+    }
+    .touch-btn.break-btn:active,
+    .touch-btn.break-btn.pressed {
+      background: rgba(248, 113, 113, 0.35);
+      border-color: var(--danger);
+    }
+    .touch-btn.place-btn:active,
+    .touch-btn.place-btn.pressed {
+      background: rgba(52, 211, 153, 0.35);
+      border-color: var(--success);
+    }
+
+    #fly-touch-row {
+      display: none;
+    }
+    #fly-touch-row.visible {
+      display: flex;
+    }
+
+    /* Toast Notifications */
+    #toast-container {
+      position: fixed;
+      top: calc(64px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      max-width: min(92vw, 380px);
+    }
+    .toast {
+      padding: 9px 14px;
+      border-radius: 10px;
+      background: var(--bg-panel-solid);
+      border: 1px solid var(--border-strong);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+      animation: toastIn 0.2s ease;
+      text-align: center;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Chat Drawer */
+    #chat-overlay {
+      position: fixed;
+      left: calc(12px + var(--safe-left));
+      bottom: calc(96px + var(--safe-bottom));
+      width: min(340px, calc(100vw - 24px));
+      z-index: 35;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #chat-overlay.open {
+      display: flex;
+    }
+    #chat-messages {
+      max-height: 200px;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .chat-msg {
+      line-height: 1.35;
+      word-break: break-word;
+    }
+    .chat-msg .sender {
+      font-weight: 700;
+      margin-right: 6px;
+    }
+    .chat-msg.system {
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+    #chat-form {
+      display: flex;
+      border-top: 1px solid var(--border-subtle);
+      background: rgba(10, 12, 18, 0.65);
+    }
+    #chat-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      padding: 10px 12px;
+      font-size: 13px;
+      outline: none;
+      font-family: inherit;
+    }
+    #chat-send {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      padding: 0 14px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(7, 10, 16, 0.68);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      background: var(--bg-panel-solid);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .modal-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border-radius: 11px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+    }
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: var(--border-strong);
+    }
+    .btn:active {
+      transform: scale(0.98);
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: transparent;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      color: #f0f9ff;
+    }
+    .btn-danger {
+      background: rgba(248, 113, 113, 0.18);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+    }
+    .btn-full {
+      width: 100%;
+    }
+
+    .field-group {
+      margin-bottom: 14px;
+    }
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    .text-input, .text-area {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+    .text-input:focus, .text-area:focus {
+      border-color: var(--accent);
+    }
+    .text-area {
+      min-height: 76px;
+      resize: vertical;
+      font-family: monospace;
+      font-size: 11px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--text-primary);
+    }
+
+    .swatch-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+    .swatch.selected {
+      border-color: #ffffff;
+      transform: scale(1.1);
+    }
+
+    .room-code-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      margin-bottom: 12px;
+    }
+    .room-code-text {
+      font-family: 'Space Grotesk', monospace;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #7dd3fc;
+    }
+
+    .peer-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .peer-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 13px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 14px 0 18px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .control-item {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+    }
+    .control-item strong {
+      display: block;
+      color: var(--text-primary);
+      margin-bottom: 2px;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 14px;
+    }
+    .setting-row:last-child {
+      border-bottom: none;
+    }
+
+    .status-text {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+
+    @media (max-width: 640px) {
+      .hud-pill {
+        padding: 6px 9px;
+        font-size: 12px;
+      }
+      .icon-btn {
+        width: 36px;
+        height: 36px;
+      }
+      .hotbar-slot {
+        width: 40px;
+        height: 40px;
+        flex: 0 0 40px;
+      }
+      .hotbar-slot canvas {
+        width: 24px;
+        height: 24px;
+      }
+      #joystick-zone {
+        width: 112px;
+        height: 112px;
+        bottom: calc(86px + var(--safe-bottom));
+      }
+      #action-pad {
+        bottom: calc(86px + var(--safe-bottom));
+      }
+      .touch-btn {
+        width: 54px;
+        height: 54px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="crosshair"></div>
+
+  <!-- Top-Left HUD -->
+  <div id="hud-top-left">
+    <div class="hud-glass hud-pill tabular-nums" id="coords-pill">
+      <span id="coords-text">X 24  Y 14  Z 24</span>
+      <span style="opacity:0.4">|</span>
+      <span id="fps-text">60 FPS</span>
+    </div>
+    <div class="hud-glass hud-pill" id="peer-pill" style="display:none; cursor:pointer;" title="Multiplayer status">
+      <span class="peer-dot"></span>
+      <span id="peer-count-text">1 online</span>
+    </div>
+    <button class="icon-btn" id="btn-time" title="Toggle Day / Night" aria-label="Toggle Day or Night">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+    </button>
+  </div>
+
+  <!-- Top-Right HUD -->
+  <div id="hud-top-right">
+    <button class="icon-btn" id="btn-multiplayer" title="Multiplayer (M)" aria-label="Multiplayer">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span class="badge" id="mp-badge">1</span>
+    </button>
+    <button class="icon-btn" id="btn-chat" title="Chat (T)" aria-label="Chat">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span class="badge" id="chat-badge">0</span>
+    </button>
+    <button class="icon-btn" id="btn-fly" title="Toggle Fly Mode (F)" aria-label="Toggle Fly Mode">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg>
+    </button>
+    <button class="icon-btn" id="btn-audio" title="Mute / Unmute Audio" aria-label="Mute or Unmute Audio">
+      <svg id="icon-sound-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      <svg id="icon-sound-off" style="display:none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+    </button>
+    <button class="icon-btn" id="btn-menu" title="Menu & Settings (Esc)" aria-label="Menu and Settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+    </button>
+  </div>
+
+  <!-- Hotbar -->
+  <div id="hotbar-wrap">
+    <div id="selected-block-label">Grass</div>
+    <div id="hotbar" class="hud-glass"></div>
+  </div>
+
+  <!-- Mobile Touch Controls -->
+  <div id="touch-controls">
+    <div id="joystick-zone">
+      <div id="joystick-knob"></div>
+    </div>
+    <div id="action-pad">
+      <div class="action-row" id="fly-touch-row">
+        <button class="touch-btn" id="touch-fly-up" aria-label="Fly Up">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m18 15-6-6-6 6"/></svg>
+          <span>Up</span>
+        </button>
+        <button class="touch-btn" id="touch-fly-down" aria-label="Fly Down">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+          <span>Down</span>
+        </button>
+      </div>
+      <div class="action-row">
+        <button class="touch-btn break-btn" id="touch-break" aria-label="Break Block">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-8.5 8.5a2.12 2.12 0 1 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/></svg>
+          <span>Break</span>
+        </button>
+        <button class="touch-btn place-btn" id="touch-place" aria-label="Place Block">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>Place</span>
+        </button>
+      </div>
+      <div class="action-row">
+        <button class="touch-btn" id="touch-jump" style="width:126px; height:48px; flex-direction:row; gap:6px;" aria-label="Jump">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+          <span>Jump</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat Overlay -->
+  <div id="chat-overlay" class="hud-glass">
+    <div id="chat-messages"></div>
+    <form id="chat-form">
+      <input id="chat-input" type="text" placeholder="Type a message..." maxlength="160" autocomplete="off" />
+      <button id="chat-send" type="submit">Send</button>
+    </form>
+  </div>
+
+  <!-- Toasts -->
+  <div id="toast-container"></div>
+
+  <!-- Welcome / Pause Modal -->
+  <div class="modal-backdrop open" id="menu-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h1 class="modal-title font-display">VoxelCraft P2P</h1>
+          <div style="font-size:13px; color:var(--text-secondary); margin-top:2px;">3D Voxel Sandbox with WebRTC Multiplayer</div>
+        </div>
+      </div>
+
+      <div id="controls-summary" class="controls-grid"></div>
+
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
+        <button class="btn btn-primary btn-full" id="btn-play">Play / Resume</button>
+        <button class="btn btn-full" id="btn-open-mp-from-menu">Multiplayer (P2P)</button>
+      </div>
+
+      <div style="border-top:1px solid var(--border-subtle); padding-top:8px;">
+        <div class="setting-row">
+          <span>Touch controls</span>
+          <input type="checkbox" id="toggle-touch" style="width:18px; height:18px; accent-color:var(--accent); cursor:pointer;" />
+        </div>
+        <div class="setting-row">
+          <span>New random world</span>
+          <button class="btn" id="btn-regen-world" style="padding:6px 12px; font-size:12px;">Generate</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multiplayer Modal -->
+  <div class="modal-backdrop" id="mp-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title font-display">Multiplayer (P2P)</h2>
+        <button class="icon-btn" id="btn-close-mp" style="width:34px; height:34px;" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="player-name-input">Display name</label>
+        <input class="text-input" id="player-name-input" type="text" maxlength="16" placeholder="Builder" />
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Avatar shirt color</label>
+        <div class="swatch-row" id="color-swatches"></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="peerjs">Room Code (PeerJS)</button>
+        <button class="tab-btn" data-tab="manual">Manual WebRTC</button>
+      </div>
+
+      <!-- PeerJS Tab -->
+      <div id="tab-peerjs">
+        <div id="mp-disconnected-view">
+          <button class="btn btn-primary btn-full" id="btn-host-room" style="margin-bottom:14px;">Host new room</button>
+          <div style="display:flex; gap:8px;">
+            <input class="text-input" id="join-code-input" type="text" placeholder="Enter room code (e.g. VC-84K2)" style="text-transform:uppercase;" />
+            <button class="btn" id="btn-join-room" style="white-space:nowrap;">Join</button>
+          </div>
+        </div>
+
+        <div id="mp-connected-view" style="display:none;">
+          <div class="room-code-box">
+            <div>
+              <div style="font-size:11px; color:var(--text-secondary); font-weight:600;">ROOM CODE</div>
+              <div class="room-code-text" id="active-room-code">VC-0000</div>
+            </div>
+            <button class="btn" id="btn-copy-code" style="padding:8px 12px; font-size:12px;">Copy code</button>
+          </div>
+          <div style="font-size:12px; font-weight:600; color:var(--text-secondary);">Connected players</div>
+          <div class="peer-list" id="peer-list"></div>
+          <button class="btn btn-danger btn-full" id="btn-disconnect" style="margin-top:14px;">Disconnect</button>
+        </div>
+
+        <div class="status-text" id="mp-status">Ready to host or join a peer-to-peer room.</div>
+      </div>
+
+      <!-- Manual WebRTC Tab -->
+      <div id="tab-manual" style="display:none;">
+        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:10px;">
+          Connect directly without a signaling server by exchanging Offer and Answer text.
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:10px;">
+          <button class="btn btn-primary" id="btn-manual-offer" style="flex:1; font-size:12px;">1. Create Offer (Host)</button>
+          <button class="btn" id="btn-manual-answer" style="flex:1; font-size:12px;">2. Create Answer (Guest)</button>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Local SDP (copy and send to friend)</label>
+          <textarea class="text-area" id="manual-local-sdp" readonly placeholder="Click Create Offer or Create Answer..."></textarea>
+          <button class="btn" id="btn-copy-sdp" style="margin-top:6px; padding:6px 10px; font-size:12px;">Copy SDP</button>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Remote SDP (paste from friend)</label>
+          <textarea class="text-area" id="manual-remote-sdp" placeholder="Paste friend's Offer or Answer JSON here..."></textarea>
+          <button class="btn btn-primary" id="btn-manual-connect" style="margin-top:6px; padding:8px 12px; font-size:12px;">3. Apply Remote Answer / Connect</button>
+        </div>
+        <div class="status-text" id="manual-status">Idle.</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // =========================================================================
+    // 1. CONSTANTS & BLOCK DEFINITIONS
+    // =========================================================================
+    const WORLD_X = 48;
+    const WORLD_Y = 32;
+    const WORLD_Z = 48;
+    const CHUNK_SIZE = 16;
+    const WATER_LEVEL = 7;
+
+    const BLOCK = {
+      AIR: 0,
+      GRASS: 1,
+      DIRT: 2,
+      STONE: 3,
+      COBBLE: 4,
+      LOG: 5,
+      PLANKS: 6,
+      LEAVES: 7,
+      SAND: 8,
+      BRICKS: 9,
+      GLASS: 10,
+      GLOWSTONE: 11,
+      WATER: 12
+    };
+
+    // Atlas has 16 columns x 1 row of 16x16 tiles (256x16 canvas)
+    const TILE = {
+      GRASS_TOP: 0,
+      GRASS_SIDE: 1,
+      DIRT: 2,
+      STONE: 3,
+      COBBLE: 4,
+      LOG_TOP: 5,
+      LOG_SIDE: 6,
+      PLANKS: 7,
+      LEAVES: 8,
+      SAND: 9,
+      BRICKS: 10,
+      GLASS: 11,
+      GLOWSTONE: 12,
+      WATER: 13
+    };
+    const ATLAS_COLS = 16;
+
+    const BLOCK_DEFS = {
+      [BLOCK.GRASS]:     { name: 'Grass',       solid: true,  transparent: false, top: TILE.GRASS_TOP, side: TILE.GRASS_SIDE, bottom: TILE.DIRT, color: 0x5ca13e },
+      [BLOCK.DIRT]:      { name: 'Dirt',        solid: true,  transparent: false, top: TILE.DIRT,      side: TILE.DIRT,       bottom: TILE.DIRT, color: 0x8b5a2b },
+      [BLOCK.STONE]:     { name: 'Stone',       solid: true,  transparent: false, top: TILE.STONE,     side: TILE.STONE,      bottom: TILE.STONE, color: 0x7f858d },
+      [BLOCK.COBBLE]:    { name: 'Cobblestone', solid: true,  transparent: false, top: TILE.COBBLE,    side: TILE.COBBLE,     bottom: TILE.COBBLE, color: 0x696e75 },
+      [BLOCK.LOG]:       { name: 'Oak Log',     solid: true,  transparent: false, top: TILE.LOG_TOP,   side: TILE.LOG_SIDE,   bottom: TILE.LOG_TOP, color: 0x6b4b2a },
+      [BLOCK.PLANKS]:    { name: 'Oak Planks',  solid: true,  transparent: false, top: TILE.PLANKS,    side: TILE.PLANKS,     bottom: TILE.PLANKS, color: 0xb58852 },
+      [BLOCK.LEAVES]:    { name: 'Leaves',      solid: true,  transparent: true,  top: TILE.LEAVES,    side: TILE.LEAVES,     bottom: TILE.LEAVES, color: 0x3f8f3a },
+      [BLOCK.SAND]:      { name: 'Sand',        solid: true,  transparent: false, top: TILE.SAND,      side: TILE.SAND,       bottom: TILE.SAND, color: 0xdcc78a },
+      [BLOCK.BRICKS]:    { name: 'Bricks',      solid: true,  transparent: false, top: TILE.BRICKS,    side: TILE.BRICKS,     bottom: TILE.BRICKS, color: 0xa64b3a },
+      [BLOCK.GLASS]:     { name: 'Glass',       solid: true,  transparent: true,  top: TILE.GLASS,     side: TILE.GLASS,      bottom: TILE.GLASS, color: 0xb8e5f8 },
+      [BLOCK.GLOWSTONE]: { name: 'Glowstone',   solid: true,  transparent: false, top: TILE.GLOWSTONE, side: TILE.GLOWSTONE,  bottom: TILE.GLOWSTONE, color: 0xf7d06b },
+      [BLOCK.WATER]:     { name: 'Water',       solid: false, transparent: true,  top: TILE.WATER,     side: TILE.WATER,      bottom: TILE.WATER, color: 0x2c88d9 }
+    };
+
+    const HOTBAR_BLOCKS = [
+      BLOCK.GRASS, BLOCK.DIRT, BLOCK.STONE, BLOCK.COBBLE,
+      BLOCK.LOG, BLOCK.PLANKS, BLOCK.LEAVES, BLOCK.SAND,
+      BLOCK.BRICKS, BLOCK.GLASS, BLOCK.GLOWSTONE
+    ];
+    const HOTBAR_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'];
+
+    const AVATAR_COLORS = ['#38bdf8', '#34d399', '#f87171', '#fbbf24', '#a78bfa', '#f472b6', '#fb923c', '#e2e8f0'];
+
+    // =========================================================================
+    // 2. PROCEDURAL 16x16 PIXEL-ART TEXTURE ATLAS
+    // =========================================================================
+    function createTextureAtlas() {
+      const canvas = document.createElement('canvas');
+      canvas.width = ATLAS_COLS * 16;
+      canvas.height = 16;
+      const ctx = canvas.getContext('2d');
+
+      function drawTile(index, fn) {
+        const ox = index * 16;
+        for (let y = 0; y < 16; y++) {
+          for (let x = 0; x < 16; x++) {
+            const hash = ((x * 374761393 + y * 668265263 + index * 1274126177) ^ 0x5bf03635) >>> 0;
+            const r = (hash % 1000) / 1000;
+            ctx.fillStyle = fn(x, y, r);
+            ctx.fillRect(ox + x, y, 1, 1);
+          }
+        }
+      }
+
+      // Grass Top
+      drawTile(TILE.GRASS_TOP, (x, y, r) => r < 0.25 ? '#4c9436' : r < 0.65 ? '#5da841' : '#6cb84c');
+      // Grass Side
+      drawTile(TILE.GRASS_SIDE, (x, y, r) => {
+        const edge = 3 + ((x * 7) % 3);
+        if (y < edge) return r < 0.4 ? '#4d9637' : '#63b046';
+        return r < 0.2 ? '#6f4826' : r < 0.75 ? '#855830' : '#946438';
+      });
+      // Dirt
+      drawTile(TILE.DIRT, (x, y, r) => r < 0.22 ? '#6d4725' : r < 0.72 ? '#845730' : '#96653a');
+      // Stone
+      drawTile(TILE.STONE, (x, y, r) => r < 0.2 ? '#6c727a' : r < 0.75 ? '#828891' : '#959ba3');
+      // Cobblestone
+      drawTile(TILE.COBBLE, (x, y, r) => {
+        const mortar = (y % 4 === 0) || ((x + (Math.floor(y / 4) % 2) * 3) % 6 === 0);
+        if (mortar) return '#4d5259';
+        return r < 0.35 ? '#6d737c' : r < 0.75 ? '#858b94' : '#9aa0a8';
+      });
+      // Log Top
+      drawTile(TILE.LOG_TOP, (x, y, r) => {
+        const dx = x - 7.5, dy = y - 7.5;
+        const d = Math.hypot(dx, dy);
+        if (d > 6.5) return '#593d22';
+        if (Math.floor(d) % 2 === 0) return '#b08956';
+        return '#946e40';
+      });
+      // Log Side
+      drawTile(TILE.LOG_SIDE, (x, y, r) => {
+        if (x % 4 === 0 && r > 0.3) return '#4e351d';
+        return r < 0.45 ? '#634528' : '#745231';
+      });
+      // Oak Planks
+      drawTile(TILE.PLANKS, (x, y, r) => {
+        if (y % 4 === 0) return '#7c5832';
+        if ((x + Math.floor(y / 4) * 5) % 12 === 0) return '#876038';
+        return r < 0.4 ? '#ad804b' : '#be9059';
+      });
+      // Leaves
+      drawTile(TILE.LEAVES, (x, y, r) => {
+        if (r < 0.16) return 'rgba(34, 92, 34, 0.35)';
+        return r < 0.5 ? '#2f7a2f' : r < 0.85 ? '#3e943b' : '#52ab49';
+      });
+      // Sand
+      drawTile(TILE.SAND, (x, y, r) => r < 0.25 ? '#cbb579' : r < 0.75 ? '#dcc88c' : '#e8d7a1');
+      // Bricks
+      drawTile(TILE.BRICKS, (x, y, r) => {
+        const row = Math.floor(y / 4);
+        const mortar = (y % 4 === 0) || ((x + (row % 2) * 4) % 8 === 0);
+        if (mortar) return '#c9c4bc';
+        return r < 0.35 ? '#964032' : r < 0.75 ? '#ad4d3c' : '#be5947';
+      });
+      // Glass
+      drawTile(TILE.GLASS, (x, y) => {
+        if (x === 0 || x === 15 || y === 0 || y === 15) return 'rgba(215, 242, 255, 0.92)';
+        if ((x === 3 && y === 3) || (x === 4 && y === 2) || (x === 11 && y === 12)) return 'rgba(255, 255, 255, 0.85)';
+        return 'rgba(175, 228, 250, 0.28)';
+      });
+      // Glowstone
+      drawTile(TILE.GLOWSTONE, (x, y, r) => {
+        if (r < 0.2) return '#c98c2e';
+        if (r < 0.55) return '#f2c14e';
+        return '#fff0a6';
+      });
+      // Water
+      drawTile(TILE.WATER, (x, y, r) => {
+        if ((x + y) % 5 === 0 && r > 0.45) return 'rgba(130, 206, 255, 0.72)';
+        return 'rgba(36, 134, 214, 0.68)';
+      });
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.magFilter = THREE.NearestFilter;
+      texture.minFilter = THREE.NearestFilter;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.generateMipmaps = false;
+
+      return { canvas, texture };
+    }
+
+    // =========================================================================
+    // 3. PROCEDURAL WEB AUDIO SFX
+    // =========================================================================
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+      playBreak() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const bufferSize = Math.floor(this.ctx.sampleRate * 0.08);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(650 + Math.random() * 250, t);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.18, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(t);
+      }
+      playPlace() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(240 + Math.random() * 40, t);
+        osc.frequency.exponentialRampToValueAtTime(110, t + 0.06);
+        gain.gain.setValueAtTime(0.16, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.07);
+      }
+      playJump() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(120, t);
+        osc.frequency.exponentialRampToValueAtTime(210, t + 0.07);
+        gain.gain.setValueAtTime(0.09, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.085);
+      }
+    }
+    const sfx = new SoundFX();
+
+    // =========================================================================
+    // 4. DETERMINISTIC SEEDED TERRAIN & CHUNKED MESH ENGINE
+    // =========================================================================
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function valueNoise2D(x, z, seed) {
+      const xi = Math.floor(x);
+      const zi = Math.floor(z);
+      const xf = x - xi;
+      const zf = z - zi;
+      const u = xf * xf * (3 - 2 * xf);
+      const v = zf * zf * (3 - 2 * zf);
+
+      const hash = (ix, iz) => {
+        let h = (ix * 374761393 + iz * 668265263 + seed * 1442695041) | 0;
+        h = (h ^ (h >>> 13)) * 1274126177;
+        return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+      };
+
+      const n00 = hash(xi, zi);
+      const n10 = hash(xi + 1, zi);
+      const n01 = hash(xi, zi + 1);
+      const n11 = hash(xi + 1, zi + 1);
+
+      const nx0 = n00 * (1 - u) + n10 * u;
+      const nx1 = n01 * (1 - u) + n11 * u;
+      return nx0 * (1 - v) + nx1 * v;
+    }
+
+    function fbm2D(x, z, seed) {
+      let val = 0;
+      let amp = 0.55;
+      let freq = 0.065;
+      for (let i = 0; i < 3; i++) {
+        val += valueNoise2D(x * freq, z * freq, seed + i * 97) * amp;
+        freq *= 2.05;
+        amp *= 0.45;
+      }
+      return val;
+    }
+
+    let worldSeed = Math.floor(Math.random() * 900000) + 100000;
+    const worldData = new Uint8Array(WORLD_X * WORLD_Y * WORLD_Z);
+    const blockDeltas = new Map(); // "x,y,z" -> blockId
+
+    function idx(x, y, z) {
+      return (y * WORLD_Z + z) * WORLD_X + x;
+    }
+
+    function inBounds(x, y, z) {
+      return x >= 0 && x < WORLD_X && y >= 0 && y < WORLD_Y && z >= 0 && z < WORLD_Z;
+    }
+
+    function getBlock(x, y, z) {
+      if (!inBounds(x, y, z)) return BLOCK.AIR;
+      return worldData[idx(x, y, z)];
+    }
+
+    function setBlockRaw(x, y, z, id) {
+      if (!inBounds(x, y, z)) return;
+      worldData[idx(x, y, z)] = id;
+    }
+
+    function generateWorld(seed) {
+      worldSeed = seed;
+      worldData.fill(BLOCK.AIR);
+      blockDeltas.clear();
+      const rand = mulberry32(seed);
+
+      const heights = new Int32Array(WORLD_X * WORLD_Z);
+
+      for (let z = 0; z < WORLD_Z; z++) {
+        for (let x = 0; x < WORLD_X; x++) {
+          const n = fbm2D(x, z, seed);
+          const h = Math.max(3, Math.min(WORLD_Y - 10, Math.floor(4 + n * 13)));
+          heights[z * WORLD_X + x] = h;
+
+          for (let y = 0; y <= h; y++) {
+            if (y === 0) {
+              setBlockRaw(x, y, z, BLOCK.STONE);
+            } else if (y < h - 2) {
+              setBlockRaw(x, y, z, BLOCK.STONE);
+            } else if (y < h) {
+              setBlockRaw(x, y, z, h <= WATER_LEVEL + 1 ? BLOCK.SAND : BLOCK.DIRT);
+            } else {
+              setBlockRaw(x, y, z, h <= WATER_LEVEL + 1 ? BLOCK.SAND : BLOCK.GRASS);
+            }
+          }
+          for (let y = h + 1; y <= WATER_LEVEL; y++) {
+            setBlockRaw(x, y, z, BLOCK.WATER);
+          }
+        }
+      }
+
+      // Deterministic voxel trees
+      for (let z = 3; z < WORLD_Z - 3; z++) {
+        for (let x = 3; x < WORLD_X - 3; x++) {
+          const h = heights[z * WORLD_X + x];
+          if (h > WATER_LEVEL + 1 && rand() < 0.018) {
+            const trunkH = 4 + Math.floor(rand() * 2);
+            if (h + trunkH + 2 >= WORLD_Y) continue;
+            for (let ty = 1; ty <= trunkH; ty++) {
+              setBlockRaw(x, h + ty, z, BLOCK.LOG);
+            }
+            for (let ly = trunkH - 1; ly <= trunkH + 1; ly++) {
+              const radius = ly === trunkH + 1 ? 1 : 2;
+              for (let lz = -radius; lz <= radius; lz++) {
+                for (let lx = -radius; lx <= radius; lx++) {
+                  if (Math.abs(lx) === 2 && Math.abs(lz) === 2 && rand() < 0.6) continue;
+                  const bx = x + lx, by = h + ly, bz = z + lz;
+                  if (getBlock(bx, by, bz) === BLOCK.AIR) {
+                    setBlockRaw(bx, by, bz, BLOCK.LEAVES);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. THREE.JS SCENE, LIGHTING, CLOUDS, CHUNK MESHER
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 140);
+
+    const { canvas: atlasCanvas, texture: atlasTexture } = createTextureAtlas();
+
+    const opaqueMaterial = new THREE.MeshLambertMaterial({
+      map: atlasTexture,
+      vertexColors: true
+    });
+    const transparentMaterial = new THREE.MeshLambertMaterial({
+      map: atlasTexture,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.84,
+      alphaTest: 0.05,
+      side: THREE.DoubleSide
+    });
+
+    // Lighting & Sky
+    const hemiLight = new THREE.HemisphereLight(0xdff4ff, 0x4c5a44, 0.85);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff6e0, 0.9);
+    dirLight.position.set(36, 54, 24);
+    scene.add(dirLight);
+
+    let isNight = false;
+    function applyTimeOfDay(night) {
+      isNight = night;
+      if (isNight) {
+        scene.background = new THREE.Color(0x0b1224);
+        scene.fog = new THREE.Fog(0x0b1224, 26, 78);
+        hemiLight.color.setHex(0x4a6494);
+        hemiLight.groundColor.setHex(0x161b29);
+        hemiLight.intensity = 0.55;
+        dirLight.color.setHex(0x9bb8ff);
+        dirLight.intensity = 0.4;
+      } else {
+        scene.background = new THREE.Color(0x7cc4fa);
+        scene.fog = new THREE.Fog(0x7cc4fa, 34, 92);
+        hemiLight.color.setHex(0xdff4ff);
+        hemiLight.groundColor.setHex(0x4c5a44);
+        hemiLight.intensity = 0.85;
+        dirLight.color.setHex(0xfff6e0);
+        dirLight.intensity = 0.9;
+      }
+    }
+    applyTimeOfDay(false);
+
+    // Drifting Blocky Clouds
+    const cloudGroup = new THREE.Group();
+    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82 });
+    const clouds = [];
+    for (let i = 0; i < 14; i++) {
+      const w = 4 + Math.floor(Math.random() * 6);
+      const d = 3 + Math.floor(Math.random() * 4);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, d), cloudMat);
+      mesh.position.set(Math.random() * WORLD_X, WORLD_Y + 4 + Math.random() * 4, Math.random() * WORLD_Z);
+      cloudGroup.add(mesh);
+      clouds.push({ mesh, speed: 0.35 + Math.random() * 0.35 });
+    }
+    scene.add(cloudGroup);
+
+    // Target Block Highlight Wireframe
+    const highlightGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.006, 1.006, 1.006));
+    const highlightMat = new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.85 });
+    const highlightBox = new THREE.LineSegments(highlightGeo, highlightMat);
+    highlightBox.visible = false;
+    scene.add(highlightBox);
+
+    // Break Particles
+    const particles = [];
+    const particleGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+    function spawnBreakParticles(bx, by, bz, blockId) {
+      const def = BLOCK_DEFS[blockId];
+      if (!def) return;
+      const mat = new THREE.MeshLambertMaterial({ color: def.color });
+      for (let i = 0; i < 8; i++) {
+        const m = new THREE.Mesh(particleGeo, mat);
+        m.position.set(bx + 0.2 + Math.random() * 0.6, by + 0.2 + Math.random() * 0.6, bz + 0.2 + Math.random() * 0.6);
+        scene.add(m);
+        particles.push({
+          mesh: m,
+          vx: (Math.random() - 0.5) * 4.2,
+          vy: 1.8 + Math.random() * 3.0,
+          vz: (Math.random() - 0.5) * 4.2,
+          life: 0.45 + Math.random() * 0.25
+        });
+      }
+    }
+
+    // Chunk Mesh Builder with Hidden-Face Culling
+    const chunkMeshes = new Map(); // "cx,cz" -> { opaque, transparent }
+    const FACES = [
+      { dir: [0, 1, 0],  shade: 1.0,  face: 'top',    corners: [[0,1,1,0,0],[1,1,1,1,0],[1,1,0,1,1],[0,1,0,0,1]] },
+      { dir: [0, -1, 0], shade: 0.56, face: 'bottom', corners: [[0,0,0,0,0],[1,0,0,1,0],[1,0,1,1,1],[0,0,1,0,1]] },
+      { dir: [1, 0, 0],  shade: 0.82, face: 'side',   corners: [[1,0,1,0,0],[1,0,0,1,0],[1,1,0,1,1],[1,1,1,0,1]] },
+      { dir: [-1, 0, 0], shade: 0.78, face: 'side',   corners: [[0,0,0,0,0],[0,0,1,1,0],[0,1,1,1,1],[0,1,0,0,1]] },
+      { dir: [0, 0, 1],  shade: 0.88, face: 'side',   corners: [[0,0,1,0,0],[1,0,1,1,0],[1,1,1,1,1],[0,1,1,0,1]] },
+      { dir: [0, 0, -1], shade: 0.72, face: 'side',   corners: [[1,0,0,0,0],[0,0,0,1,0],[0,1,0,1,1],[1,1,0,0,1]] }
+    ];
+
+    function buildChunk(cx, cz) {
+      const key = `${cx},${cz}`;
+      const existing = chunkMeshes.get(key);
+      if (existing) {
+        if (existing.opaque) { scene.remove(existing.opaque); existing.opaque.geometry.dispose(); }
+        if (existing.transparent) { scene.remove(existing.transparent); existing.transparent.geometry.dispose(); }
+      }
+
+      const op = { pos: [], norm: [], uv: [], col: [], idx: [] };
+      const tr = { pos: [], norm: [], uv: [], col: [], idx: [] };
+
+      const startX = cx * CHUNK_SIZE;
+      const startZ = cz * CHUNK_SIZE;
+      const endX = Math.min(startX + CHUNK_SIZE, WORLD_X);
+      const endZ = Math.min(startZ + CHUNK_SIZE, WORLD_Z);
+
+      for (let y = 0; y < WORLD_Y; y++) {
+        for (let z = startZ; z < endZ; z++) {
+          for (let x = startX; x < endX; x++) {
+            const id = getBlock(x, y, z);
+            if (id === BLOCK.AIR) continue;
+            const def = BLOCK_DEFS[id];
+            const target = def.transparent ? tr : op;
+
+            for (let f = 0; f < 6; f++) {
+              const face = FACES[f];
+              const nx = x + face.dir[0];
+              const ny = y + face.dir[1];
+              const nz = z + face.dir[2];
+              const neighbor = getBlock(nx, ny, nz);
+
+              if (neighbor !== BLOCK.AIR) {
+                const nDef = BLOCK_DEFS[neighbor];
+                if (!nDef.transparent) continue;
+                if (def.transparent && neighbor === id) continue;
+              }
+
+              const tileIndex = def[face.face];
+              const u0 = (tileIndex + 0.002) / ATLAS_COLS;
+              const u1 = (tileIndex + 0.998) / ATLAS_COLS;
+              const baseVertex = target.pos.length / 3;
+
+              for (let c = 0; c < 4; c++) {
+                const corner = face.corners[c];
+                target.pos.push(x + corner[0], y + corner[1], z + corner[2]);
+                target.norm.push(face.dir[0], face.dir[1], face.dir[2]);
+                target.uv.push(corner[3] === 0 ? u0 : u1, corner[4] === 0 ? 0.002 : 0.998);
+                target.col.push(face.shade, face.shade, face.shade);
+              }
+              target.idx.push(baseVertex, baseVertex + 1, baseVertex + 2, baseVertex, baseVertex + 2, baseVertex + 3);
+            }
+          }
+        }
+      }
+
+      const makeMesh = (buf, mat) => {
+        if (buf.idx.length === 0) return null;
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(buf.norm, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
+        geo.setIndex(buf.idx);
+        const mesh = new THREE.Mesh(geo, mat);
+        scene.add(mesh);
+        return mesh;
+      };
+
+      chunkMeshes.set(key, {
+        opaque: makeMesh(op, opaqueMaterial),
+        transparent: makeMesh(tr, transparentMaterial)
+      });
+    }
+
+    function rebuildAllChunks() {
+      const numX = Math.ceil(WORLD_X / CHUNK_SIZE);
+      const numZ = Math.ceil(WORLD_Z / CHUNK_SIZE);
+      for (let cz = 0; cz < numZ; cz++) {
+        for (let cx = 0; cx < numX; cx++) {
+          buildChunk(cx, cz);
+        }
+      }
+    }
+
+    function rebuildChunkAt(x, z) {
+      const cx = Math.floor(x / CHUNK_SIZE);
+      const cz = Math.floor(z / CHUNK_SIZE);
+      buildChunk(cx, cz);
+      const lx = x % CHUNK_SIZE;
+      const lz = z % CHUNK_SIZE;
+      if (lx === 0 && cx > 0) buildChunk(cx - 1, cz);
+      if (lx === CHUNK_SIZE - 1 && (cx + 1) * CHUNK_SIZE < WORLD_X) buildChunk(cx + 1, cz);
+      if (lz === 0 && cz > 0) buildChunk(cx, cz - 1);
+      if (lz === CHUNK_SIZE - 1 && (cz + 1) * CHUNK_SIZE < WORLD_Z) buildChunk(cx, cz + 1);
+    }
+
+    function setBlock(x, y, z, id, broadcast = true) {
+      if (!inBounds(x, y, z)) return;
+      const prev = getBlock(x, y, z);
+      if (prev === id) return;
+      setBlockRaw(x, y, z, id);
+      blockDeltas.set(`${x},${y},${z}`, id);
+      rebuildChunkAt(x, z);
+      if (broadcast) {
+        net.broadcastBlock(x, y, z, id);
+      }
+    }
+
+    // =========================================================================
+    // 6. VOXEL RAYCASTING (3D DDA)
+    // =========================================================================
+    function raycastVoxel(maxDist = 6.2) {
+      const origin = camera.position;
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+
+      let x = Math.floor(origin.x);
+      let y = Math.floor(origin.y);
+      let z = Math.floor(origin.z);
+
+      const stepX = dir.x >= 0 ? 1 : -1;
+      const stepY = dir.y >= 0 ? 1 : -1;
+      const stepZ = dir.z >= 0 ? 1 : -1;
+
+      const tDeltaX = dir.x !== 0 ? Math.abs(1 / dir.x) : 1e9;
+      const tDeltaY = dir.y !== 0 ? Math.abs(1 / dir.y) : 1e9;
+      const tDeltaZ = dir.z !== 0 ? Math.abs(1 / dir.z) : 1e9;
+
+      let tMaxX = dir.x !== 0 ? ((stepX > 0 ? x + 1 - origin.x : origin.x - x) * tDeltaX) : 1e9;
+      let tMaxY = dir.y !== 0 ? ((stepY > 0 ? y + 1 - origin.y : origin.y - y) * tDeltaY) : 1e9;
+      let tMaxZ = dir.z !== 0 ? ((stepZ > 0 ? z + 1 - origin.z : origin.z - z) * tDeltaZ) : 1e9;
+
+      let nx = 0, ny = 0, nz = 0;
+      let dist = 0;
+
+      while (dist <= maxDist) {
+        const b = getBlock(x, y, z);
+        if (b !== BLOCK.AIR && b !== BLOCK.WATER) {
+          return { hit: true, x, y, z, nx, ny, nz, blockId: b };
+        }
+        if (tMaxX < tMaxY) {
+          if (tMaxX < tMaxZ) {
+            x += stepX; dist = tMaxX; tMaxX += tDeltaX; nx = -stepX; ny = 0; nz = 0;
+          } else {
+            z += stepZ; dist = tMaxZ; tMaxZ += tDeltaZ; nx = 0; ny = 0; nz = -stepZ;
+          }
+        } else {
+          if (tMaxY < tMaxZ) {
+            y += stepY; dist = tMaxY; tMaxY += tDeltaY; nx = 0; ny = -stepY; nz = 0;
+          } else {
+            z += stepZ; dist = tMaxZ; tMaxZ += tDeltaZ; nx = 0; ny = 0; nz = -stepZ;
+          }
+        }
+      }
+      return { hit: false };
+    }
+
+    // =========================================================================
+    // 7. PLAYER PHYSICS & COLLISION
+    // =========================================================================
+    const player = {
+      x: 24.5,
+      y: 18,
+      z: 24.5,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      yaw: 0,
+      pitch: -0.2,
+      halfW: 0.3,
+      height: 1.75,
+      eyeH: 1.55,
+      onGround: false,
+      flying: false,
+      walking: false,
+      selectedSlot: 0
+    };
+
+    function spawnPlayerSafe() {
+      const sx = Math.floor(WORLD_X / 2);
+      const sz = Math.floor(WORLD_Z / 2);
+      let sy = WORLD_Y - 2;
+      for (let y = WORLD_Y - 2; y >= 1; y--) {
+        const b = getBlock(sx, y, sz);
+        if (b !== BLOCK.AIR && b !== BLOCK.WATER) {
+          sy = y + 1.1;
+          break;
+        }
+      }
+      player.x = sx + 0.5;
+      player.y = sy;
+      player.z = sz + 0.5;
+      player.vx = player.vy = player.vz = 0;
+    }
+
+    function isSolidAt(bx, by, bz) {
+      const b = getBlock(bx, by, bz);
+      if (b === BLOCK.AIR) return false;
+      return BLOCK_DEFS[b].solid;
+    }
+
+    function collidesAt(px, py, pz) {
+      const minX = Math.floor(px - player.halfW);
+      const maxX = Math.floor(px + player.halfW);
+      const minY = Math.floor(py);
+      const maxY = Math.floor(py + player.height - 0.01);
+      const minZ = Math.floor(pz - player.halfW);
+      const maxZ = Math.floor(pz + player.halfW);
+
+      for (let y = minY; y <= maxY; y++) {
+        for (let z = minZ; z <= maxZ; z++) {
+          for (let x = minX; x <= maxX; x++) {
+            if (isSolidAt(x, y, z)) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function blockIntersectsPlayer(bx, by, bz) {
+      return (
+        bx + 1 > player.x - player.halfW &&
+        bx < player.x + player.halfW &&
+        by + 1 > player.y &&
+        by < player.y + player.height &&
+        bz + 1 > player.z - player.halfW &&
+        bz < player.z + player.halfW
+      );
+    }
+
+    // =========================================================================
+    // 8. REMOTE PLAYER 3D AVATARS
+    // =========================================================================
+    const remotePlayers = new Map(); // peerId -> { group, head, leftArm, rightArm, leftLeg, rightLeg, nameSprite, heldMesh, state, target }
+
+    function createNametagSprite(name) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = 'rgba(15, 18, 25, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(16, 12, 224, 40, 12);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 26px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(name.slice(0, 14), 128, 33);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(1.5, 0.38, 1);
+      sprite.position.set(0, 2.15, 0);
+      return sprite;
+    }
+
+    function createRemoteAvatar(id, name, colorHex) {
+      const group = new THREE.Group();
+      const skinMat = new THREE.MeshLambertMaterial({ color: 0xe6b89c });
+      const shirtMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(colorHex || '#38bdf8') });
+      const pantsMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+      // Head
+      const head = new THREE.Group();
+      head.position.set(0, 1.5, 0);
+      const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), skinMat);
+      head.add(headBox);
+      const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), eyeMat);
+      leftEye.position.set(-0.1, 0.04, -0.23);
+      const rightEye = leftEye.clone();
+      rightEye.position.x = 0.1;
+      head.add(leftEye, rightEye);
+      group.add(head);
+
+      // Torso
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.65, 0.26), shirtMat);
+      torso.position.set(0, 0.95, 0);
+      group.add(torso);
+
+      // Arms
+      const armGeo = new THREE.BoxGeometry(0.2, 0.62, 0.2);
+      armGeo.translate(0, -0.24, 0);
+      const leftArm = new THREE.Mesh(armGeo, shirtMat);
+      leftArm.position.set(-0.36, 1.2, 0);
+      const rightArm = new THREE.Mesh(armGeo, shirtMat);
+      rightArm.position.set(0.36, 1.2, 0);
+
+      // Held block cube on right arm
+      const heldMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), new THREE.MeshLambertMaterial({ color: 0x5ca13e }));
+      heldMesh.position.set(0, -0.5, -0.14);
+      rightArm.add(heldMesh);
+      group.add(leftArm, rightArm);
+
+      // Legs
+      const legGeo = new THREE.BoxGeometry(0.22, 0.62, 0.22);
+      legGeo.translate(0, -0.31, 0);
+      const leftLeg = new THREE.Mesh(legGeo, pantsMat);
+      leftLeg.position.set(-0.13, 0.62, 0);
+      const rightLeg = new THREE.Mesh(legGeo, pantsMat);
+      rightLeg.position.set(0.13, 0.62, 0);
+      group.add(leftLeg, rightLeg);
+
+      const nameSprite = createNametagSprite(name || 'Player');
+      group.add(nameSprite);
+
+      scene.add(group);
+      return {
+        id,
+        name: name || 'Player',
+        color: colorHex || '#38bdf8',
+        group, head, leftArm, rightArm, leftLeg, rightLeg, heldMesh, nameSprite,
+        shirtMat,
+        walkPhase: 0,
+        target: { x: 24.5, y: 14, z: 24.5, yaw: 0, pitch: 0, walking: false, heldBlock: BLOCK.GRASS }
+      };
+    }
+
+    function upsertRemotePlayer(data) {
+      if (!data || !data.id || data.id === net.localId) return;
+      let rp = remotePlayers.get(data.id);
+      if (!rp) {
+        rp = createRemoteAvatar(data.id, data.name, data.color);
+        rp.group.position.set(data.x || 24.5, data.y || 14, data.z || 24.5);
+        remotePlayers.set(data.id, rp);
+        updatePeerUI();
+      } else {
+        if (data.name && data.name !== rp.name) {
+          rp.name = data.name;
+          rp.group.remove(rp.nameSprite);
+          rp.nameSprite.material.map.dispose();
+          rp.nameSprite.material.dispose();
+          rp.nameSprite = createNametagSprite(data.name);
+          rp.group.add(rp.nameSprite);
+        }
+        if (data.color && data.color !== rp.color) {
+          rp.color = data.color;
+          rp.shirtMat.color.set(data.color);
+        }
+      }
+      rp.target.x = data.x;
+      rp.target.y = data.y;
+      rp.target.z = data.z;
+      rp.target.yaw = data.yaw || 0;
+      rp.target.pitch = data.pitch || 0;
+      rp.target.walking = !!data.walking;
+      if (data.heldBlock && BLOCK_DEFS[data.heldBlock]) {
+        rp.heldMesh.material.color.setHex(BLOCK_DEFS[data.heldBlock].color);
+      }
+    }
+
+    function removeRemotePlayer(id) {
+      const rp = remotePlayers.get(id);
+      if (!rp) return;
+      scene.remove(rp.group);
+      remotePlayers.delete(id);
+      updatePeerUI();
+    }
+
+    // =========================================================================
+    // 9. P2P MULTIPLAYER (PEERJS + MANUAL WEBRTC FALLBACK)
+    // =========================================================================
+    const net = {
+      mode: 'offline', // 'offline' | 'host' | 'client' | 'manual'
+      localId: 'p-' + Math.random().toString(36).slice(2, 9),
+      localName: 'Builder' + Math.floor(10 + Math.random() * 89),
+      localColor: AVATAR_COLORS[0],
+      roomCode: '',
+      peer: null,
+      connections: new Map(), // peerId -> DataConnection (PeerJS)
+      manualPC: null,
+      manualDC: null,
+
+      isConnected() {
+        return this.mode !== 'offline';
+      },
+
+      sendRaw(conn, msg) {
+        try {
+          if (conn && conn.open) conn.send(msg);
+        } catch (e) {}
+      },
+
+      sendToAll(msg, excludeId = null) {
+        if (this.mode === 'manual' && this.manualDC && this.manualDC.readyState === 'open') {
+          try { this.manualDC.send(JSON.stringify(msg)); } catch (e) {}
+          return;
+        }
+        for (const [id, conn] of this.connections.entries()) {
+          if (id !== excludeId) this.sendRaw(conn, msg);
+        }
+      },
+
+      broadcastBlock(x, y, z, id) {
+        if (!this.isConnected()) return;
+        this.sendToAll({ type: 'block_set', x, y, z, id, from: this.localId });
+      },
+
+      broadcastTime(night) {
+        if (!this.isConnected()) return;
+        this.sendToAll({ type: 'time_sync', isNight: night, from: this.localId });
+      },
+
+      broadcastChat(text) {
+        addChatMessage(this.localName, text, this.localColor);
+        if (!this.isConnected()) return;
+        this.sendToAll({ type: 'chat', id: this.localId, name: this.localName, color: this.localColor, text });
+      },
+
+      broadcastMove() {
+        if (!this.isConnected()) return;
+        const msg = {
+          type: 'player_move',
+          id: this.localId,
+          name: this.localName,
+          color: this.localColor,
+          x: player.x,
+          y: player.y,
+          z: player.z,
+          yaw: player.yaw,
+          pitch: player.pitch,
+          walking: player.walking,
+          heldBlock: HOTBAR_BLOCKS[player.selectedSlot]
+        };
+        this.sendToAll(msg);
+      },
+
+      handleMessage(msg, fromConnId = null) {
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'world_init') {
+          generateWorld(msg.seed);
+          if (Array.isArray(msg.deltas)) {
+            for (const [k, v] of msg.deltas) {
+              const [bx, by, bz] = k.split(',').map(Number);
+              setBlockRaw(bx, by, bz, v);
+              blockDeltas.set(k, v);
+            }
+          }
+          rebuildAllChunks();
+          spawnPlayerSafe();
+          applyTimeOfDay(!!msg.isNight);
+          if (Array.isArray(msg.players)) {
+            for (const p of msg.players) upsertRemotePlayer(p);
+          }
+          showToast('Synced world with host');
+        } else if (msg.type === 'block_set') {
+          setBlock(msg.x, msg.y, msg.z, msg.id, false);
+          if (this.mode === 'host') this.sendToAll(msg, fromConnId);
+        } else if (msg.type === 'player_move') {
+          upsertRemotePlayer(msg);
+          if (this.mode === 'host') this.sendToAll(msg, fromConnId);
+        } else if (msg.type === 'player_leave') {
+          removeRemotePlayer(msg.id);
+          addChatMessage('System', `${msg.name || 'A player'} left the world`, null, true);
+        } else if (msg.type === 'chat') {
+          addChatMessage(msg.name, msg.text, msg.color);
+          if (!chatOverlay.classList.contains('open')) {
+            unreadChat++;
+            updateChatBadge();
+            showToast(`${msg.name}: ${msg.text}`);
+          }
+          if (this.mode === 'host') this.sendToAll(msg, fromConnId);
+        } else if (msg.type === 'time_sync') {
+          applyTimeOfDay(!!msg.isNight);
+          if (this.mode === 'host') this.sendToAll(msg, fromConnId);
+        }
+      },
+
+      buildWorldInitPayload() {
+        const players = [{
+          id: this.localId,
+          name: this.localName,
+          color: this.localColor,
+          x: player.x, y: player.y, z: player.z,
+          yaw: player.yaw, pitch: player.pitch, walking: false
+        }];
+        for (const rp of remotePlayers.values()) {
+          players.push({
+            id: rp.id, name: rp.name, color: rp.color,
+            x: rp.target.x, y: rp.target.y, z: rp.target.z,
+            yaw: rp.target.yaw, pitch: rp.target.pitch, walking: rp.target.walking
+          });
+        }
+        return {
+          type: 'world_init',
+          seed: worldSeed,
+          deltas: Array.from(blockDeltas.entries()),
+          isNight,
+          players
+        };
+      },
+
+      hostRoom() {
+        if (typeof window.Peer === 'undefined') {
+          setMpStatus('PeerJS library failed to load. Try Manual WebRTC tab.');
+          return;
+        }
+        this.disconnect();
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = 'VC-';
+        for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+        this.roomCode = code;
+        const peerId = 'voxelcraft-' + code.toLowerCase();
+        setMpStatus('Creating room...');
+
+        try {
+          this.peer = new window.Peer(peerId);
+        } catch (err) {
+          setMpStatus('Could not initialize PeerJS: ' + err.message);
+          return;
+        }
+
+        this.peer.on('open', () => {
+          this.mode = 'host';
+          setMpStatus('Hosting room. Share your code with friends.');
+          updatePeerUI();
+          showToast('Room hosted: ' + this.roomCode);
+        });
+
+        this.peer.on('connection', (conn) => {
+          conn.on('open', () => {
+            this.connections.set(conn.peer, conn);
+            this.sendRaw(conn, this.buildWorldInitPayload());
+            showToast('A player joined the room');
+            addChatMessage('System', 'A player connected', null, true);
+            updatePeerUI();
+          });
+          conn.on('data', (data) => this.handleMessage(data, conn.peer));
+          conn.on('close', () => {
+            this.connections.delete(conn.peer);
+            removeRemotePlayer(conn.peer);
+            this.sendToAll({ type: 'player_leave', id: conn.peer });
+            updatePeerUI();
+          });
+        });
+
+        this.peer.on('error', (err) => {
+          setMpStatus('Peer error: ' + (err.message || err.type));
+        });
+      },
+
+      joinRoom(rawCode) {
+        if (typeof window.Peer === 'undefined') {
+          setMpStatus('PeerJS library failed to load. Try Manual WebRTC tab.');
+          return;
+        }
+        let code = rawCode.trim().toUpperCase();
+        if (!code) {
+          setMpStatus('Please enter a room code.');
+          return;
+        }
+        if (!code.startsWith('VC-')) code = 'VC-' + code;
+        this.disconnect();
+        this.roomCode = code;
+        setMpStatus('Connecting to ' + code + '...');
+
+        try {
+          this.peer = new window.Peer(this.localId);
+        } catch (err) {
+          setMpStatus('Could not initialize PeerJS: ' + err.message);
+          return;
+        }
+
+        this.peer.on('open', () => {
+          const conn = this.peer.connect('voxelcraft-' + code.toLowerCase(), { reliable: true });
+          conn.on('open', () => {
+            this.mode = 'client';
+            this.connections.set(conn.peer, conn);
+            setMpStatus('Connected to room ' + code);
+            updatePeerUI();
+            showToast('Joined room ' + code);
+          });
+          conn.on('data', (data) => this.handleMessage(data, conn.peer));
+          conn.on('close', () => {
+            showToast('Disconnected from host');
+            this.disconnect();
+          });
+          conn.on('error', (err) => {
+            setMpStatus('Connection error: ' + (err.message || err.type));
+          });
+        });
+
+        this.peer.on('error', (err) => {
+          setMpStatus('Could not join room: ' + (err.message || err.type));
+        });
+      },
+
+      disconnect() {
+        for (const conn of this.connections.values()) {
+          try { conn.close(); } catch (e) {}
+        }
+        this.connections.clear();
+        if (this.peer) {
+          try { this.peer.destroy(); } catch (e) {}
+          this.peer = null;
+        }
+        if (this.manualDC) {
+          try { this.manualDC.close(); } catch (e) {}
+          this.manualDC = null;
+        }
+        if (this.manualPC) {
+          try { this.manualPC.close(); } catch (e) {}
+          this.manualPC = null;
+        }
+        for (const id of Array.from(remotePlayers.keys())) {
+          removeRemotePlayer(id);
+        }
+        this.mode = 'offline';
+        this.roomCode = '';
+        updatePeerUI();
+        setMpStatus('Disconnected.');
+      },
+
+      // Manual WebRTC (Serverless SDP)
+      setupManualDC(dc, isHost) {
+        this.manualDC = dc;
+        dc.onopen = () => {
+          this.mode = 'manual';
+          setManualStatus('Connected directly via WebRTC!');
+          showToast('Manual WebRTC connected');
+          updatePeerUI();
+          if (isHost) {
+            dc.send(JSON.stringify(this.buildWorldInitPayload()));
+          }
+        };
+        dc.onmessage = (ev) => {
+          try {
+            this.handleMessage(JSON.parse(ev.data));
+          } catch (e) {}
+        };
+        dc.onclose = () => {
+          showToast('Manual WebRTC disconnected');
+          this.disconnect();
+        };
+      },
+
+      async createManualOffer() {
+        this.disconnect();
+        setManualStatus('Gathering ICE candidates...');
+        const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+        this.manualPC = pc;
+        const dc = pc.createDataChannel('voxelcraft');
+        this.setupManualDC(dc, true);
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await new Promise((resolve) => {
+          if (pc.iceGatheringState === 'complete') resolve();
+          else pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') resolve(); };
+          setTimeout(resolve, 2500);
+        });
+        document.getElementById('manual-local-sdp').value = JSON.stringify(pc.localDescription);
+        setManualStatus('Offer ready. Copy and send to your friend.');
+      },
+
+      async createManualAnswer() {
+        const remoteText = document.getElementById('manual-remote-sdp').value.trim();
+        if (!remoteText) {
+          setManualStatus('Paste the Host Offer in Remote SDP first.');
+          return;
+        }
+        this.disconnect();
+        setManualStatus('Creating answer...');
+        try {
+          const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+          this.manualPC = pc;
+          pc.ondatachannel = (ev) => this.setupManualDC(ev.channel, false);
+          await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(remoteText)));
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          await new Promise((resolve) => {
+            if (pc.iceGatheringState === 'complete') resolve();
+            else pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') resolve(); };
+            setTimeout(resolve, 2500);
+          });
+          document.getElementById('manual-local-sdp').value = JSON.stringify(pc.localDescription);
+          setManualStatus('Answer ready. Copy and send back to Host.');
+        } catch (err) {
+          setManualStatus('Invalid Offer SDP: ' + err.message);
+        }
+      },
+
+      async applyManualAnswer() {
+        const remoteText = document.getElementById('manual-remote-sdp').value.trim();
+        if (!this.manualPC || !remoteText) {
+          setManualStatus('Create an Offer first and paste the Guest Answer.');
+          return;
+        }
+        try {
+          await this.manualPC.setRemoteDescription(new RTCSessionDescription(JSON.parse(remoteText)));
+          setManualStatus('Connecting...');
+        } catch (err) {
+          setManualStatus('Invalid Answer SDP: ' + err.message);
+        }
+      }
+    };
+
+    // =========================================================================
+    // 10. UI HELPERS, HOTBAR, CHAT, MODALS
+    // =========================================================================
+    const toastContainer = document.getElementById('toast-container');
+    function showToast(text) {
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = text;
+      toastContainer.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Copied to clipboard'); } catch (e) {}
+      ta.remove();
+    }
+
+    // Hotbar setup with miniature block texture previews
+    const hotbarEl = document.getElementById('hotbar');
+    const selectedLabelEl = document.getElementById('selected-block-label');
+    const slotEls = [];
+
+    function renderHotbar() {
+      hotbarEl.innerHTML = '';
+      slotEls.length = 0;
+      HOTBAR_BLOCKS.forEach((blockId, index) => {
+        const def = BLOCK_DEFS[blockId];
+        const slot = document.createElement('button');
+        slot.className = 'hotbar-slot' + (index === player.selectedSlot ? ' selected' : '');
+        slot.title = `${def.name} (${HOTBAR_KEYS[index]})`;
+
+        const keyTag = document.createElement('span');
+        keyTag.className = 'hotbar-key';
+        keyTag.textContent = HOTBAR_KEYS[index];
+        slot.appendChild(keyTag);
+
+        const preview = document.createElement('canvas');
+        preview.width = 16;
+        preview.height = 16;
+        const pctx = preview.getContext('2d');
+        pctx.imageSmoothingEnabled = false;
+        pctx.drawImage(atlasCanvas, def.side * 16, 0, 16, 16, 0, 0, 16, 16);
+        slot.appendChild(preview);
+
+        slot.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectHotbarSlot(index);
+        });
+        hotbarEl.appendChild(slot);
+        slotEls.push(slot);
+      });
+      selectedLabelEl.textContent = BLOCK_DEFS[HOTBAR_BLOCKS[player.selectedSlot]].name;
+    }
+
+    function selectHotbarSlot(index) {
+      player.selectedSlot = (index + HOTBAR_BLOCKS.length) % HOTBAR_BLOCKS.length;
+      slotEls.forEach((el, i) => el.classList.toggle('selected', i === player.selectedSlot));
+      selectedLabelEl.textContent = BLOCK_DEFS[HOTBAR_BLOCKS[player.selectedSlot]].name;
+    }
+
+    // Chat
+    const chatOverlay = document.getElementById('chat-overlay');
+    const chatMessages = document.getElementById('chat-messages');
+    const chatInput = document.getElementById('chat-input');
+    const chatBadge = document.getElementById('chat-badge');
+    let unreadChat = 0;
+
+    function updateChatBadge() {
+      chatBadge.textContent = String(unreadChat);
+      chatBadge.classList.toggle('show', unreadChat > 0);
+    }
+
+    function addChatMessage(sender, text, color = '#38bdf8', isSystem = false) {
+      const row = document.createElement('div');
+      row.className = 'chat-msg' + (isSystem ? ' system' : '');
+      if (isSystem) {
+        row.textContent = text;
+      } else {
+        const s = document.createElement('span');
+        s.className = 'sender';
+        s.style.color = color || '#38bdf8';
+        s.textContent = sender + ':';
+        row.appendChild(s);
+        row.appendChild(document.createTextNode(text));
+      }
+      chatMessages.appendChild(row);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function toggleChat(forceOpen = null) {
+      const open = forceOpen !== null ? forceOpen : !chatOverlay.classList.contains('open');
+      chatOverlay.classList.toggle('open', open);
+      if (open) {
+        unreadChat = 0;
+        updateChatBadge();
+        if (document.pointerLockElement) document.exitPointerLock();
+        setTimeout(() => chatInput.focus(), 20);
+      } else {
+        chatInput.blur();
+      }
+    }
+
+    document.getElementById('chat-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const txt = chatInput.value.trim();
+      if (txt) {
+        net.broadcastChat(txt);
+        chatInput.value = '';
+      }
+      toggleChat(false);
+    });
+
+    // Multiplayer Modal UI
+    const mpModal = document.getElementById('mp-modal');
+    const menuModal = document.getElementById('menu-modal');
+    const peerPill = document.getElementById('peer-pill');
+    const peerCountText = document.getElementById('peer-count-text');
+    const mpBadge = document.getElementById('mp-badge');
+
+    function setMpStatus(text) {
+      document.getElementById('mp-status').textContent = text;
+    }
+    function setManualStatus(text) {
+      document.getElementById('manual-status').textContent = text;
+    }
+
+    function updatePeerUI() {
+      const connected = net.isConnected();
+      const total = 1 + remotePlayers.size;
+      peerPill.style.display = connected ? 'inline-flex' : 'none';
+      peerCountText.textContent = `${total} online`;
+      mpBadge.textContent = String(total);
+      mpBadge.classList.toggle('show', connected);
+
+      document.getElementById('mp-disconnected-view').style.display = connected && net.mode !== 'manual' ? 'none' : 'block';
+      document.getElementById('mp-connected-view').style.display = connected && net.mode !== 'manual' ? 'block' : 'none';
+      document.getElementById('active-room-code').textContent = net.roomCode || 'DIRECT';
+
+      const list = document.getElementById('peer-list');
+      list.innerHTML = '';
+      const selfRow = document.createElement('div');
+      selfRow.className = 'peer-item';
+      selfRow.innerHTML = `<span><strong style="color:${net.localColor}">${net.localName}</strong> (You)</span><span style="color:var(--text-secondary)">${net.mode === 'host' ? 'Host' : 'Peer'}</span>`;
+      list.appendChild(selfRow);
+
+      for (const rp of remotePlayers.values()) {
+        const row = document.createElement('div');
+        row.className = 'peer-item';
+        row.innerHTML = `<span><strong style="color:${rp.color}">${rp.name}</strong></span><span style="color:var(--success)">Online</span>`;
+        list.appendChild(row);
+      }
+    }
+
+    // Avatar color swatches
+    const swatchesEl = document.getElementById('color-swatches');
+    AVATAR_COLORS.forEach((hex) => {
+      const sw = document.createElement('button');
+      sw.className = 'swatch' + (hex === net.localColor ? ' selected' : '');
+      sw.style.background = hex;
+      sw.addEventListener('click', () => {
+        net.localColor = hex;
+        swatchesEl.querySelectorAll('.swatch').forEach((el) => el.classList.remove('selected'));
+        sw.classList.add('selected');
+      });
+      swatchesEl.appendChild(sw);
+    });
+    const nameInput = document.getElementById('player-name-input');
+    nameInput.value = net.localName;
+    nameInput.addEventListener('input', () => {
+      net.localName = nameInput.value.trim() || 'Builder';
+    });
+
+    // Tabs in Multiplayer modal
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const tab = btn.dataset.tab;
+        document.getElementById('tab-peerjs').style.display = tab === 'peerjs' ? 'block' : 'none';
+        document.getElementById('tab-manual').style.display = tab === 'manual' ? 'block' : 'none';
+      });
+    });
+
+    function openModal(modal) {
+      if (document.pointerLockElement) document.exitPointerLock();
+      menuModal.classList.remove('open');
+      mpModal.classList.remove('open');
+      if (modal) modal.classList.add('open');
+    }
+
+    function isAnyModalOpen() {
+      return menuModal.classList.contains('open') || mpModal.classList.contains('open');
+    }
+
+    // =========================================================================
+    // 11. INPUT HANDLING (PC + MOBILE TOUCH)
+    // =========================================================================
+    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    let touchEnabled = isTouchDevice;
+
+    const touchControlsEl = document.getElementById('touch-controls');
+    const toggleTouchEl = document.getElementById('toggle-touch');
+    const controlsSummaryEl = document.getElementById('controls-summary');
+
+    function applyTouchMode(enabled) {
+      touchEnabled = enabled;
+      toggleTouchEl.checked = enabled;
+      touchControlsEl.classList.toggle('visible', enabled);
+      controlsSummaryEl.innerHTML = enabled
+        ? `<div class="control-item"><strong>Move</strong>Left thumbstick</div>
+           <div class="control-item"><strong>Look</strong>Drag anywhere on screen</div>
+           <div class="control-item"><strong>Build / Mine</strong>Break & Place buttons</div>
+           <div class="control-item"><strong>Fly Mode</strong>Tap paper-plane icon</div>`
+        : `<div class="control-item"><strong>Move</strong>WASD / Arrow keys</div>
+           <div class="control-item"><strong>Break / Place</strong>Left / Right click</div>
+           <div class="control-item"><strong>Jump / Fly</strong>Space (double-tap or F)</div>
+           <div class="control-item"><strong>Hotbar & Chat</strong>1-9 / Wheel, T chat, M P2P</div>`;
+    }
+    applyTouchMode(isTouchDevice);
+
+    toggleTouchEl.addEventListener('change', () => applyTouchMode(toggleTouchEl.checked));
+
+    // Action helpers
+    function doBreakBlock() {
+      const hit = raycastVoxel();
+      if (hit.hit) {
+        spawnBreakParticles(hit.x, hit.y, hit.z, hit.blockId);
+        setBlock(hit.x, hit.y, hit.z, BLOCK.AIR, true);
+        sfx.playBreak();
+      }
+    }
+
+    function doPlaceBlock() {
+      const hit = raycastVoxel();
+      if (hit.hit) {
+        const tx = hit.x + hit.nx;
+        const ty = hit.y + hit.ny;
+        const tz = hit.z + hit.nz;
+        if (inBounds(tx, ty, tz) && !blockIntersectsPlayer(tx, ty, tz)) {
+          const blockId = HOTBAR_BLOCKS[player.selectedSlot];
+          setBlock(tx, ty, tz, blockId, true);
+          sfx.playPlace();
+        }
+      }
+    }
+
+    function toggleFlyMode() {
+      player.flying = !player.flying;
+      player.vy = 0;
+      document.getElementById('btn-fly').classList.toggle('active', player.flying);
+      document.getElementById('fly-touch-row').classList.toggle('visible', player.flying);
+      showToast(player.flying ? 'Fly mode enabled' : 'Fly mode disabled');
+    }
+
+    // Keyboard state
+    const keys = {};
+    let lastSpaceTime = 0;
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
+        if (e.code === 'Escape') {
+          toggleChat(false);
+          openModal(null);
+        }
+        return;
+      }
+
+      if (e.code === 'KeyT') {
+        e.preventDefault();
+        toggleChat(true);
+        return;
+      }
+      if (e.code === 'KeyM') {
+        e.preventDefault();
+        openModal(mpModal.classList.contains('open') ? null : mpModal);
+        return;
+      }
+      if (e.code === 'KeyF') {
+        toggleFlyMode();
+        return;
+      }
+      if (e.code === 'Space') {
+        const now = performance.now();
+        if (!keys['Space'] && now - lastSpaceTime < 280) {
+          toggleFlyMode();
+          lastSpaceTime = 0;
+        } else if (!keys['Space']) {
+          lastSpaceTime = now;
+        }
+      }
+
+      // Hotbar keys
+      const keyIdx = HOTBAR_KEYS.indexOf(e.key);
+      if (keyIdx !== -1) selectHotbarSlot(keyIdx);
+
+      keys[e.code] = true;
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    // Pointer Lock & Mouse Look (PC)
+    canvas.addEventListener('click', () => {
+      sfx.init();
+      if (!touchEnabled && !isAnyModalOpen() && !chatOverlay.classList.contains('open')) {
+        if (document.pointerLockElement !== canvas) {
+          canvas.requestPointerLock?.().catch?.(() => {});
+        }
+      }
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement !== canvas && !touchEnabled && !mpModal.classList.contains('open') && !chatOverlay.classList.contains('open')) {
+        openModal(menuModal);
+      }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement === canvas) {
+        player.yaw -= e.movementX * 0.0022;
+        player.pitch = Math.max(-1.52, Math.min(1.52, player.pitch - e.movementY * 0.0022));
+      }
+    });
+
+    window.addEventListener('mousedown', (e) => {
+      if (document.pointerLockElement !== canvas) return;
+      if (e.button === 0) doBreakBlock();
+      else if (e.button === 2) doPlaceBlock();
+    });
+
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.addEventListener('wheel', (e) => {
+      if (isAnyModalOpen()) return;
+      if (e.deltaY > 0) selectHotbarSlot(player.selectedSlot + 1);
+      else if (e.deltaY < 0) selectHotbarSlot(player.selectedSlot - 1);
+    }, { passive: true });
+
+    // Mobile Virtual Thumbstick
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    const joyState = { id: null, x: 0, y: 0 };
+
+    function updateJoystick(touch) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      let dx = touch.clientX - cx;
+      let dy = touch.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyState.x = dx / maxR;
+      joyState.y = dy / maxR;
+    }
+
+    joyZone.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      sfx.init();
+      const t = e.changedTouches[0];
+      joyState.id = t.identifier;
+      updateJoystick(t);
+    }, { passive: false });
+
+    joyZone.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyState.id) updateJoystick(t);
+      }
+    }, { passive: false });
+
+    const resetJoystick = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyState.id) {
+          joyState.id = null;
+          joyState.x = 0;
+          joyState.y = 0;
+          joyKnob.style.transform = 'translate(0px, 0px)';
+        }
+      }
+    };
+    joyZone.addEventListener('touchend', resetJoystick);
+    joyZone.addEventListener('touchcancel', resetJoystick);
+
+    // Multi-touch Camera Look on Open Canvas
+    let lookTouchId = null;
+    let lastLookX = 0;
+    let lastLookY = 0;
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (isAnyModalOpen()) return;
+      sfx.init();
+      for (const t of e.changedTouches) {
+        if (lookTouchId === null && t.identifier !== joyState.id) {
+          lookTouchId = t.identifier;
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+        }
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (lookTouchId === null) return;
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) {
+          const dx = t.clientX - lastLookX;
+          const dy = t.clientY - lastLookY;
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+          player.yaw -= dx * 0.0048;
+          player.pitch = Math.max(-1.52, Math.min(1.52, player.pitch - dy * 0.0048));
+        }
+      }
+    }, { passive: false });
+
+    const endLookTouch = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) lookTouchId = null;
+      }
+    };
+    canvas.addEventListener('touchend', endLookTouch);
+    canvas.addEventListener('touchcancel', endLookTouch);
+
+    // Touch Action Buttons
+    const touchInput = { jump: false, flyUp: false, flyDown: false };
+    function bindHoldButton(id, prop) {
+      const el = document.getElementById(id);
+      const start = (e) => { e.preventDefault(); sfx.init(); touchInput[prop] = true; el.classList.add('pressed'); };
+      const end = (e) => { e.preventDefault(); touchInput[prop] = false; el.classList.remove('pressed'); };
+      el.addEventListener('touchstart', start, { passive: false });
+      el.addEventListener('touchend', end, { passive: false });
+      el.addEventListener('touchcancel', end, { passive: false });
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mouseup', end);
+      el.addEventListener('mouseleave', end);
+    }
+    bindHoldButton('touch-jump', 'jump');
+    bindHoldButton('touch-fly-up', 'flyUp');
+    bindHoldButton('touch-fly-down', 'flyDown');
+
+    document.getElementById('touch-break').addEventListener('touchstart', (e) => { e.preventDefault(); sfx.init(); doBreakBlock(); }, { passive: false });
+    document.getElementById('touch-break').addEventListener('click', () => doBreakBlock());
+    document.getElementById('touch-place').addEventListener('touchstart', (e) => { e.preventDefault(); sfx.init(); doPlaceBlock(); }, { passive: false });
+    document.getElementById('touch-place').addEventListener('click', () => doPlaceBlock());
+
+    // HUD & Modal Button Wiring
+    document.getElementById('btn-play').addEventListener('click', () => {
+      sfx.init();
+      openModal(null);
+      if (!touchEnabled) {
+        canvas.requestPointerLock?.().catch?.(() => {});
+      }
+    });
+    document.getElementById('btn-menu').addEventListener('click', () => openModal(menuModal));
+    document.getElementById('btn-multiplayer').addEventListener('click', () => openModal(mpModal));
+    document.getElementById('peer-pill').addEventListener('click', () => openModal(mpModal));
+    document.getElementById('btn-open-mp-from-menu').addEventListener('click', () => openModal(mpModal));
+    document.getElementById('btn-close-mp').addEventListener('click', () => openModal(null));
+    document.getElementById('btn-chat').addEventListener('click', () => toggleChat());
+    document.getElementById('btn-fly').addEventListener('click', () => toggleFlyMode());
+
+    document.getElementById('btn-time').addEventListener('click', () => {
+      applyTimeOfDay(!isNight);
+      net.broadcastTime(isNight);
+      showToast(isNight ? 'Night time' : 'Day time');
+    });
+
+    document.getElementById('btn-audio').addEventListener('click', () => {
+      sfx.muted = !sfx.muted;
+      document.getElementById('icon-sound-on').style.display = sfx.muted ? 'none' : 'block';
+      document.getElementById('icon-sound-off').style.display = sfx.muted ? 'block' : 'none';
+    });
+
+    document.getElementById('btn-regen-world').addEventListener('click', () => {
+      const newSeed = Math.floor(Math.random() * 900000) + 100000;
+      generateWorld(newSeed);
+      rebuildAllChunks();
+      spawnPlayerSafe();
+      showToast('Generated new world');
+      openModal(null);
+    });
+
+    document.getElementById('btn-host-room').addEventListener('click', () => net.hostRoom());
+    document.getElementById('btn-join-room').addEventListener('click', () => {
+      net.joinRoom(document.getElementById('join-code-input').value);
+    });
+    document.getElementById('btn-copy-code').addEventListener('click', () => copyText(net.roomCode));
+    document.getElementById('btn-disconnect').addEventListener('click', () => net.disconnect());
+
+    document.getElementById('btn-manual-offer').addEventListener('click', () => net.createManualOffer());
+    document.getElementById('btn-manual-answer').addEventListener('click', () => net.createManualAnswer());
+    document.getElementById('btn-manual-connect').addEventListener('click', () => net.applyManualAnswer());
+    document.getElementById('btn-copy-sdp').addEventListener('click', () => {
+      const val = document.getElementById('manual-local-sdp').value;
+      if (val) copyText(val);
+    });
+
+    // Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+    });
+
+    // =========================================================================
+    // 12. MAIN GAME LOOP
+    // =========================================================================
+    const coordsText = document.getElementById('coords-text');
+    const fpsText = document.getElementById('fps-text');
+    let lastTime = performance.now();
+    let lastNetSend = 0;
+    let fpsFrames = 0;
+    let fpsLast = performance.now();
+
+    function updatePhysics(dt) {
+      let forward = 0;
+      let strafe = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) forward += 1;
+      if (keys['KeyS'] || keys['ArrowDown']) forward -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) strafe += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) strafe -= 1;
+
+      if (Math.abs(joyState.y) > 0.08) forward -= joyState.y;
+      if (Math.abs(joyState.x) > 0.08) strafe += joyState.x;
+
+      const mag = Math.hypot(forward, strafe);
+      if (mag > 1) {
+        forward /= mag;
+        strafe /= mag;
+      }
+
+      const sinY = Math.sin(player.yaw);
+      const cosY = Math.cos(player.yaw);
+      const moveX = (-sinY * forward + cosY * strafe);
+      const moveZ = (-cosY * forward - sinY * strafe);
+
+      const inWater = getBlock(Math.floor(player.x), Math.floor(player.y + 0.4), Math.floor(player.z)) === BLOCK.WATER;
+      const speed = player.flying ? 10.5 : (inWater ? 3.5 : 5.6);
+
+      player.vx = moveX * speed;
+      player.vz = moveZ * speed;
+      player.walking = mag > 0.1;
+
+      if (player.flying) {
+        let vy = 0;
+        if (keys['Space'] || touchInput.flyUp) vy += 7.5;
+        if (keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.flyDown) vy -= 7.5;
+        player.vy = vy;
+      } else {
+        const grav = inWater ? 8.5 : 22.0;
+        player.vy -= grav * dt;
+        if (inWater && player.vy < -3.0) player.vy = -3.0;
+
+        if ((keys['Space'] || touchInput.jump)) {
+          if (inWater) {
+            player.vy = 4.2;
+          } else if (player.onGround) {
+            player.vy = 8.1;
+            player.onGround = false;
+            sfx.playJump();
+          }
+        }
+      }
+
+      // Move X
+      const nextX = player.x + player.vx * dt;
+      if (!collidesAt(nextX, player.y, player.z)) {
+        player.x = Math.max(0.5, Math.min(WORLD_X - 0.5, nextX));
+      }
+
+      // Move Z
+      const nextZ = player.z + player.vz * dt;
+      if (!collidesAt(player.x, player.y, nextZ)) {
+        player.z = Math.max(0.5, Math.min(WORLD_Z - 0.5, nextZ));
+      }
+
+      // Move Y
+      const nextY = player.y + player.vy * dt;
+      if (!collidesAt(player.x, nextY, player.z)) {
+        player.y = nextY;
+        player.onGround = false;
+      } else {
+        if (player.vy < 0) {
+          player.onGround = true;
+          player.y = Math.floor(player.y);
+        }
+        player.vy = 0;
+      }
+
+      // Respawn if fallen out of world
+      if (player.y < -6) spawnPlayerSafe();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (!isAnyModalOpen()) {
+        updatePhysics(dt);
+      }
+
+      // Update camera
+      camera.position.set(player.x, player.y + player.eyeH, player.z);
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+
+      // Highlight targeted block
+      const hit = raycastVoxel();
+      if (hit.hit) {
+        highlightBox.visible = true;
+        highlightBox.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
+      } else {
+        highlightBox.visible = false;
+      }
+
+      // Drift clouds
+      for (const c of clouds) {
+        c.mesh.position.x += c.speed * dt;
+        if (c.mesh.position.x > WORLD_X + 8) c.mesh.position.x = -8;
+      }
+
+      // Update break particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          particles.splice(i, 1);
+          continue;
+        }
+        p.vy -= 14 * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.scale.setScalar(Math.max(0.01, p.life * 1.6));
+      }
+
+      // Interpolate remote players
+      for (const rp of remotePlayers.values()) {
+        const lerp = Math.min(1, dt * 12);
+        rp.group.position.x += (rp.target.x - rp.group.position.x) * lerp;
+        rp.group.position.y += (rp.target.y - rp.group.position.y) * lerp;
+        rp.group.position.z += (rp.target.z - rp.group.position.z) * lerp;
+        rp.group.rotation.y = rp.target.yaw;
+        rp.head.rotation.x = rp.target.pitch;
+
+        if (rp.target.walking) {
+          rp.walkPhase += dt * 10;
+          const swing = Math.sin(rp.walkPhase) * 0.65;
+          rp.leftLeg.rotation.x = swing;
+          rp.rightLeg.rotation.x = -swing;
+          rp.leftArm.rotation.x = -swing * 0.7;
+          rp.rightArm.rotation.x = swing * 0.7;
+        } else {
+          rp.leftLeg.rotation.x *= 0.8;
+          rp.rightLeg.rotation.x *= 0.8;
+          rp.leftArm.rotation.x *= 0.8;
+          rp.rightArm.rotation.x *= 0.8;
+        }
+      }
+
+      // Broadcast player transform at ~20Hz
+      if (net.isConnected() && now - lastNetSend > 50) {
+        lastNetSend = now;
+        net.broadcastMove();
+      }
+
+      // HUD telemetry
+      coordsText.textContent = `X ${Math.floor(player.x)}  Y ${Math.floor(player.y)}  Z ${Math.floor(player.z)}`;
+      fpsFrames++;
+      if (now - fpsLast >= 500) {
+        const fps = Math.round((fpsFrames * 1000) / (now - fpsLast));
+        fpsText.textContent = `${fps} FPS`;
+        fpsFrames = 0;
+        fpsLast = now;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Boot
+    window.onload = function () {
+      generateWorld(worldSeed);
+      rebuildAllChunks();
+      spawnPlayerSafe();
+      renderHotbar();
+      updatePeerUI();
+      animate();
+    };
+  </script>
+</body>
+</html>
