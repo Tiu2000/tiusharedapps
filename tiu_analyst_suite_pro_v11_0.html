@@ -85,7 +85,6 @@
       -webkit-user-select: none;
     }
 
-    /* High-Precision Timeline Scrubbing Bar */
     .timeline-wrap {
       position: relative;
       height: 32px;
@@ -183,11 +182,11 @@
 
     body.cinema-mode #rightSidebar,
     body.cinema-mode #transportBar,
-    body.cinema-mode #mobileQuickBar {
+    body.cinema-mode #mobileQuickBar,
+    body.cinema-mode #courtCustomizerBar {
       display: none !important;
     }
 
-    /* Mobile & Tablet Responsive Layout (< 1024px) */
     @media (max-width: 1023px) {
       .kbd-hint,
       .desktop-shortcuts-bar {
@@ -312,7 +311,7 @@
         <select id="tacticalBoardSelect" aria-label="Select Tactical Board"
           class="min-h-[32px] px-2.5 py-1 rounded-md text-xs font-semibold bg-[#131a26] text-slate-200 border border-slate-700/80 hover:border-sky-400 focus:outline-none cursor-pointer">
           <option value="" disabled selected>Tactical Boards ▾</option>
-          <option value="basketball">Basketball (Full)</option>
+          <option value="basketball">Basketball (Full Court)</option>
           <option value="basketball_half">Basketball (Half-Court)</option>
           <option value="soccer">Soccer (Full Pitch)</option>
           <option value="soccer_half">Soccer (Half-Pitch)</option>
@@ -366,12 +365,11 @@
   <!-- ================= MAIN WORKSPACE ================= -->
   <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-y-auto lg:overflow-hidden">
 
-    <!-- LEFT / CENTER COLUMN: STAGE + TRANSPORT BAR -->
+    <!-- LEFT / CENTER COLUMN: STAGE + COURT CUSTOMIZER + TRANSPORT BAR -->
     <main class="flex-1 flex flex-col min-w-0 min-h-0 bg-[#0b0f17]">
 
       <!-- Interactive Broadcast Stage Wrapper -->
       <div id="stageOuter" class="flex-1 relative flex items-center justify-center p-2 sm:p-3 min-h-[240px] sm:min-h-[320px] lg:min-h-0 overflow-hidden bg-[#070a10]">
-        <!-- Aspect-ratio Container (16:9 dynamically sized by ResizeObserver) -->
         <div id="stageContainer" class="relative w-full h-full max-w-full max-h-full aspect-video rounded-xl overflow-hidden bg-[#0f1623] border border-[#1e293b] shadow-2xl flex items-center justify-center">
 
           <!-- Zoomable & Pannable Viewport Layer -->
@@ -380,19 +378,10 @@
             <div id="stageMediaLayer" class="absolute inset-0 w-full h-full flex" style="z-index: 2;">
               <!-- Primary Media / Court Pane -->
               <div id="primaryMediaPane" class="relative flex-1 h-full min-w-0 overflow-hidden">
-                <!-- YouTube IFrame Container -->
                 <div id="ytContainer" class="hidden"></div>
-
-                <!-- HTML5 Video Element (Local Video & Live Tab/Screen Capture) -->
                 <video id="videoPlayer" class="w-full h-full object-contain bg-black hidden" playsinline preload="metadata"></video>
-
-                <!-- Hidden Secondary Video Decoder for Smooth Timeline Hover Previews -->
                 <video id="previewVideo" class="hidden" muted playsinline preload="auto"></video>
-
-                <!-- Static Loaded Image Element -->
                 <img id="imageStage" alt="Loaded Tactical Frame" class="w-full h-full object-contain bg-black hidden" />
-
-                <!-- Procedural Tactical Court / Pitch / Board Canvas -->
                 <canvas id="courtCanvas" class="w-full h-full block"></canvas>
               </div>
 
@@ -401,7 +390,6 @@
                 <video id="compareVideoPlayer" class="w-full h-full object-contain bg-black hidden" playsinline preload="metadata"></video>
                 <img id="compareImageStage" alt="Reference Comparison Frame" class="w-full h-full object-contain bg-black hidden" />
 
-                <!-- Empty Reference Drop/Load Prompt -->
                 <div id="compareEmptyPrompt" class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-[#0b0f17]/90">
                   <div class="text-xs font-extrabold uppercase tracking-wider text-sky-400 mb-1">Reference Clip (Right)</div>
                   <p class="text-[11px] text-slate-400 mb-3 max-w-[220px]">Load a second video or photo to compare mechanics side-by-side.</p>
@@ -411,7 +399,6 @@
                   </button>
                 </div>
 
-                <!-- Top-Right Split-Screen Mini Controls -->
                 <div class="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 bg-[#0b0f17]/90 border border-slate-700/90 rounded-lg p-1 backdrop-blur-sm">
                   <span id="compareTimeBadge" class="hidden px-1.5 font-mono text-[10px] font-bold text-sky-300">00:00.0</span>
                   <button id="swapCompareMediaBtn" type="button" title="Replace Reference Clip"
@@ -490,7 +477,6 @@
               <h2 class="text-sm sm:text-base font-bold text-white mb-1">Analyze YouTube Film, Local Video, or Tactical Courts</h2>
               <p class="text-xs text-slate-400 mb-3">Paste any YouTube URL, ID, or <code class="text-sky-300">&lt;iframe&gt;</code> embed (auto-loads on paste), drop local video/images, or capture any browser tab.</p>
 
-              <!-- Quick YouTube Input inside Empty Stage -->
               <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 mb-2.5">
                 <input id="heroYoutubeInput" type="text" placeholder="Paste YouTube URL, Video ID, or <iframe>..."
                   class="flex-1 min-h-[38px] px-3 py-1 rounded-lg bg-[#0b0f17] border border-slate-700 focus:border-rose-400 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none" />
@@ -555,7 +541,7 @@
             Tool: Arrow (A)
           </div>
 
-          <!-- Zoom Badge (Visible when zoom != 100%) -->
+          <!-- Zoom Badge -->
           <button id="zoomBadgeBtn" type="button" title="Reset Zoom & Pan (0)"
             class="hidden absolute top-3 right-3 z-20 px-2.5 py-1 rounded-lg bg-[#0b0f17]/90 hover:bg-slate-800 border border-amber-400/50 text-amber-300 font-mono font-bold text-xs shadow-lg flex items-center gap-1.5">
             <span id="zoomBadgeText">100%</span>
@@ -588,10 +574,57 @@
             </div>
           </div>
 
-          <!-- Subtle TIU Brand Watermark in Bottom-Right Corner -->
+          <!-- Subtle TIU Brand Watermark -->
           <div class="pointer-events-none select-none absolute bottom-2.5 right-3 z-20 flex items-center gap-1 px-2 py-0.5 rounded bg-black/35 backdrop-blur-[1px]">
             <span class="font-extrabold tracking-widest text-[11px] text-white/50">TIU</span>
           </div>
+        </div>
+      </div>
+
+      <!-- ================= LIVE BASKETBALL COURT CUSTOMIZER BAR (THE HOOPS GEEK SPECS) ================= -->
+      <div id="courtCustomizerBar" class="hidden bg-[#0f1623] border-t border-[#1e293b] px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar shrink-0 z-20">
+        <!-- League Standards -->
+        <div class="flex items-center gap-1 shrink-0">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400 mr-1">Court Spec:</span>
+          <button type="button" data-court-league="NBA" class="court-league-btn px-2 py-0.5 rounded text-[11px] font-bold bg-sky-500/20 border border-sky-400 text-sky-300">NBA</button>
+          <button type="button" data-court-league="NCAA" class="court-league-btn px-2 py-0.5 rounded text-[11px] font-bold bg-[#182130] border border-[#1e293b] text-slate-300 hover:text-white">NCAA</button>
+          <button type="button" data-court-league="FIBA" class="court-league-btn px-2 py-0.5 rounded text-[11px] font-bold bg-[#182130] border border-[#1e293b] text-slate-300 hover:text-white">FIBA</button>
+          <button type="button" data-court-league="HS" class="court-league-btn px-2 py-0.5 rounded text-[11px] font-bold bg-[#182130] border border-[#1e293b] text-slate-300 hover:text-white">HS</button>
+          <button type="button" data-court-league="WNBA" class="court-league-btn px-2 py-0.5 rounded text-[11px] font-bold bg-[#182130] border border-[#1e293b] text-slate-300 hover:text-white">WNBA</button>
+        </div>
+
+        <!-- Full / Half View & Surface Theme -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex items-center bg-[#0b0f17] rounded p-0.5 border border-[#1e293b]">
+            <button type="button" data-court-view="basketball" class="court-view-btn px-2 py-0.5 rounded text-[10px] font-bold bg-amber-400/20 text-amber-300">Full</button>
+            <button type="button" data-court-view="basketball_half" class="court-view-btn px-2 py-0.5 rounded text-[10px] font-bold text-slate-400 hover:text-white">Half</button>
+          </div>
+          <select id="courtThemeSelect" aria-label="Court Surface Theme" class="px-2 py-0.5 rounded bg-[#182130] border border-[#1e293b] text-[11px] font-semibold text-slate-200 focus:outline-none">
+            <option value="slate">Dark Slate</option>
+            <option value="hardwood">Pro Hardwood</option>
+            <option value="blueprint">Blueprint</option>
+          </select>
+        </div>
+
+        <!-- Markings Toggles & The Hoops Geek Reference Attribution -->
+        <div class="flex items-center gap-2 shrink-0 text-[11px]">
+          <label class="flex items-center gap-1 text-slate-300 cursor-pointer whitespace-nowrap">
+            <input id="courtShowDimsCheck" type="checkbox" checked class="accent-sky-400 w-3 h-3 rounded" />
+            <span>Dimensions</span>
+          </label>
+          <label class="flex items-center gap-1 text-slate-300 cursor-pointer whitespace-nowrap">
+            <input id="courtShowRestrictedCheck" type="checkbox" checked class="accent-sky-400 w-3 h-3 rounded" />
+            <span>Restricted Area</span>
+          </label>
+          <label class="flex items-center gap-1 text-slate-300 cursor-pointer whitespace-nowrap">
+            <input id="courtShowHashesCheck" type="checkbox" checked class="accent-sky-400 w-3 h-3 rounded" />
+            <span>Hashes</span>
+          </label>
+          <a href="https://www.thehoopsgeek.com/basketball-court-dimensions/" target="_blank" rel="noopener noreferrer"
+             title="Court measurements referenced from The Hoops Geek"
+             class="px-2 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold text-sky-300 whitespace-nowrap">
+            Dims: The Hoops Geek ↗
+          </a>
         </div>
       </div>
 
@@ -621,7 +654,7 @@
 
       <!-- ================= BOTTOM TRANSPORT & PRECISION TIMELINE BAR ================= -->
       <section id="transportBar" class="bg-[#131a26] border-t border-[#1e293b] px-3 sm:px-4 py-2 shrink-0 z-20">
-        <!-- Precision Scrubber Track (.timeline-wrap / #seekTrack) -->
+        <!-- Precision Scrubber Track -->
         <div class="flex items-center gap-2.5 mb-2">
           <span id="currentTimeDisplay" class="font-mono text-xs sm:text-sm font-bold text-sky-400 w-[76px] shrink-0">00:00.00</span>
 
@@ -637,7 +670,7 @@
               <div id="timelineThumb" class="timeline-thumb absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[14px] h-[14px] rounded-full bg-white border-2 border-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.85)] transition-transform group-hover:scale-125 pointer-events-none" style="left: 0%"></div>
             </div>
 
-            <!-- Floating Seek-Bar Frame Preview Popover (192x108 card anchored above .timeline-wrap) -->
+            <!-- Floating Seek-Bar Frame Preview Popover -->
             <div id="seekPreviewPopover" class="hidden absolute z-[60] pointer-events-none w-[204px] rounded-xl bg-[#0b0f17]/95 border border-slate-700/90 shadow-2xl backdrop-blur-md overflow-hidden transition-colors duration-100" style="bottom: calc(100% + 14px); left: 0px;">
               <div id="previewBookmarkBanner" class="hidden px-2.5 py-1 bg-amber-400/20 border-b border-amber-400/40 flex items-center gap-1.5">
                 <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
@@ -664,9 +697,8 @@
           <span id="durationDisplay" class="font-mono text-xs sm:text-sm font-semibold text-slate-400 w-[76px] text-right shrink-0">00:00.00</span>
         </div>
 
-        <!-- Transport Controls Row 1: Primary Playback & Speeds -->
+        <!-- Transport Controls Row 1 -->
         <div class="flex items-center justify-between gap-2 flex-nowrap overflow-x-auto no-scrollbar pb-1.5">
-          <!-- Playback Buttons -->
           <div class="flex items-center gap-1 shrink-0">
             <button id="rewind5Btn" type="button" title="Rewind 5s (J or Shift+←)"
               class="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#182130] hover:bg-slate-700 border border-[#1e293b] text-xs font-semibold text-slate-200 flex items-center gap-1 transition-colors whitespace-nowrap">
@@ -713,7 +745,6 @@
             </select>
           </div>
 
-          <!-- Playback Speed Pills -->
           <div class="flex items-center gap-1 bg-[#0b0f17] p-1 rounded-lg border border-[#1e293b] shrink-0" title="Playback Speed (- / = to cycle)">
             <button type="button" data-speed="0.25" class="speed-pill min-h-[28px] px-2 py-0.5 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors whitespace-nowrap">0.25x</button>
             <button type="button" data-speed="0.5" class="speed-pill min-h-[28px] px-2 py-0.5 rounded text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-colors whitespace-nowrap">0.5x</button>
@@ -724,9 +755,8 @@
           </div>
         </div>
 
-        <!-- Transport Controls Row 2: A-B Loop & Annotation Behavior Toggles -->
+        <!-- Transport Controls Row 2 -->
         <div class="flex items-center justify-between gap-2 flex-nowrap overflow-x-auto no-scrollbar pt-1 border-t border-[#1e293b]/70">
-          <!-- A-B Loop Controls -->
           <div class="flex items-center gap-1 bg-[#0b0f17] p-1 rounded-lg border border-[#1e293b] shrink-0">
             <button id="setLoopInBtn" type="button" title="Set Loop In-Point A (I)"
               class="min-h-[30px] px-2 py-0.5 rounded bg-[#182130] hover:bg-slate-700 text-[11px] font-semibold text-slate-200 flex items-center gap-1 whitespace-nowrap">
@@ -745,7 +775,6 @@
             </button>
           </div>
 
-          <!-- Annotation Toggles -->
           <div class="flex items-center gap-1.5 shrink-0">
             <label class="min-h-[32px] px-2.5 py-0.5 rounded-lg bg-[#182130] border border-[#1e293b] flex items-center gap-1.5 text-[11px] font-medium text-slate-300 cursor-pointer hover:border-slate-600 whitespace-nowrap">
               <input id="autoPauseCheck" type="checkbox" checked class="accent-sky-400 w-3.5 h-3.5 rounded" />
@@ -790,7 +819,6 @@
 
     <!-- ================= RIGHT INSPECTOR SIDEBAR ================= -->
     <aside id="rightSidebar" class="w-full lg:w-[356px] xl:w-[382px] bg-[#131a26] border-t lg:border-t-0 lg:border-l border-[#1e293b] flex flex-col shrink-0 lg:h-full overflow-hidden">
-      <!-- Mobile Drawer Header (< 1024px) -->
       <div class="lg:hidden px-3.5 py-2.5 bg-[#0f1520] border-b border-[#1e293b] flex items-center justify-between shrink-0">
         <span class="text-xs font-extrabold uppercase tracking-wider text-sky-400">Tools &amp; Playbook Inspector</span>
         <button id="closeMobileDrawerBtn" type="button"
@@ -849,14 +877,13 @@
           </div>
         </div>
 
-        <!-- 2. TELESTRATION TOOLS & EXPORT (Visible on Desktop AND Mobile Drawer) -->
+        <!-- 2. TELESTRATION TOOLS & EXPORT -->
         <div class="bg-[#182130]/75 border border-[#1e293b] rounded-xl p-3 space-y-2.5">
           <div class="flex items-center justify-between">
             <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Telestration Tools</h2>
             <span id="activeToolReadout" class="text-[11px] font-mono font-semibold text-amber-400">Arrow (A)</span>
           </div>
 
-          <!-- Primary Action Row: Drawing Mode, Undo, Redo, Clear -->
           <div class="grid grid-cols-4 gap-1.5">
             <button id="sidebarDrawToggleBtn" type="button" title="Toggle Drawing / Viewing Mode (D or Tab)"
               class="min-h-[40px] px-2 py-1 rounded-lg bg-amber-400/20 border border-amber-400/60 text-amber-300 font-bold text-xs flex flex-col items-center justify-center gap-0.5 transition-colors">
@@ -880,7 +907,6 @@
             </button>
           </div>
 
-          <!-- Brush Style & Object Manipulation Row -->
           <div>
             <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Brush Style &amp; Edit</div>
             <div class="grid grid-cols-4 gap-1.5">
@@ -907,7 +933,6 @@
             </div>
           </div>
 
-          <!-- Tactical Shapes, Tokens & Inspection Tools Grid -->
           <div>
             <div class="flex items-center justify-between mb-1.5">
               <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Shapes, Tokens &amp; Optics</span>
@@ -1062,7 +1087,7 @@
             </div>
           </div>
 
-          <!-- Stroke Size Slider (2px - 16px) -->
+          <!-- Stroke Size Slider -->
           <div>
             <div class="flex items-center justify-between mb-1">
               <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -1130,7 +1155,6 @@
             </div>
           </div>
 
-          <!-- Save / Update Row -->
           <div class="grid grid-cols-2 gap-1.5">
             <button id="savePlayBtn" type="button" title="Save Current Frame & Telestrations (B or Ctrl+S)"
               class="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-amber-400/15 transition-colors">
@@ -1143,7 +1167,6 @@
             </button>
           </div>
 
-          <!-- Playbook Filter & Tag Bar -->
           <div class="flex items-center gap-1.5">
             <select id="playTagFilterSelect" aria-label="Filter by tag"
               class="flex-1 min-h-[30px] px-2 py-0.5 rounded bg-[#0b0f17] border border-[#1e293b] text-[11px] font-semibold text-slate-300 focus:outline-none">
@@ -1160,7 +1183,6 @@
             </button>
           </div>
 
-          <!-- Saved Plays Cards List -->
           <div id="savedPlaysList" class="space-y-2 max-h-[240px] overflow-y-auto pr-0.5">
             <div id="emptyPlaysPlaceholder" class="text-center py-4 px-3 rounded-lg border border-dashed border-slate-700/80 text-xs text-slate-500">
               No saved plays yet. Annotate a frame and press <span class="text-slate-300 font-semibold">+ Save Frame (B)</span> to build your playbook.
@@ -1168,7 +1190,7 @@
           </div>
         </div>
 
-        <!-- 4. COMPACT HOTKEY REFERENCE CARD (Hidden on < 1024px) -->
+        <!-- 4. COMPACT HOTKEY REFERENCE CARD -->
         <div class="desktop-shortcuts-bar bg-[#182130]/75 border border-[#1e293b] rounded-xl p-3 space-y-2">
           <div class="flex items-center justify-between">
             <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Quick Hotkeys</h2>
@@ -1229,7 +1251,7 @@
     </aside>
   </div>
 
-  <!-- ================= KEYBOARD SHORTCUTS MODAL (? or /) ================= -->
+  <!-- ================= KEYBOARD SHORTCUTS MODAL ================= -->
   <div id="shortcutsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
     <div class="bg-[#131a26] border border-[#2d3b52] rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
       <div class="px-5 py-3.5 border-b border-[#1e293b] flex items-center justify-between bg-[#0f1520]">
@@ -1309,6 +1331,141 @@
         Transition: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
         'Set Play': 'bg-purple-500/20 text-purple-300 border-purple-500/40',
       };
+
+      // True-to-Scale Basketball Court Dimensions (Referenced from https://www.thehoopsgeek.com/basketball-court-dimensions/)
+      const BASKETBALL_SPECS = {
+        NBA: {
+          label: 'NBA',
+          len: 94,
+          wid: 50,
+          keyLen: 19,
+          keyWid: 16,
+          backboard: 4,
+          rimOffset: 5.25,
+          ftCircleR: 6,
+          centerR: 6,
+          restrictedR: 4,
+          threeArcR: 23.75,
+          cornerDistFromSideline: 3,
+          hashFromBaseline: 28,
+          dimBanner: "NBA • 94' × 50' • 23'9\" Arc / 22' Corner • 19' × 16' Key • 4' RA",
+          arcLabel: "23'9\" 3PT",
+          cornerLabel: "22'",
+          keyLabel: "16' KEY",
+          ftLabel: "15' FT",
+        },
+        NCAA: {
+          label: 'NCAA',
+          len: 94,
+          wid: 50,
+          keyLen: 19,
+          keyWid: 12,
+          backboard: 4,
+          rimOffset: 5.25,
+          ftCircleR: 6,
+          centerR: 4,
+          restrictedR: 4,
+          threeArcR: 22.146,
+          cornerDistFromSideline: 3.35,
+          hashFromBaseline: 28,
+          dimBanner: "NCAA • 94' × 50' • 22'1¾\" Arc / 21.65' Corner • 19' × 12' Key • 4' RA",
+          arcLabel: "22'1¾\" 3PT",
+          cornerLabel: "21.65'",
+          keyLabel: "12' KEY",
+          ftLabel: "15' FT",
+        },
+        FIBA: {
+          label: 'FIBA',
+          len: 28,
+          wid: 15,
+          keyLen: 5.80,
+          keyWid: 4.90,
+          backboard: 1.20,
+          rimOffset: 1.575,
+          ftCircleR: 1.80,
+          centerR: 1.20,
+          restrictedR: 1.20,
+          threeArcR: 6.75,
+          cornerDistFromSideline: 0.90,
+          hashFromBaseline: 8.325,
+          dimBanner: "FIBA • 28m × 15m • 6.75m Arc / 6.60m Corner • 5.80m × 4.90m Key • 1.20m RA",
+          arcLabel: "6.75m 3PT",
+          cornerLabel: "6.60m",
+          keyLabel: "4.90m KEY",
+          ftLabel: "4.60m FT",
+        },
+        HS: {
+          label: 'HIGH SCHOOL (NFHS)',
+          len: 84,
+          wid: 50,
+          keyLen: 19,
+          keyWid: 12,
+          backboard: 4,
+          rimOffset: 5.25,
+          ftCircleR: 6,
+          centerR: 4,
+          restrictedR: 0,
+          threeArcR: 19.75,
+          cornerDistFromSideline: 5.25,
+          hashFromBaseline: 28,
+          dimBanner: "HIGH SCHOOL • 84' × 50' • 19'9\" Arc (5'3\" Sideline) • 19' × 12' Key",
+          arcLabel: "19'9\" 3PT",
+          cornerLabel: "5'3\" SIDE",
+          keyLabel: "12' KEY",
+          ftLabel: "15' FT",
+        },
+        WNBA: {
+          label: 'WNBA',
+          len: 94,
+          wid: 50,
+          keyLen: 19,
+          keyWid: 16,
+          backboard: 4,
+          rimOffset: 5.25,
+          ftCircleR: 6,
+          centerR: 6,
+          restrictedR: 4,
+          threeArcR: 22.15,
+          cornerDistFromSideline: 3,
+          hashFromBaseline: 28,
+          dimBanner: "WNBA • 94' × 50' • 22.15' Arc / 22' Corner • 19' × 16' Key • 4' RA",
+          arcLabel: "22.15' 3PT",
+          cornerLabel: "22'",
+          keyLabel: "16' KEY",
+          ftLabel: "15' FT",
+        },
+      };
+
+      const COURT_THEMES = {
+        slate: {
+          bg1: '#181c24',
+          bg2: '#1f2633',
+          paint: 'rgba(56, 189, 248, 0.16)',
+          line: 'rgba(248, 250, 252, 0.85)',
+          rim: '#facc15',
+          dimText: 'rgba(125, 211, 252, 0.92)',
+          grain: 'rgba(255, 255, 255, 0.025)',
+        },
+        hardwood: {
+          bg1: '#8c5a2b',
+          bg2: '#a46c38',
+          paint: 'rgba(15, 23, 42, 0.34)',
+          line: 'rgba(255, 255, 255, 0.92)',
+          rim: '#ef4444',
+          dimText: 'rgba(254, 240, 138, 0.95)',
+          grain: 'rgba(59, 31, 8, 0.14)',
+        },
+        blueprint: {
+          bg1: '#0a192f',
+          bg2: '#0f2744',
+          paint: 'rgba(56, 189, 248, 0.20)',
+          line: 'rgba(186, 230, 253, 0.90)',
+          rim: '#facc15',
+          dimText: 'rgba(250, 204, 21, 0.95)',
+          grain: 'rgba(56, 189, 248, 0.06)',
+        },
+      };
+
       let isRestoringSession = false;
 
       // ---------- Application State ----------
@@ -1318,6 +1475,12 @@
         mediaFileName: '',
         screenStream: null,
         fps: 30,
+        // Basketball Court Spec State (The Hoops Geek dimensions)
+        courtLeague: 'NBA',
+        courtTheme: 'slate',
+        courtShowDims: true,
+        courtShowRestricted: true,
+        courtShowHashes: true,
         // Dual-Layer YouTube IFrame API + postMessage state
         youtubeId: '',
         youtubeUrl: '',
@@ -1478,6 +1641,11 @@
         activeSourceDot: document.getElementById('activeSourceDot'),
         activeSourceText: document.getElementById('activeSourceText'),
         tacticalBoardSelect: document.getElementById('tacticalBoardSelect'),
+        courtCustomizerBar: document.getElementById('courtCustomizerBar'),
+        courtThemeSelect: document.getElementById('courtThemeSelect'),
+        courtShowDimsCheck: document.getElementById('courtShowDimsCheck'),
+        courtShowRestrictedCheck: document.getElementById('courtShowRestrictedCheck'),
+        courtShowHashesCheck: document.getElementById('courtShowHashesCheck'),
         modeToggleBtn: document.getElementById('modeToggleBtn'),
         modeDot: document.getElementById('modeDot'),
         modeLabel: document.getElementById('modeLabel'),
@@ -1651,6 +1819,11 @@
           ytInputValue: dom.ytUrlInput ? dom.ytUrlInput.value.trim() : (state.youtubeId || ''),
           localFileName: state.mediaFileName || '',
           boardPreset: srcType === 'board' ? state.stageMode : 'basketball',
+          courtLeague: state.courtLeague,
+          courtTheme: state.courtTheme,
+          courtShowDims: state.courtShowDims,
+          courtShowRestricted: state.courtShowRestricted,
+          courtShowHashes: state.courtShowHashes,
           currentTime: Number.isFinite(curTime) ? curTime : 0,
           loopIn: Number.isFinite(state.loopIn) ? state.loopIn : null,
           loopOut: Number.isFinite(state.loopOut) ? state.loopOut : null,
@@ -1735,6 +1908,27 @@
 
         isRestoringSession = true;
         try {
+          if (saved.courtLeague && BASKETBALL_SPECS[saved.courtLeague]) {
+            state.courtLeague = saved.courtLeague;
+          }
+          if (saved.courtTheme && COURT_THEMES[saved.courtTheme]) {
+            state.courtTheme = saved.courtTheme;
+            if (dom.courtThemeSelect) dom.courtThemeSelect.value = saved.courtTheme;
+          }
+          if (typeof saved.courtShowDims === 'boolean') {
+            state.courtShowDims = saved.courtShowDims;
+            if (dom.courtShowDimsCheck) dom.courtShowDimsCheck.checked = saved.courtShowDims;
+          }
+          if (typeof saved.courtShowRestricted === 'boolean') {
+            state.courtShowRestricted = saved.courtShowRestricted;
+            if (dom.courtShowRestrictedCheck) dom.courtShowRestrictedCheck.checked = saved.courtShowRestricted;
+          }
+          if (typeof saved.courtShowHashes === 'boolean') {
+            state.courtShowHashes = saved.courtShowHashes;
+            if (dom.courtShowHashesCheck) dom.courtShowHashesCheck.checked = saved.courtShowHashes;
+          }
+          syncCourtCustomizerUI();
+
           if (Number.isFinite(saved.fps) && [24, 30, 60].includes(saved.fps)) {
             state.fps = saved.fps;
             if (dom.fpsSelect) dom.fpsSelect.value = String(saved.fps);
@@ -2870,6 +3064,336 @@
         renderAnnotations();
       }
 
+      // ---------- True-to-Scale Basketball Court Renderer (The Hoops Geek Specs) ----------
+      function drawBasketballFullCourt(c, w, h) {
+        const spec = BASKETBALL_SPECS[state.courtLeague] || BASKETBALL_SPECS.NBA;
+        const theme = COURT_THEMES[state.courtTheme] || COURT_THEMES.slate;
+
+        const grad = c.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, theme.bg1);
+        grad.addColorStop(0.5, theme.bg2);
+        grad.addColorStop(1, theme.bg1);
+        c.fillStyle = grad;
+        c.fillRect(0, 0, w, h);
+
+        // Court wood/grid grain
+        c.strokeStyle = theme.grain;
+        c.lineWidth = 1;
+        for (let y = 0; y < h; y += h / 32) {
+          c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke();
+        }
+
+        const marginX = w * 0.045;
+        const marginTop = state.courtShowDims ? h * 0.085 : h * 0.06;
+        const marginBot = h * 0.055;
+        const availW = w - marginX * 2;
+        const availH = h - marginTop - marginBot;
+
+        // Uniform scale so circles & arcs are mathematically distortion-free
+        const scale = Math.min(availW / spec.len, availH / spec.wid);
+        const courtW = spec.len * scale;
+        const courtH = spec.wid * scale;
+        const leftX = (w - courtW) / 2;
+        const rightX = leftX + courtW;
+        const topY = marginTop + (availH - courtH) / 2;
+        const botY = topY + courtH;
+        const midX = w / 2;
+        const midY = topY + courtH / 2;
+
+        const lw = Math.max(1.8, scale * 0.22);
+
+        // Key / Paint shading
+        const keyW = spec.keyLen * scale;
+        const keyH = spec.keyWid * scale;
+        c.fillStyle = theme.paint;
+        c.fillRect(leftX, midY - keyH / 2, keyW, keyH);
+        c.fillRect(rightX - keyW, midY - keyH / 2, keyW, keyH);
+
+        c.strokeStyle = theme.line;
+        c.lineWidth = lw;
+
+        // Outer boundary & half-court line
+        c.strokeRect(leftX, topY, courtW, courtH);
+        c.beginPath();
+        c.moveTo(midX, topY);
+        c.lineTo(midX, botY);
+        c.stroke();
+
+        // Center circle
+        c.beginPath();
+        c.arc(midX, midY, spec.centerR * scale, 0, Math.PI * 2);
+        c.stroke();
+
+        // Keys (paint) & Free-throw circles
+        c.strokeRect(leftX, midY - keyH / 2, keyW, keyH);
+        c.strokeRect(rightX - keyW, midY - keyH / 2, keyW, keyH);
+
+        const ftR = spec.ftCircleR * scale;
+        c.beginPath();
+        c.arc(leftX + keyW, midY, ftR, -Math.PI / 2, Math.PI / 2);
+        c.stroke();
+        c.save();
+        c.setLineDash([lw * 2.5, lw * 2.5]);
+        c.beginPath();
+        c.arc(leftX + keyW, midY, ftR, Math.PI / 2, -Math.PI / 2);
+        c.stroke();
+        c.restore();
+
+        c.beginPath();
+        c.arc(rightX - keyW, midY, ftR, Math.PI / 2, -Math.PI / 2);
+        c.stroke();
+        c.save();
+        c.setLineDash([lw * 2.5, lw * 2.5]);
+        c.beginPath();
+        c.arc(rightX - keyW, midY, ftR, -Math.PI / 2, Math.PI / 2);
+        c.stroke();
+        c.restore();
+
+        // Lane hash / block marks
+        if (state.courtShowHashes) {
+          const tick = scale * (spec.len > 40 ? 0.65 : 0.22);
+          const laneOffsets = spec.len > 40 ? [7, 8, 11, 14] : [1.75, 2.60, 3.45, 4.30];
+          for (const d of laneOffsets) {
+            const lx = leftX + d * scale;
+            const rx = rightX - d * scale;
+            c.beginPath();
+            c.moveTo(lx, midY - keyH / 2); c.lineTo(lx, midY - keyH / 2 - tick);
+            c.moveTo(lx, midY + keyH / 2); c.lineTo(lx, midY + keyH / 2 + tick);
+            c.moveTo(rx, midY - keyH / 2); c.lineTo(rx, midY - keyH / 2 - tick);
+            c.moveTo(rx, midY + keyH / 2); c.lineTo(rx, midY + keyH / 2 + tick);
+            c.stroke();
+          }
+
+          // Timeout & coaching box hash marks (28' from baseline in NBA/NCAA/WNBA/HS, 8.325m in FIBA)
+          if (spec.hashFromBaseline < spec.len / 2) {
+            const hTick = scale * (spec.len > 40 ? 1.5 : 0.45);
+            const hxL = leftX + spec.hashFromBaseline * scale;
+            const hxR = rightX - spec.hashFromBaseline * scale;
+            c.beginPath();
+            c.moveTo(hxL, topY); c.lineTo(hxL, topY + hTick);
+            c.moveTo(hxL, botY); c.lineTo(hxL, botY - hTick);
+            c.moveTo(hxR, topY); c.lineTo(hxR, topY + hTick);
+            c.moveTo(hxR, botY); c.lineTo(hxR, botY - hTick);
+            c.stroke();
+          }
+        }
+
+        // Exact 3-Point Lines (Straight Corner Lines + True Arc from Hoop Center)
+        const hoopLeftX = leftX + spec.rimOffset * scale;
+        const hoopRightX = rightX - spec.rimOffset * scale;
+        const arcR = spec.threeArcR * scale;
+        const yCornerOffset = (spec.wid / 2 - spec.cornerDistFromSideline) * scale;
+        const dxIntersect = Math.sqrt(Math.max(0, arcR * arcR - yCornerOffset * yCornerOffset));
+        const cornerEndLeftX = hoopLeftX + dxIntersect;
+        const cornerEndRightX = hoopRightX - dxIntersect;
+        const arcAngle = Math.asin(Math.min(1, yCornerOffset / arcR));
+
+        // Left 3-point line
+        c.beginPath();
+        c.moveTo(leftX, midY - yCornerOffset);
+        c.lineTo(cornerEndLeftX, midY - yCornerOffset);
+        c.arc(hoopLeftX, midY, arcR, -arcAngle, arcAngle);
+        c.lineTo(leftX, midY + yCornerOffset);
+        c.stroke();
+
+        // Right 3-point line
+        c.beginPath();
+        c.moveTo(rightX, midY - yCornerOffset);
+        c.lineTo(cornerEndRightX, midY - yCornerOffset);
+        c.arc(hoopRightX, midY, arcR, Math.PI + arcAngle, Math.PI - arcAngle, true);
+        c.lineTo(rightX, midY + yCornerOffset);
+        c.stroke();
+
+        // Restricted Area Arc (4' radius in NBA/NCAA/WNBA, 1.20m in FIBA)
+        if (state.courtShowRestricted && spec.restrictedR > 0) {
+          const raR = spec.restrictedR * scale;
+          c.beginPath();
+          c.arc(hoopLeftX, midY, raR, -Math.PI / 2, Math.PI / 2);
+          c.stroke();
+          c.beginPath();
+          c.arc(hoopRightX, midY, raR, Math.PI / 2, -Math.PI / 2);
+          c.stroke();
+        }
+
+        // Backboards & Rims
+        const bbLeftX = leftX + spec.backboard * scale;
+        const bbRightX = rightX - spec.backboard * scale;
+        const bbHalf = scale * (spec.len > 40 ? 3 : 0.9);
+        c.lineWidth = lw * 1.5;
+        c.beginPath();
+        c.moveTo(bbLeftX, midY - bbHalf); c.lineTo(bbLeftX, midY + bbHalf);
+        c.moveTo(bbRightX, midY - bbHalf); c.lineTo(bbRightX, midY + bbHalf);
+        c.stroke();
+
+        const rimR = scale * (spec.len > 40 ? 0.75 : 0.225);
+        c.strokeStyle = theme.rim;
+        c.lineWidth = lw * 1.3;
+        c.beginPath(); c.arc(hoopLeftX, midY, rimR, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.arc(hoopRightX, midY, rimR, 0, Math.PI * 2); c.stroke();
+
+        // Dimension Callouts Overlay
+        if (state.courtShowDims) {
+          c.save();
+          const fBanner = Math.max(11, Math.round(w * 0.0115));
+          c.font = `800 ${fBanner}px "JetBrains Mono", monospace`;
+          c.fillStyle = theme.dimText;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(spec.dimBanner, w / 2, topY * 0.5);
+
+          const fSub = Math.max(9, Math.round(w * 0.0088));
+          c.font = `700 ${fSub}px "JetBrains Mono", monospace`;
+          c.fillText(spec.arcLabel, hoopLeftX + arcR + fSub * 2.5, midY - keyH * 0.62);
+          c.fillText(spec.keyLabel, leftX + keyW * 0.5, midY);
+          c.fillText(spec.cornerLabel, (leftX + cornerEndLeftX) * 0.5, midY - yCornerOffset - fSub * 0.9);
+          c.fillText(spec.arcLabel, hoopRightX - arcR - fSub * 2.5, midY - keyH * 0.62);
+          c.fillText(spec.keyLabel, rightX - keyW * 0.5, midY);
+          c.restore();
+        }
+      }
+
+      function drawBasketballHalfCourt(c, w, h) {
+        const spec = BASKETBALL_SPECS[state.courtLeague] || BASKETBALL_SPECS.NBA;
+        const theme = COURT_THEMES[state.courtTheme] || COURT_THEMES.slate;
+
+        const grad = c.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, theme.bg1);
+        grad.addColorStop(0.5, theme.bg2);
+        grad.addColorStop(1, theme.bg1);
+        c.fillStyle = grad;
+        c.fillRect(0, 0, w, h);
+
+        c.strokeStyle = theme.grain;
+        c.lineWidth = 1;
+        for (let x = 0; x < w; x += w / 36) {
+          c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke();
+        }
+
+        const halfLen = spec.len / 2;
+        const marginX = w * 0.06;
+        const marginTop = state.courtShowDims ? h * 0.085 : h * 0.05;
+        const marginBot = h * 0.05;
+        const availW = w - marginX * 2;
+        const availH = h - marginTop - marginBot;
+
+        // Half-court oriented vertically: court width (50' or 15m) across X, half-length (47', 42', or 14m) along Y
+        const scale = Math.min(availW / spec.wid, availH / halfLen);
+        const courtW = spec.wid * scale;
+        const courtH = halfLen * scale;
+        const leftX = (w - courtW) / 2;
+        const rightX = leftX + courtW;
+        const topY = marginTop + (availH - courtH) / 2;
+        const botY = topY + courtH;
+        const midX = w / 2;
+
+        const lw = Math.max(2, scale * 0.16);
+        const keyW = spec.keyWid * scale;
+        const keyH = spec.keyLen * scale;
+
+        // Paint shading
+        c.fillStyle = theme.paint;
+        c.fillRect(midX - keyW / 2, topY, keyW, keyH);
+
+        c.strokeStyle = theme.line;
+        c.lineWidth = lw;
+
+        // Outer half-court boundary
+        c.strokeRect(leftX, topY, courtW, courtH);
+
+        // Key & Free-throw circle
+        c.strokeRect(midX - keyW / 2, topY, keyW, keyH);
+        const ftR = spec.ftCircleR * scale;
+        c.beginPath();
+        c.arc(midX, topY + keyH, ftR, 0, Math.PI);
+        c.stroke();
+        c.save();
+        c.setLineDash([lw * 2.5, lw * 2.5]);
+        c.beginPath();
+        c.arc(midX, topY + keyH, ftR, Math.PI, 0);
+        c.stroke();
+        c.restore();
+
+        // Half-court center circle arc at bottom
+        c.beginPath();
+        c.arc(midX, botY, spec.centerR * scale, Math.PI, 0);
+        c.stroke();
+
+        // Lane & sideline hashes
+        if (state.courtShowHashes) {
+          const tick = scale * (spec.len > 40 ? 0.65 : 0.22);
+          const laneOffsets = spec.len > 40 ? [7, 8, 11, 14] : [1.75, 2.60, 3.45, 4.30];
+          for (const d of laneOffsets) {
+            const ly = topY + d * scale;
+            c.beginPath();
+            c.moveTo(midX - keyW / 2, ly); c.lineTo(midX - keyW / 2 - tick, ly);
+            c.moveTo(midX + keyW / 2, ly); c.lineTo(midX + keyW / 2 + tick, ly);
+            c.stroke();
+          }
+          if (spec.hashFromBaseline < halfLen) {
+            const hTick = scale * (spec.len > 40 ? 1.5 : 0.45);
+            const hy = topY + spec.hashFromBaseline * scale;
+            c.beginPath();
+            c.moveTo(leftX, hy); c.lineTo(leftX + hTick, hy);
+            c.moveTo(rightX, hy); c.lineTo(rightX - hTick, hy);
+            c.stroke();
+          }
+        }
+
+        // Exact 3-Point Line
+        const hoopY = topY + spec.rimOffset * scale;
+        const arcR = spec.threeArcR * scale;
+        const xCornerOffset = (spec.wid / 2 - spec.cornerDistFromSideline) * scale;
+        const dyIntersect = Math.sqrt(Math.max(0, arcR * arcR - xCornerOffset * xCornerOffset));
+        const cornerEndY = hoopY + dyIntersect;
+        const arcAngle = Math.asin(Math.min(1, xCornerOffset / arcR));
+
+        c.beginPath();
+        c.moveTo(midX - xCornerOffset, topY);
+        c.lineTo(midX - xCornerOffset, cornerEndY);
+        c.arc(midX, hoopY, arcR, Math.PI / 2 + arcAngle, Math.PI / 2 - arcAngle, true);
+        c.lineTo(midX + xCornerOffset, topY);
+        c.stroke();
+
+        // Restricted Area Arc
+        if (state.courtShowRestricted && spec.restrictedR > 0) {
+          c.beginPath();
+          c.arc(midX, hoopY, spec.restrictedR * scale, 0, Math.PI);
+          c.stroke();
+        }
+
+        // Backboard & Rim
+        const bbY = topY + spec.backboard * scale;
+        const bbHalf = scale * (spec.len > 40 ? 3 : 0.9);
+        c.lineWidth = lw * 1.5;
+        c.beginPath();
+        c.moveTo(midX - bbHalf, bbY); c.lineTo(midX + bbHalf, bbY);
+        c.stroke();
+
+        const rimR = scale * (spec.len > 40 ? 0.75 : 0.225);
+        c.strokeStyle = theme.rim;
+        c.lineWidth = lw * 1.3;
+        c.beginPath(); c.arc(midX, hoopY, rimR, 0, Math.PI * 2); c.stroke();
+
+        // Dimension Callouts Overlay
+        if (state.courtShowDims) {
+          c.save();
+          const fBanner = Math.max(11, Math.round(w * 0.0115));
+          c.font = `800 ${fBanner}px "JetBrains Mono", monospace`;
+          c.fillStyle = theme.dimText;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(`${spec.label} HALF-COURT • ${spec.dimBanner.split('•').slice(1).join('•').trim()}`, w / 2, topY * 0.5);
+
+          const fSub = Math.max(9.5, Math.round(w * 0.0092));
+          c.font = `700 ${fSub}px "JetBrains Mono", monospace`;
+          c.fillText(spec.keyLabel, midX, topY + keyH * 0.52);
+          c.fillText(spec.ftLabel, midX, topY + keyH + fSub * 1.3);
+          c.fillText(spec.arcLabel, midX, hoopY + arcR + fSub * 1.35);
+          c.fillText(spec.cornerLabel, midX - xCornerOffset - fSub * 2.1, (topY + cornerEndY) * 0.5);
+          c.restore();
+        }
+      }
+
       // ---------- Procedural Tactical Courts / Fields Renderer ----------
       function renderBackgroundCanvas(c, w, h) {
         c.save();
@@ -2878,6 +3402,18 @@
         if (state.stageMode === 'media' || state.stageMode === 'youtube') {
           c.fillStyle = '#090d16';
           c.fillRect(0, 0, w, h);
+          c.restore();
+          return;
+        }
+
+        if (state.stageMode === 'basketball') {
+          drawBasketballFullCourt(c, w, h);
+          c.restore();
+          return;
+        }
+
+        if (state.stageMode === 'basketball_half') {
+          drawBasketballHalfCourt(c, w, h);
           c.restore();
           return;
         }
@@ -2897,118 +3433,6 @@
           c.strokeStyle = 'rgba(56, 189, 248, 0.25)';
           c.lineWidth = Math.max(2, w / 500);
           c.strokeRect(w * 0.03, h * 0.04, w * 0.94, h * 0.92);
-          c.restore();
-          return;
-        }
-
-        if (state.stageMode === 'basketball') {
-          const grad = c.createLinearGradient(0, 0, w, h);
-          grad.addColorStop(0, '#1c1917');
-          grad.addColorStop(0.5, '#292524');
-          grad.addColorStop(1, '#1c1917');
-          c.fillStyle = grad;
-          c.fillRect(0, 0, w, h);
-
-          c.strokeStyle = 'rgba(255, 255, 255, 0.03)';
-          c.lineWidth = 1;
-          for (let y = 0; y < h; y += h / 28) {
-            c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke();
-          }
-
-          const padX = w * 0.05;
-          const padY = h * 0.07;
-          const cw = w - padX * 2;
-          const ch = h - padY * 2;
-
-          c.fillStyle = 'rgba(56, 189, 248, 0.14)';
-          const keyW = cw * 0.19;
-          const keyH = ch * 0.36;
-          c.fillRect(padX, padY + (ch - keyH) / 2, keyW, keyH);
-          c.fillRect(padX + cw - keyW, padY + (ch - keyH) / 2, keyW, keyH);
-
-          c.strokeStyle = 'rgba(248, 250, 252, 0.78)';
-          c.lineWidth = Math.max(2, w / 460);
-          c.strokeRect(padX, padY, cw, ch);
-
-          c.beginPath();
-          c.moveTo(w / 2, padY);
-          c.lineTo(w / 2, padY + ch);
-          c.stroke();
-
-          c.beginPath();
-          c.arc(w / 2, h / 2, ch * 0.13, 0, Math.PI * 2);
-          c.stroke();
-
-          c.strokeRect(padX, padY + (ch - keyH) / 2, keyW, keyH);
-          c.strokeRect(padX + cw - keyW, padY + (ch - keyH) / 2, keyW, keyH);
-
-          c.beginPath();
-          c.arc(padX + keyW, h / 2, keyH / 2, -Math.PI / 2, Math.PI / 2);
-          c.stroke();
-
-          c.beginPath();
-          c.arc(padX + cw - keyW, h / 2, keyH / 2, Math.PI / 2, -Math.PI / 2);
-          c.stroke();
-
-          const threeR = ch * 0.42;
-          c.beginPath();
-          c.arc(padX + cw * 0.055, h / 2, threeR, -Math.PI * 0.43, Math.PI * 0.43);
-          c.stroke();
-
-          c.beginPath();
-          c.arc(padX + cw - cw * 0.055, h / 2, threeR, Math.PI * 0.57, Math.PI * 1.43);
-          c.stroke();
-
-          c.strokeStyle = '#facc15';
-          c.beginPath(); c.arc(padX + cw * 0.055, h / 2, ch * 0.022, 0, Math.PI * 2); c.stroke();
-          c.beginPath(); c.arc(padX + cw - cw * 0.055, h / 2, ch * 0.022, 0, Math.PI * 2); c.stroke();
-
-          c.restore();
-          return;
-        }
-
-        if (state.stageMode === 'basketball_half') {
-          const grad = c.createLinearGradient(0, 0, w, h);
-          grad.addColorStop(0, '#1c1917');
-          grad.addColorStop(0.5, '#292524');
-          grad.addColorStop(1, '#1c1917');
-          c.fillStyle = grad;
-          c.fillRect(0, 0, w, h);
-
-          const padX = w * 0.12;
-          const padY = h * 0.06;
-          const cw = w - padX * 2;
-          const ch = h - padY * 2;
-
-          const keyW = cw * 0.34;
-          const keyH = ch * 0.52;
-          const keyX = w / 2 - keyW / 2;
-
-          c.fillStyle = 'rgba(56, 189, 248, 0.14)';
-          c.fillRect(keyX, padY, keyW, keyH);
-
-          c.strokeStyle = 'rgba(248, 250, 252, 0.82)';
-          c.lineWidth = Math.max(2.2, w / 420);
-          c.strokeRect(padX, padY, cw, ch);
-          c.strokeRect(keyX, padY, keyW, keyH);
-
-          c.beginPath();
-          c.arc(w / 2, padY + keyH, keyW / 2, 0, Math.PI);
-          c.stroke();
-
-          c.beginPath();
-          c.arc(w / 2, padY + ch, cw * 0.14, Math.PI, 0);
-          c.stroke();
-
-          const hoopY = padY + ch * 0.11;
-          c.beginPath();
-          c.arc(w / 2, hoopY, cw * 0.42, 0.08 * Math.PI, 0.92 * Math.PI);
-          c.stroke();
-
-          c.strokeStyle = '#facc15';
-          c.beginPath();
-          c.arc(w / 2, hoopY, cw * 0.024, 0, Math.PI * 2);
-          c.stroke();
           c.restore();
           return;
         }
@@ -3187,7 +3611,26 @@
         }
       }
 
-      // ---------- Stage Mode Switching & File Loading ----------
+      // ---------- Stage Mode Switching & Court Customizer Sync ----------
+      function syncCourtCustomizerUI() {
+        const isBball = state.stageMode === 'basketball' || state.stageMode === 'basketball_half';
+        if (dom.courtCustomizerBar) {
+          dom.courtCustomizerBar.classList.toggle('hidden', !isBball);
+        }
+        document.querySelectorAll('.court-league-btn').forEach(btn => {
+          const active = btn.dataset.courtLeague === state.courtLeague;
+          btn.className = active
+            ? 'court-league-btn px-2 py-0.5 rounded text-[11px] font-bold bg-sky-500/20 border border-sky-400 text-sky-300'
+            : 'court-league-btn px-2 py-0.5 rounded text-[11px] font-bold bg-[#182130] border border-[#1e293b] text-slate-300 hover:text-white';
+        });
+        document.querySelectorAll('.court-view-btn').forEach(btn => {
+          const active = btn.dataset.courtView === state.stageMode;
+          btn.className = active
+            ? 'court-view-btn px-2 py-0.5 rounded text-[10px] font-bold bg-amber-400/20 text-amber-300'
+            : 'court-view-btn px-2 py-0.5 rounded text-[10px] font-bold text-slate-400 hover:text-white';
+        });
+      }
+
       function updateActiveSourceBadge() {
         let label = 'READY';
         let pillClass = 'hidden xl:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 tracking-wide whitespace-nowrap';
@@ -3211,6 +3654,10 @@
             pillClass = 'hidden xl:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 tracking-wide whitespace-nowrap';
             dotClass = 'w-1.5 h-1.5 rounded-full bg-cyan-400';
           }
+        } else if (state.stageMode === 'basketball' || state.stageMode === 'basketball_half') {
+          label = `${state.courtLeague} ${state.stageMode === 'basketball_half' ? 'HALF-COURT' : 'COURT'}`;
+          pillClass = 'hidden xl:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40 tracking-wide whitespace-nowrap';
+          dotClass = 'w-1.5 h-1.5 rounded-full bg-amber-400';
         } else {
           label = state.stageMode.replace('_', ' ').toUpperCase();
           pillClass = 'hidden xl:inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40 tracking-wide whitespace-nowrap';
@@ -3236,6 +3683,7 @@
           dom.tacticalBoardSelect.value = boardValues.includes(mode) ? mode : '';
         }
 
+        syncCourtCustomizerUI();
         updateActiveSourceBadge();
 
         if (mode === 'youtube') {
@@ -3283,7 +3731,7 @@
           dom.imageStage.classList.add('hidden');
           dom.emptyMediaOverlay.classList.add('hidden');
           dom.courtCanvas.classList.remove('hidden');
-          renderBackgroundCanvas(bgCtx, dom.courtCanvas.width, dom.courtCanvas.height);
+          resizeCanvases();
         }
 
         updateTimelineUI();
@@ -4166,7 +4614,6 @@
           drawSingleAnnotation(ctx, state.activeStroke, w, h, false, false);
         }
 
-        // Live 3-point angle measurement preview
         if (state.tool === 'angle' && state.pendingAnglePoints.length > 0 && state.anglePreviewPoint) {
           if (state.pendingAnglePoints.length === 1) {
             const p1 = state.pendingAnglePoints[0];
@@ -4197,10 +4644,8 @@
           }
         }
 
-        // Auto-fading Laser Pointer strokes
         drawLaserStrokes(ctx, w, h);
 
-        // Broadcast Magnifier Loupe
         if (state.loupeActive) {
           drawMagnifierLoupe(ctx, w, h);
         }
@@ -4596,7 +5041,7 @@
         state.editingTextAnnotationId = null;
       }
 
-      // ---------- Canvas Pointer Events (Draw, Erase, Select, Resize, Pinch-Zoom, Pan) ----------
+      // ---------- Canvas Pointer Events ----------
       function getPointerDistance(p1, p2) {
         return Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
       }
@@ -5289,7 +5734,7 @@
         dom.recordClipLabel.textContent = 'Rec Clip';
       }
 
-      // ---------- IndexedDB Playbook Persistence (With localStorage Fallback) ----------
+      // ---------- IndexedDB Playbook Persistence ----------
       const PlaybookDB = {
         dbName: 'TIUAnalystProDB',
         storeName: 'plays',
@@ -5426,6 +5871,7 @@
           note: '',
           tag: state.playTagFilter !== 'ALL' ? state.playTagFilter : '',
           stageMode: state.stageMode,
+          courtLeague: state.courtLeague,
           mediaFileName: state.mediaFileName || '',
           youtubeId: state.youtubeId || '',
           youtubeUrl: state.youtubeUrl || '',
@@ -5460,6 +5906,7 @@
         play.timestamp = MediaController.getCurrentTime();
         play.loopIn = state.loopIn;
         play.loopOut = state.loopOut;
+        play.courtLeague = state.courtLeague;
         play.annotations = deepClone(state.annotations);
         play.steps = deepClone(state.playSteps);
         play.markerCounter = state.markerCounter;
@@ -5473,6 +5920,10 @@
 
       function loadSavedPlay(play) {
         if (!play) return;
+        if (play.courtLeague && BASKETBALL_SPECS[play.courtLeague]) {
+          state.courtLeague = play.courtLeague;
+          syncCourtCustomizerUI();
+        }
         const playSrcType = play.stageMode === 'youtube' ? 'youtube' : (play.stageMode === 'media' ? 'local' : 'board');
         const curSrcType = getNormalizedSourceType();
         const sameSource =
@@ -5578,7 +6029,7 @@
         showToast('Exited Slideshow Mode');
       }
 
-      // ---------- Printable Playbook Sheet (2-Column Game-Day Handout) ----------
+      // ---------- Printable Playbook Sheet ----------
       function printPlaybookSheet() {
         const list = getFilteredPlays();
         if (list.length === 0) {
@@ -5871,7 +6322,6 @@
           metaSpan.textContent = `${formatShortTimecode(play.timestamp || 0)} • ${srcLabel}${loopLabel}`;
           metaRow.appendChild(metaSpan);
 
-          // Clickable Tag Chip
           const tagChip = document.createElement('button');
           tagChip.type = 'button';
           tagChip.title = 'Click to cycle Play Tag';
@@ -6234,7 +6684,7 @@
         showToast(`Loupe Zoom: ${state.loupeZoom.toFixed(1)}x`);
       }
 
-      // ---------- One-Click Timestamped Breakdown Copy (iFrame-Safe Clipboard) ----------
+      // ---------- One-Click Timestamped Breakdown Copy ----------
       function copyTextToClipboard(text) {
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -6496,7 +6946,6 @@
           return;
         }
 
-        // Shift+Letter shortcuts
         if (e.shiftKey && !mod) {
           if (key === 'l') { selectTool('screen'); return; }
           if (key === 'o') { selectTool('playerO'); return; }
@@ -6743,6 +7192,61 @@
       document.querySelectorAll('[data-quick-board]').forEach(btn => {
         btn.addEventListener('click', () => setStageMode(btn.dataset.quickBoard));
       });
+
+      // Court Customizer Bar Bindings
+      document.querySelectorAll('.court-league-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const league = btn.dataset.courtLeague;
+          if (BASKETBALL_SPECS[league]) {
+            state.courtLeague = league;
+            syncCourtCustomizerUI();
+            updateActiveSourceBadge();
+            renderBackgroundCanvas(bgCtx, dom.courtCanvas.width, dom.courtCanvas.height);
+            renderAnnotations();
+            scheduleSessionSave();
+            showToast(`Court Dimensions: ${BASKETBALL_SPECS[league].label}`);
+          }
+        });
+      });
+      document.querySelectorAll('.court-view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.dataset.courtView) {
+            setStageMode(btn.dataset.courtView);
+          }
+        });
+      });
+      if (dom.courtThemeSelect) {
+        dom.courtThemeSelect.addEventListener('change', () => {
+          state.courtTheme = dom.courtThemeSelect.value || 'slate';
+          renderBackgroundCanvas(bgCtx, dom.courtCanvas.width, dom.courtCanvas.height);
+          renderAnnotations();
+          scheduleSessionSave();
+        });
+      }
+      if (dom.courtShowDimsCheck) {
+        dom.courtShowDimsCheck.addEventListener('change', () => {
+          state.courtShowDims = dom.courtShowDimsCheck.checked;
+          renderBackgroundCanvas(bgCtx, dom.courtCanvas.width, dom.courtCanvas.height);
+          renderAnnotations();
+          scheduleSessionSave();
+        });
+      }
+      if (dom.courtShowRestrictedCheck) {
+        dom.courtShowRestrictedCheck.addEventListener('change', () => {
+          state.courtShowRestricted = dom.courtShowRestrictedCheck.checked;
+          renderBackgroundCanvas(bgCtx, dom.courtCanvas.width, dom.courtCanvas.height);
+          renderAnnotations();
+          scheduleSessionSave();
+        });
+      }
+      if (dom.courtShowHashesCheck) {
+        dom.courtShowHashesCheck.addEventListener('change', () => {
+          state.courtShowHashes = dom.courtShowHashesCheck.checked;
+          renderBackgroundCanvas(bgCtx, dom.courtCanvas.width, dom.courtCanvas.height);
+          renderAnnotations();
+          scheduleSessionSave();
+        });
+      }
 
       dom.loadYoutubeBtn.addEventListener('click', () => loadYouTubeSource(dom.ytUrlInput.value));
       dom.heroLoadYtBtn.addEventListener('click', () => loadYouTubeSource(dom.heroYoutubeInput.value));
@@ -6995,7 +7499,6 @@
         });
       }
 
-      // Redraw annotations whenever playback time moves across a timed boundary or active laser fade
       (function startTimedSync() {
         const tick = () => {
           if (state.laserStrokes.length > 0) {
