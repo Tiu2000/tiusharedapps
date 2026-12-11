@@ -4642,12 +4642,20 @@
         }
         return item;
       }
+      // "Always" drawings store tEnd = Infinity, which JSON (sessions, saved plays, shares) turns into null.
+      // Treat a missing/non-finite end as "never ends" so those drawings don't vanish after a reload or load.
+      function annEnd(a) { return Number.isFinite(a.tEnd) ? a.tEnd : Infinity; }
+      function annActiveAt(a, t) {
+        // YouTube reports its time coarsely after a seek, so allow a slightly longer lead-in there.
+        const lead = state.stageMode === 'youtube' ? 0.3 : 0.05;
+        return t >= a.tStart - lead && t <= annEnd(a);
+      }
       function getVisibleAnnotations() {
         if (!isTimedMode()) return state.annotations;
         const t = MediaController.getCurrentTime();
         return state.annotations.filter(a => {
           if (!Number.isFinite(a.tStart)) return true;
-          return t >= a.tStart - 0.05 && t <= a.tEnd;
+          return annActiveAt(a, t);
         });
       }
       let lastVisibleSig = '';
@@ -4664,7 +4672,7 @@
         if (show) {
           const nowT = MediaController.getCurrentTime();
           spanKey += '|' + state.annotations
-            .map(a => `${a.id},${a.type},${a.tStart},${a.tEnd},${a.color},${nowT >= a.tStart - 0.05 && nowT <= a.tEnd ? 1 : 0}`)
+            .map(a => `${a.id},${a.type},${a.tStart},${annEnd(a)},${a.color},${annActiveAt(a, nowT) ? 1 : 0}`)
             .join(';');
         }
         if (spanKey === lastSpanKey) return;
@@ -4677,7 +4685,7 @@
             const end = Number.isFinite(a.tEnd) ? Math.min(dur, a.tEnd) : dur;
             const leftPct = Math.max(0, Math.min(100, (a.tStart / dur) * 100));
             const widthPct = Math.max(0.8, Math.min(100 - leftPct, ((end - a.tStart) / dur) * 100));
-            const active = t >= a.tStart - 0.05 && t <= a.tEnd;
+            const active = annActiveAt(a, t);
             const bar = document.createElement('button');
             bar.type = 'button';
             bar.className = 'ann-span-pill';
