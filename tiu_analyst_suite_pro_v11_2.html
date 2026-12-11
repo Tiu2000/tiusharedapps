@@ -277,6 +277,14 @@
       #transportBar .tl-flag, #transportBar .bookmark-dot, #transportBar .ann-span-pill { min-height: 0; min-width: 0; }
       .bookmark-dot { width: 16px !important; height: 16px !important; }
     }
+    .tiu-bar{display:none;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;padding:6px 8px;border-radius:8px;background:#0b0f17;border:1px solid #1e293b}
+    .tiu-bar .lbl{font:700 10px/1 'Inter',system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#94a3b8;margin-right:2px}
+    .tiu-bar .hint{font:500 10px/1.2 'Inter',system-ui,sans-serif;color:#64748b}
+    .tiu-bar button{min-width:30px;height:28px;padding:0 8px;border-radius:6px;background:#131a26;border:1px solid #2d3b52;color:#e2e8f0;font-weight:800;font-size:12px;cursor:pointer}
+    .tiu-bar button:hover{background:#1e293b}
+    .tiu-bar input,.tiu-bar select{height:28px;border-radius:6px;background:#131a26;border:1px solid #2d3b52;color:#fff;padding:0 6px;font-size:12px}
+    .tiu-bar input[type=number]{width:58px;text-align:center}
+    .tiu-bar input:disabled{opacity:.4}
     .tl-flag-line{position:absolute;width:1px;background:rgba(250,204,21,.45);pointer-events:none;z-index:9}
   </style>
   <style id="tiu-compiled-css">
@@ -980,6 +988,23 @@
                 Reset # (<span id="nextMarkerBadge">1</span>)
               </button>
             </div>
+            <div id="numberStepperBar" class="tiu-bar">
+              <span id="numberStepperLabel" class="lbl">Next #</span>
+              <button id="numberMinusBtn" type="button" aria-label="Lower the next number">−</button>
+              <input id="numberNextInput" type="number" min="0" max="999" step="1" inputmode="numeric" aria-label="Next number" />
+              <button id="numberPlusBtn" type="button" aria-label="Raise the next number">+</button>
+              <select id="numberModeSelect" aria-label="Numbering mode">
+                <option value="auto">Count up</option>
+                <option value="repeat">Repeat same</option>
+                <option value="none">No number</option>
+              </select>
+              <span class="hint" style="flex-basis:100%">Double-click (or double-tap) a placed token to change its number.</span>
+            </div>
+            <div id="curveBar" class="tiu-bar">
+              <span class="lbl">Curve</span>
+              <button id="curveFlipBtn" type="button">⇄ Flip</button>
+              <span id="curveHint" class="hint"></span>
+            </div>
             <div class="grid grid-cols-4 gap-1.5">
               <button type="button" data-tool="freehand" title="Freehand Draw (W)"
                 class="tool-btn min-h-[44px] px-1.5 py-1 rounded-lg bg-[#0b0f17] hover:bg-slate-800 border border-[#1e293b] text-slate-300 font-semibold text-[11px] flex flex-col items-center justify-center gap-0.5 transition-colors">
@@ -1645,6 +1670,9 @@
         savedPlays: [],
         sharedView: null,
         sharedBackupPlays: null,
+        numberMode: 'auto',
+        curveFlip: 1,
+        recentTokenPlacements: [],
         activePlayTitle: '',
         activePlayId: null,
         confirmDeletePlayId: null,
@@ -2088,7 +2116,7 @@
           state.markerCounter = Number.isFinite(saved.markerCount) ? saved.markerCount : 1;
           state.playerOCounter = Number.isFinite(saved.playerOCount) ? saved.playerOCount : 1;
           state.playerXCounter = Number.isFinite(saved.playerXCount) ? saved.playerXCount : 1;
-          dom.nextMarkerBadge.textContent = state.markerCounter;
+          updateNumberUI();
 
           state.loopIn = Number.isFinite(saved.loopIn) ? saved.loopIn : null;
           state.loopOut = Number.isFinite(saved.loopOut) ? saved.loopOut : null;
@@ -2171,7 +2199,7 @@
         state.markerCounter = 1;
         state.playerOCounter = 1;
         state.playerXCounter = 1;
-        dom.nextMarkerBadge.textContent = '1';
+        updateNumberUI();
         dom.localRestoreBanner.classList.add('hidden');
         setActivePlay(null);
         renderAnnotations();
@@ -3017,7 +3045,7 @@
           if (Array.isArray(savedMedia.drawings) && savedMedia.drawings.length > 0 && state.annotations.length === 0) {
             state.annotations = savedMedia.drawings;
             state.markerCounter = Number.isFinite(savedMedia.markerCount) ? savedMedia.markerCount : 1;
-            dom.nextMarkerBadge.textContent = state.markerCounter;
+            updateNumberUI();
           }
         } else if (!skipMediaRestore) {
           clearLoopPoints(true);
@@ -3881,7 +3909,7 @@
             if (Array.isArray(savedMedia.drawings) && savedMedia.drawings.length > 0 && state.annotations.length === 0) {
               state.annotations = savedMedia.drawings;
               state.markerCounter = Number.isFinite(savedMedia.markerCount) ? savedMedia.markerCount : 1;
-              dom.nextMarkerBadge.textContent = state.markerCounter;
+              updateNumberUI();
             }
           }
 
@@ -3989,6 +4017,8 @@
         if (!state.drawingEnabled) setDrawingEnabled(true);
         if (toolName !== 'select') state.selectedAnnotationId = null;
         if (toolName !== 'text') closeTextCallout();
+        updateNumberUI();
+        updateCurveUI();
 
         document.querySelectorAll('.tool-btn').forEach(btn => {
           const isMatch = btn.dataset.tool === toolName;
@@ -4107,6 +4137,110 @@
         state.redoStack = [];
       }
 
+      // ---------- Numbered tokens (Marker #, Offense O, Defense X) ----------
+      const TOKEN_TYPES = ['marker', 'playerO', 'playerX'];
+      const TOKEN_TOOL_KEY = { marker: 'markerCounter', playerO: 'playerOCounter', playerX: 'playerXCounter' };
+      const TOKEN_TOOL_LABEL = { marker: 'Marker #', playerO: 'Offense O', playerX: 'Defense X' };
+
+      function takeNextNumber(toolType) {
+        const key = TOKEN_TOOL_KEY[toolType];
+        const now = performance.now();
+        state.recentTokenPlacements = state.recentTokenPlacements.filter(t => now - t < 1000).concat(now).slice(-3);
+        if (state.numberMode === 'none') return '';
+        const n = Number.isFinite(state[key]) ? state[key] : 1;
+        if (state.numberMode === 'auto') state[key] = Math.min(999, n + 1);
+        updateNumberUI();
+        return n;
+      }
+      function tokenLabelText(item) {
+        return (item.number === undefined || item.number === null) ? '1' : String(item.number);
+      }
+      function tokenFontScale(len, base) {
+        return base * (len <= 2 ? 1 : (len === 3 ? 0.85 : 0.67));
+      }
+      function updateNumberUI() {
+        const bar = document.getElementById('numberStepperBar');
+        if (!bar) return;
+        const key = TOKEN_TOOL_KEY[state.tool];
+        dom.nextMarkerBadge.textContent = key ? state[key] : state.markerCounter;
+        bar.style.display = key ? 'flex' : 'none';
+        if (!key) return;
+        document.getElementById('numberStepperLabel').textContent = `Next ${TOKEN_TOOL_LABEL[state.tool]}`;
+        const input = document.getElementById('numberNextInput');
+        if (document.activeElement !== input) input.value = state.numberMode === 'none' ? '' : state[key];
+        input.disabled = state.numberMode === 'none';
+        document.getElementById('numberModeSelect').value = state.numberMode;
+      }
+      function setActiveCounter(v) {
+        const key = TOKEN_TOOL_KEY[state.tool];
+        if (!key || !Number.isFinite(v)) return;
+        state[key] = Math.max(0, Math.min(999, Math.round(v)));
+        updateNumberUI();
+        scheduleSessionSave();
+      }
+      function updateCurveUI() {
+        const bar = document.getElementById('curveBar');
+        if (!bar) return;
+        const show = state.tool === 'curved' || state.tool === 'select';
+        bar.style.display = show ? 'flex' : 'none';
+        if (!show) return;
+        document.getElementById('curveHint').textContent = state.tool === 'curved'
+          ? `Bends ${state.curveFlip > 0 ? 'right' : 'left'} of your drag • hold Shift to flip while drawing`
+          : 'Select a curve, then Flip to mirror its bend';
+      }
+      function flipCurve() {
+        const sel = state.annotations.find(a => a.id === state.selectedAnnotationId && a.type === 'curved');
+        if (sel) {
+          pushUndoSnapshot();
+          const mx = (sel.x1 + sel.x2) / 2, my = (sel.y1 + sel.y2) / 2;
+          const cx = Number.isFinite(sel.cx) ? sel.cx : mx, cy = Number.isFinite(sel.cy) ? sel.cy : my;
+          sel.cx = 2 * mx - cx;
+          sel.cy = 2 * my - cy;
+          renderAnnotations();
+          scheduleSessionSave();
+          showToast('Curve flipped');
+        } else if (state.tool === 'curved') {
+          state.curveFlip = -state.curveFlip;
+          updateCurveUI();
+          showToast(`New curves bend ${state.curveFlip > 0 ? 'right' : 'left'}`);
+        } else {
+          showToast('Select a curve with Move first (or pick the Curved tool)');
+        }
+      }
+      function editTokenNumber(id) {
+        const item = state.annotations.find(a => a.id === id);
+        if (!item || !TOKEN_TYPES.includes(item.type)) return;
+        const cur = (item.number === undefined || item.number === null) ? '' : String(item.number);
+        const input = window.prompt(`Number for this ${TOKEN_TOOL_LABEL[item.type]} (up to 3 letters/digits; blank for none)`, cur);
+        if (input === null) return;
+        pushUndoSnapshot();
+        item.number = input.replace(/[^A-Za-z0-9]/g, '').slice(0, 3);
+        state.selectedAnnotationId = null;
+        renderAnnotations();
+        scheduleSessionSave();
+        showToast(item.number ? `Token number set to ${item.number}` : 'Token number cleared');
+      }
+      function tryEditTokenFromDoubleTap(clientX, clientY) {
+        const toolIsToken = TOKEN_TYPES.includes(state.tool);
+        if (!toolIsToken && state.tool !== 'select') return;
+        const norm = getNormalizedCoords(clientX, clientY);
+        const now = performance.now();
+        // With a token tool active, each tap of the double-tap placed a new token; find them so we can take them back.
+        const extra = toolIsToken ? state.recentTokenPlacements.filter(t => now - t < 700).length : 0;
+        const excluded = new Set();
+        for (let i = 0, k = state.annotations.length - 1; i < extra && k >= 0; i++, k--) excluded.add(state.annotations[k].id);
+        const list = getVisibleAnnotations().filter(a => !excluded.has(a.id));
+        let hit = null;
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (TOKEN_TYPES.includes(list[i].type) && hitTestAnnotation(list[i], norm.x, norm.y)) { hit = list[i]; break; }
+        }
+        if (!hit) return;
+        const id = hit.id;
+        for (let i = 0; i < extra; i++) undoAction();
+        state.recentTokenPlacements = [];
+        editTokenNumber(id);
+      }
+
       function undoAction() {
         if (state.undoStack.length === 0) {
           showToast('Nothing to Undo');
@@ -4121,10 +4255,10 @@
         const prev = state.undoStack.pop();
         state.annotations = prev.annotations;
         state.markerCounter = prev.markerCounter;
-        state.playerOCounter = prev.playerOCounter || 1;
-        state.playerXCounter = prev.playerXCounter || 1;
+        state.playerOCounter = prev.playerOCounter ?? 1;
+        state.playerXCounter = prev.playerXCounter ?? 1;
         state.selectedAnnotationId = null;
-        dom.nextMarkerBadge.textContent = state.markerCounter;
+        updateNumberUI();
         renderAnnotations();
         scheduleSessionSave();
         showToast('Undo (Z)');
@@ -4144,10 +4278,10 @@
         const next = state.redoStack.pop();
         state.annotations = next.annotations;
         state.markerCounter = next.markerCounter;
-        state.playerOCounter = next.playerOCounter || 1;
-        state.playerXCounter = next.playerXCounter || 1;
+        state.playerOCounter = next.playerOCounter ?? 1;
+        state.playerXCounter = next.playerXCounter ?? 1;
         state.selectedAnnotationId = null;
-        dom.nextMarkerBadge.textContent = state.markerCounter;
+        updateNumberUI();
         renderAnnotations();
         scheduleSessionSave();
         showToast('Redo (Y)');
@@ -4200,7 +4334,7 @@
       function hitTestHandle(item, nx, ny) {
         const handles = getAnnotationHandles(item);
         for (const h of handles) {
-          if (Math.hypot(nx - h.x, ny - h.y) <= 0.022) {
+          if (Math.hypot(nx - h.x, ny - h.y) <= ((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 0.04 : 0.022)) {
             return h.key;
           }
         }
@@ -4407,7 +4541,9 @@
             c.textAlign = 'center';
             c.textBaseline = 'middle';
             c.shadowBlur = 0;
-            c.fillText(String(item.number || 1), mx, my + 0.5);
+            const mLabel = tokenLabelText(item);
+            c.font = `800 ${Math.round(radius * tokenFontScale(mLabel.length, 1.15))}px Inter, sans-serif`;
+            c.fillText(mLabel, mx, my + 0.5);
             break;
           }
 
@@ -4431,7 +4567,9 @@
             c.textAlign = 'center';
             c.textBaseline = 'middle';
             c.shadowBlur = 0;
-            c.fillText(`O${item.number || 1}`, mx, my + 0.5);
+            const oLabel = `O${tokenLabelText(item)}`;
+            c.font = `800 ${Math.round(radius * tokenFontScale(oLabel.length, 0.92))}px Inter, sans-serif`;
+            c.fillText(oLabel, mx, my + 0.5);
             break;
           }
 
@@ -4455,7 +4593,9 @@
             c.textAlign = 'center';
             c.textBaseline = 'middle';
             c.shadowBlur = 0;
-            c.fillText(`X${item.number || 1}`, mx, my + 0.5);
+            const xLabel = `X${tokenLabelText(item)}`;
+            c.font = `800 ${Math.round(radius * tokenFontScale(xLabel.length, 0.92))}px Inter, sans-serif`;
+            c.fillText(xLabel, mx, my + 0.5);
             break;
           }
 
@@ -4582,7 +4722,7 @@
               c.strokeStyle = '#0b0f17';
               c.lineWidth = Math.max(1.5, 2 * scale);
               c.beginPath();
-              c.arc(handle.x * w, handle.y * h, Math.max(5, 6 * scale), 0, Math.PI * 2);
+              c.arc(handle.x * w, handle.y * h, (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? Math.max(9, 10 * scale) : Math.max(5, 6 * scale), 0, Math.PI * 2);
               c.fill();
               c.stroke();
             }
@@ -5340,9 +5480,9 @@
             size: state.strokeSize,
             x: norm.x,
             y: norm.y,
-            number: state.markerCounter++,
+            number: takeNextNumber('marker'),
           }));
-          dom.nextMarkerBadge.textContent = state.markerCounter;
+          updateNumberUI();
           renderAnnotations();
           scheduleSessionSave();
           return;
@@ -5358,7 +5498,7 @@
             size: state.strokeSize,
             x: norm.x,
             y: norm.y,
-            number: state.playerOCounter++,
+            number: takeNextNumber('playerO'),
           }));
           renderAnnotations();
           scheduleSessionSave();
@@ -5375,7 +5515,7 @@
             size: state.strokeSize,
             x: norm.x,
             y: norm.y,
-            number: state.playerXCounter++,
+            number: takeNextNumber('playerX'),
           }));
           renderAnnotations();
           scheduleSessionSave();
@@ -5583,8 +5723,9 @@
           const midY = (state.activeStroke.y1 + norm.y) / 2;
           const dx = norm.x - state.activeStroke.x1;
           const dy = norm.y - state.activeStroke.y1;
-          state.activeStroke.cx = midX - dy * 0.25;
-          state.activeStroke.cy = midY + dx * 0.25;
+          const side = (state.curveFlip || 1) * (e.shiftKey ? -1 : 1);
+          state.activeStroke.cx = midX - dy * 0.25 * side;
+          state.activeStroke.cy = midY + dx * 0.25 * side;
         } else {
           let tx = norm.x;
           let ty = norm.y;
@@ -6070,6 +6211,8 @@
           annotations: deepClone(state.annotations),
           steps: deepClone(state.playSteps),
           markerCounter: state.markerCounter,
+          playerOCounter: state.playerOCounter,
+          playerXCounter: state.playerXCounter,
           thumbnail: thumbUrl,
         };
 
@@ -6099,6 +6242,8 @@
         play.annotations = deepClone(state.annotations);
         play.steps = deepClone(state.playSteps);
         play.markerCounter = state.markerCounter;
+        play.playerOCounter = state.playerOCounter;
+        play.playerXCounter = state.playerXCounter;
         play.thumbnail = thumbUrl;
 
         renderSavedPlaysList();
@@ -6149,9 +6294,11 @@
         state.playSteps = deepClone(play.steps || []);
         state.currentStepIndex = 0;
         renderPlayStepsUI();
-        state.markerCounter = play.markerCounter || 1;
+        state.markerCounter = play.markerCounter ?? 1;
+        state.playerOCounter = play.playerOCounter ?? 1;
+        state.playerXCounter = play.playerXCounter ?? 1;
         state.selectedAnnotationId = null;
-        dom.nextMarkerBadge.textContent = state.markerCounter;
+        updateNumberUI();
         renderAnnotations();
         setActivePlay(play);
         saveSessionImmediate();
@@ -7656,12 +7803,18 @@
       dom.redoBtn.addEventListener('click', redoAction);
       dom.clearCanvasBtn.addEventListener('click', () => clearCanvas(false));
       dom.resetMarkerNumBtn.addEventListener('click', () => {
-        state.markerCounter = 1;
-        state.playerOCounter = 1;
-        state.playerXCounter = 1;
-        dom.nextMarkerBadge.textContent = '1';
+        const key = TOKEN_TOOL_KEY[state.tool];
+        if (key) {
+          state[key] = 1;
+          showToast(`${TOKEN_TOOL_LABEL[state.tool]} numbering reset to 1`);
+        } else {
+          state.markerCounter = 1;
+          state.playerOCounter = 1;
+          state.playerXCounter = 1;
+          showToast('All token numbering reset to 1');
+        }
+        updateNumberUI();
         scheduleSessionSave();
-        showToast('Marker & Token Counters Reset to 1');
       });
 
       document.querySelectorAll('.brush-btn').forEach(btn => {
@@ -7879,7 +8032,11 @@
         return list.slice(0, SHARE_LIMITS.annotationsPerPlay)
           .map(a => cleanShareValue(a, 0))
           .filter(a => a && typeof a === 'object' && typeof a.type === 'string' && /^[a-zA-Z]{2,24}$/.test(a.type))
-          .map(a => { if ('color' in a) a.color = safeCssColor(a.color, '#facc15'); return a; });
+          .map(a => {
+            if ('color' in a) a.color = safeCssColor(a.color, '#facc15');
+            if (TOKEN_TYPES.includes(a.type) && a.number !== undefined && a.number !== null) a.number = String(a.number).replace(/[^A-Za-z0-9]/g, '').slice(0, 3);
+            return a;
+          });
       }
 
       const shareNum = (v, def, min, max) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def);
@@ -7925,7 +8082,9 @@
             loopOut: (loopIn !== null && loopOut !== null && loopOut > loopIn) ? loopOut : null,
             annotations: cleanAnnotationList(p.annotations),
             steps: Array.isArray(p.steps) ? p.steps.slice(0, SHARE_LIMITS.steps).map(x => cleanShareValue(x, 0)).filter(x => x && typeof x === 'object') : [],
-            markerCounter: Math.round(shareNum(p.markerCounter, 1, 1, 999)),
+            markerCounter: Math.round(shareNum(p.markerCounter, 1, 0, 999)),
+            playerOCounter: Math.round(shareNum(p.playerOCounter, 1, 0, 999)),
+            playerXCounter: Math.round(shareNum(p.playerXCounter, 1, 0, 999)),
             thumbnail: '',
           });
         }
@@ -7954,7 +8113,9 @@
           loopOut: (loopIn !== null && loopOut !== null && loopOut > loopIn) ? loopOut : null,
           annotations: cleanAnnotationList(item.annotations),
           steps: Array.isArray(item.steps) ? item.steps.slice(0, SHARE_LIMITS.steps).map(x => cleanShareValue(x, 0)).filter(x => x && typeof x === 'object') : [],
-          markerCounter: Math.round(shareNum(item.markerCounter, 1, 1, 999)),
+          markerCounter: Math.round(shareNum(item.markerCounter, 1, 0, 999)),
+          playerOCounter: Math.round(shareNum(item.playerOCounter, 1, 0, 999)),
+          playerXCounter: Math.round(shareNum(item.playerXCounter, 1, 0, 999)),
           thumbnail: (typeof item.thumbnail === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(item.thumbnail) && item.thumbnail.length < 400000) ? item.thumbnail : '',
         };
       }
@@ -8026,7 +8187,7 @@
             : p.stageMode === source.stageMode;
         const plays = state.savedPlays.filter(matches).map(p => ({
           title: p.title, note: p.note, tag: p.tag, courtLeague: p.courtLeague, timestamp: p.timestamp,
-          loopIn: p.loopIn, loopOut: p.loopOut, annotations: p.annotations, steps: p.steps, markerCounter: p.markerCounter,
+          loopIn: p.loopIn, loopOut: p.loopOut, annotations: p.annotations, steps: p.steps, markerCounter: p.markerCounter, playerOCounter: p.playerOCounter, playerXCounter: p.playerXCounter,
         }));
         let workingAdded = false;
         if (state.annotations.length > 0) {
@@ -8035,7 +8196,7 @@
             plays.push({
               title: 'Working board', note: '', tag: '', courtLeague: state.courtLeague,
               timestamp: MediaController.getCurrentTime() || 0, loopIn: state.loopIn, loopOut: state.loopOut,
-              annotations: deepClone(state.annotations), steps: deepClone(state.playSteps), markerCounter: state.markerCounter,
+              annotations: deepClone(state.annotations), steps: deepClone(state.playSteps), markerCounter: state.markerCounter, playerOCounter: state.playerOCounter, playerXCounter: state.playerXCounter,
             });
             workingAdded = true;
           }
@@ -8220,6 +8381,31 @@
         }
       }
       window.addEventListener('hashchange', () => { if ((location.hash || '').startsWith('#tiu=')) handleIncomingShare(); });
+
+      // ----- token numbering + curve controls -----
+      $id('numberMinusBtn').addEventListener('click', () => { const k = TOKEN_TOOL_KEY[state.tool]; if (k) setActiveCounter(state[k] - 1); });
+      $id('numberPlusBtn').addEventListener('click', () => { const k = TOKEN_TOOL_KEY[state.tool]; if (k) setActiveCounter(state[k] + 1); });
+      $id('numberNextInput').addEventListener('input', (e) => { if (e.target.value !== '') setActiveCounter(parseInt(e.target.value, 10)); });
+      $id('numberNextInput').addEventListener('blur', updateNumberUI);
+      $id('numberModeSelect').addEventListener('change', (e) => { state.numberMode = e.target.value; updateNumberUI(); });
+      $id('curveFlipBtn').addEventListener('click', flipCurve);
+      updateNumberUI();
+      updateCurveUI();
+
+      let lastCanvasTap = { t: 0, x: 0, y: 0 };
+      dom.drawCanvas.addEventListener('pointerup', (e) => {
+        if (!state.drawingEnabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        const now = performance.now();
+        const isDouble = now - lastCanvasTap.t < 400 && Math.hypot(e.clientX - lastCanvasTap.x, e.clientY - lastCanvasTap.y) < 22;
+        lastCanvasTap = { t: isDouble ? 0 : now, x: e.clientX, y: e.clientY };
+        if (isDouble) tryEditTokenFromDoubleTap(e.clientX, e.clientY);
+      });
+      dom.drawCanvas.addEventListener('contextmenu', (e) => {
+        if (!state.drawingEnabled) return;
+        const norm = getNormalizedCoords(e.clientX, e.clientY);
+        const hit = findTopAnnotationAt(norm.x, norm.y);
+        if (hit && TOKEN_TYPES.includes(hit.type)) { e.preventDefault(); editTokenNumber(hit.id); }
+      });
 
       $id('sharePackageBtn').addEventListener('click', openShareModal);
       $id('shareCloseBtn').addEventListener('click', closeShareModal);
