@@ -285,6 +285,11 @@
     .tiu-bar input,.tiu-bar select{height:28px;border-radius:6px;background:#131a26;border:1px solid #2d3b52;color:#fff;padding:0 6px;font-size:12px}
     .tiu-bar input[type=number]{width:58px;text-align:center}
     .tiu-bar input:disabled{opacity:.4}
+    .yt-prev{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:radial-gradient(ellipse at 50% 35%,#16233a 0%,#0b0f17 75%);overflow:hidden}
+    .yt-prev img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.5;display:none}
+    .yt-prev .big{position:relative;font:800 28px/1 'JetBrains Mono',ui-monospace,monospace;color:#fff;letter-spacing:-.02em;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+    .yt-prev .sub{position:relative;max-width:176px;padding:0 6px;font:600 10px/1.25 'Inter',system-ui,sans-serif;color:#94a3b8;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+    .yt-prev.near .sub{color:#fcd34d}
     .tl-flag-line{position:absolute;width:1px;background:rgba(250,204,21,.45);pointer-events:none;z-index:9}
   </style>
   <style id="tiu-compiled-css">
@@ -727,6 +732,11 @@
                 <canvas id="previewCanvas" width="192" height="108" class="w-full h-full block hidden"></canvas>
                 <img id="previewYtThumb" alt="YouTube Seek Preview" class="w-full h-full object-cover hidden" />
                 <div id="previewLoadingPlaceholder" class="text-[10px] font-mono text-slate-400">Decoding frame...</div>
+                <div id="previewYtPanel" class="yt-prev">
+                  <img id="previewYtPlayImg" alt="" />
+                  <div id="previewYtBig" class="big">0:00</div>
+                  <div id="previewYtSub" class="sub"></div>
+                </div>
                 <span id="previewSourceTag" class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/75 font-mono text-[9px] font-bold text-sky-300">FRAME</span>
               </div>
               <div class="px-2 pt-1.5">
@@ -6145,20 +6155,19 @@
         },
       };
 
+      // True when a saved play belongs to the video / file / board that is on screen right now.
+      function playMatchesCurrentSource(play) {
+        if (state.stageMode === 'youtube') return play.stageMode === 'youtube' && play.youtubeId === state.youtubeId;
+        if (state.stageMode === 'media') return play.stageMode === 'media' && play.mediaFileName === state.mediaFileName;
+        return play.stageMode === state.stageMode;
+      }
+
       function getFilteredPlays() {
         return state.savedPlays.filter(play => {
           if (state.playTagFilter !== 'ALL' && (play.tag || '') !== state.playTagFilter) {
             return false;
           }
-          if (state.playCurrentSourceOnly) {
-            if (state.stageMode === 'youtube') {
-              return play.stageMode === 'youtube' && play.youtubeId === state.youtubeId;
-            }
-            if (state.stageMode === 'media') {
-              return play.stageMode === 'media' && play.mediaFileName === state.mediaFileName;
-            }
-            return play.stageMode === state.stageMode;
-          }
+          if (state.playCurrentSourceOnly) return playMatchesCurrentSource(play);
           return true;
         });
       }
@@ -6441,7 +6450,7 @@
         let best = null;
         let bestDiff = Infinity;
         for (const play of state.savedPlays) {
-          if (!Number.isFinite(play.timestamp)) continue;
+          if (!Number.isFinite(play.timestamp) || !playMatchesCurrentSource(play)) continue;
           const diff = Math.abs(play.timestamp - targetTime);
           if (diff <= threshold && diff < bestDiff) {
             bestDiff = diff;
@@ -6475,7 +6484,7 @@
 
         const items = [];
         state.savedPlays.forEach((play, idx) => {
-          if (!Number.isFinite(play.timestamp) || play.timestamp < 0 || play.timestamp > dur) return;
+          if (!Number.isFinite(play.timestamp) || play.timestamp < 0 || play.timestamp > dur || !playMatchesCurrentSource(play)) return;
           items.push({ play, idx, x: (play.timestamp / dur) * (W || 1), pct: (play.timestamp / dur) * 100 });
         });
         items.sort((a, b) => a.x - b.x);
@@ -6641,23 +6650,43 @@
           dom.seekPreviewPopover.classList.add('border-slate-700/90');
         }
 
+        const ytPanel = document.getElementById('previewYtPanel');
         if (state.stageMode === 'youtube' && state.youtubeId) {
+          // YouTube frames can't be read by a web page, so show time-based info instead of a (misleading) cover image.
           dom.previewSourceTag.textContent = 'YOUTUBE';
           dom.previewCanvas.classList.add('hidden');
+          dom.previewYtThumb.classList.add('hidden');
           dom.previewLoadingPlaceholder.classList.add('hidden');
-          const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(state.youtubeId)}/hqdefault.jpg`;
-          if (dom.previewYtThumb.dataset.vid !== state.youtubeId) {
-            dom.previewYtThumb.dataset.vid = state.youtubeId;
-            dom.previewYtThumb.src = thumbUrl;
+          ytPanel.style.display = 'flex';
+          ytPanel.classList.toggle('near', !!nearBookmark);
+          document.getElementById('previewYtBig').textContent = formatShortTimecode(hoverTime);
+          const playImg = document.getElementById('previewYtPlayImg');
+          const thumb = nearBookmark && typeof nearBookmark.thumbnail === 'string' && nearBookmark.thumbnail.startsWith('data:image/') ? nearBookmark.thumbnail : '';
+          if (thumb) { if (playImg.dataset.src !== nearBookmark.id) { playImg.dataset.src = nearBookmark.id; playImg.src = thumb; } playImg.style.display = 'block'; }
+          else { playImg.style.display = 'none'; delete playImg.dataset.src; }
+          let sub;
+          if (nearBookmark) {
+            sub = `Saved play: ${nearBookmark.title}`;
+          } else {
+            let next = null;
+            for (const p of state.savedPlays) {
+              if (!Number.isFinite(p.timestamp) || !playMatchesCurrentSource(p) || p.timestamp <= hoverTime) continue;
+              if (!next || p.timestamp < next.timestamp) next = p;
+            }
+            sub = next
+              ? `Next play: ${next.title} in ${formatSignedDelta(next.timestamp - hoverTime).replace('+', '')}`
+              : 'No frame preview for YouTube';
           }
-          dom.previewYtThumb.classList.remove('hidden');
+          document.getElementById('previewYtSub').textContent = sub;
         } else if (state.stageMode === 'media' && state.mediaType === 'video' && dom.previewVideo.readyState >= 1) {
           dom.previewSourceTag.textContent = 'FRAME';
+          ytPanel.style.display = 'none';
           dom.previewYtThumb.classList.add('hidden');
           state.queuedPreviewTime = hoverTime;
           processPreviewSeekQueue();
         } else {
           dom.previewSourceTag.textContent = 'TIMELINE';
+          ytPanel.style.display = 'none';
           dom.previewCanvas.classList.add('hidden');
           dom.previewYtThumb.classList.add('hidden');
           dom.previewLoadingPlaceholder.textContent = formatShortTimecode(hoverTime);
