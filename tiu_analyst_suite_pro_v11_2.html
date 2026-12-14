@@ -2547,6 +2547,9 @@
         }
       }
 
+      // State for the YouTube loupe (see the YouTube Loupe section below)
+      const ytLoupe = { player: null, ready: false, id: null, lens: null, inner: null, host: null, timer: null, lastSeekAt: 0, seq: 0 };
+
       const MediaController = {
         hasPlayableVideo() {
           if (state.stageMode === 'youtube') {
@@ -5079,6 +5082,7 @@
 
         drawLaserStrokes(ctx, w, h);
 
+        syncYtLoupe(loupeVisible());
         if (loupeVisible()) {
           drawMagnifierLoupe(ctx, w, h);
         }
@@ -5155,8 +5159,8 @@
       // ---------- Broadcast Circular Magnifier Loupe Renderer ----------
       // Returns a human-readable reason when the loupe cannot magnify the current stage, else null.
       function loupeBlockReason() {
-        if (state.stageMode === 'youtube') {
-          return "Loupe can't magnify YouTube (embedded player). Use a local video/image or Capture Tab.";
+        if (state.stageMode === 'youtube' && !state.youtubeId) {
+          return 'Load a YouTube video first so the loupe has something to magnify.';
         }
         if (state.splitScreenActive) {
           return 'Loupe is not available in Split View. Close split view to use it.';
@@ -5183,16 +5187,27 @@
         const zoom = state.loupeZoom || 2.5;
         const scale = w / 1280;
 
+        const ytLens = state.stageMode === 'youtube' && ytLoupe.ready;
         c.save();
         c.beginPath();
         c.arc(cx, cy, r, 0, Math.PI * 2);
-        c.shadowColor = 'rgba(0, 0, 0, 0.75)';
-        c.shadowBlur = 22 * scale;
-        c.fillStyle = '#090d16';
-        c.fill();
-        c.shadowBlur = 0;
+        if (!ytLens) {
+          c.shadowColor = 'rgba(0, 0, 0, 0.75)';
+          c.shadowBlur = 22 * scale;
+          c.fillStyle = '#090d16';
+          c.fill();
+          c.shadowBlur = 0;
+        }
 
         c.clip();
+        if (ytLens) c.clearRect(cx - r - 2, cy - r - 2, r * 2 + 4, r * 2 + 4);
+        else if (state.stageMode === 'youtube') {
+          c.fillStyle = '#94a3b8';
+          c.font = `600 ${Math.round(12 * scale)}px Inter, sans-serif`;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText('Loading magnifier…', cx, cy);
+        }
 
         c.save();
         c.translate(cx - cx * zoom, cy - cy * zoom);
@@ -8175,6 +8190,120 @@
 
       dom.autoPauseCheck.addEventListener('change', scheduleSessionSave);
       dom.keepDrawingsCheck.addEventListener('change', scheduleSessionSave);
+
+      // ---------- YouTube Loupe: a muted, zoomed second player kept in sync with the main one ----------
+      // A page can't read pixels from a YouTube iframe, but it can display another one. The lens shows a copy of the
+      // video, enlarged and clipped to the circle; the canvas draws the ring and the magnified drawings on top.
+
+      function ensureYtLoupeDom() {
+        if (ytLoupe.lens) return;
+        const lens = document.createElement('div');
+        lens.id = 'ytLoupeLens';
+        lens.style.cssText = 'position:absolute;left:0;top:0;border-radius:50%;overflow:hidden;pointer-events:none;display:none;z-index:4;background:#000;will-change:transform';
+        const inner = document.createElement('div');
+        inner.style.cssText = 'position:absolute;pointer-events:none;background:#000';
+        const host = document.createElement('div');
+        host.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+        inner.appendChild(host);
+        lens.appendChild(inner);
+        dom.stageViewport.insertBefore(lens, dom.drawCanvas);
+        Object.assign(ytLoupe, { lens, inner, host });
+      }
+
+      function positionYtLoupe() {
+        if (!ytLoupe.lens) return;
+        const W = dom.drawCanvas.clientWidth, H = dom.drawCanvas.clientHeight;
+        if (!W || !H) return;
+        const cx = state.loupeNorm.x * W, cy = state.loupeNorm.y * H;
+        const r = Math.min(W, H) * loupeRadiusFactor();
+        const z = state.loupeZoom || 2.5;
+        const l = ytLoupe.lens.style, n = ytLoupe.inner.style;
+        l.width = l.height = `${r * 2}px`;
+        l.transform = `translate(${cx - r}px, ${cy - r}px)`;
+        n.width = `${W * z}px`;
+        n.height = `${H * z}px`;
+        n.left = `${r - cx * z}px`;
+        n.top = `${r - cy * z}px`;
+        l.display = ytLoupe.ready ? 'block' : 'none';
+      }
+
+      function destroyYtLoupe() {
+        clearInterval(ytLoupe.timer);
+        ytLoupe.timer = null;
+        ytLoupe.seq++;
+        if (ytLoupe.player) { try { ytLoupe.player.destroy(); } catch {} }
+        ytLoupe.player = null;
+        ytLoupe.ready = false;
+        ytLoupe.id = null;
+        if (ytLoupe.host) ytLoupe.host.innerHTML = '';
+        if (ytLoupe.lens) ytLoupe.lens.style.display = 'none';
+      }
+
+      function failYtLoupe(message) {
+        destroyYtLoupe();
+        if (state.loupeActive) toggleMagnifierLoupe();
+        showToast(message);
+      }
+
+      function createYtLoupePlayer() {
+        if (!(window.YT && window.YT.Player)) { failYtLoupe('The YouTube player is not loaded yet — try the loupe again in a moment.'); return; }
+        ytLoupe.id = state.youtubeId;
+        ytLoupe.ready = false;
+        const mySeq = ++ytLoupe.seq;
+        ytLoupe.host.innerHTML = '';
+        const target = document.createElement('div');
+        target.id = 'ytLoupePlayer';
+        target.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+        ytLoupe.host.appendChild(target);
+        const vars = { autoplay: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, mute: 1, fs: 0, iv_load_policy: 3, cc_load_policy: 0, start: Math.floor(MediaController.getCurrentTime() || 0) };
+        if (isHttpOrigin()) vars.origin = window.location.origin;
+        ytLoupe.player = new window.YT.Player('ytLoupePlayer', {
+          width: '100%', height: '100%', videoId: ytLoupe.id, playerVars: vars,
+          events: {
+            onReady: () => {
+              if (mySeq !== ytLoupe.seq) return;
+              try { ytLoupe.player.mute(); ytLoupe.player.playVideo(); } catch {}
+              ytLoupe.ready = true;
+              ytLoupe.timer = setInterval(ytLoupeTick, 120);
+              renderAnnotations();
+            },
+            onError: (e) => {
+              if (mySeq !== ytLoupe.seq) return;
+              failYtLoupe(e && e.data === 153
+                ? 'YouTube blocked the magnifier copy. Open the app from its web address (not a saved file) to use the loupe on YouTube.'
+                : `The magnifier could not load this video (YouTube error ${e && e.data}).`);
+            },
+          },
+        });
+      }
+
+      // Keep the lens on the same moment as the main player.
+      function ytLoupeTick() {
+        const main = state.ytPlayer, lens = ytLoupe.player;
+        if (!main || !state.ytReady || !lens || !ytLoupe.ready) return;
+        let mt, ms, lt, ls;
+        try { mt = main.getCurrentTime(); ms = main.getPlayerState(); lt = lens.getCurrentTime(); ls = lens.getPlayerState(); } catch { return; }
+        const now = performance.now();
+        try {
+          const rate = main.getPlaybackRate ? main.getPlaybackRate() : 1;
+          if (lens.getPlaybackRate && lens.getPlaybackRate() !== rate) lens.setPlaybackRate(rate);
+          if (ms === 1) {                                   // main is playing
+            if (Math.abs(lt - mt) > 0.45 && now - ytLoupe.lastSeekAt > 700) { lens.seekTo(mt + 0.15, true); ytLoupe.lastSeekAt = now; }
+            if (ls !== 1 && ls !== 3) lens.playVideo();
+          } else {                                          // paused / buffering / ended: hold the exact same frame
+            if (ls === 1) lens.pauseVideo();
+            if (ms !== 3 && Math.abs(lt - mt) > 0.04 && now - ytLoupe.lastSeekAt > 250) { lens.seekTo(mt, true); ytLoupe.lastSeekAt = now; }
+          }
+        } catch {}
+      }
+
+      function syncYtLoupe(active) {
+        const want = active && state.stageMode === 'youtube' && state.youtubeId && !state.splitScreenActive;
+        if (!want) { if (ytLoupe.player || ytLoupe.id) destroyYtLoupe(); return; }
+        ensureYtLoupeDom();
+        if (ytLoupe.id !== state.youtubeId) { destroyYtLoupe(); createYtLoupePlayer(); }
+        positionYtLoupe();
+      }
 
       // ---------- Share Package (link / file) + temporary Shared View ----------
       const SHARE_FORMAT = 'tiu-share';
