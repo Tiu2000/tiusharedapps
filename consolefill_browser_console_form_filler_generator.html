@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ConsoleFill — Browser Console Form Filler Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Space Grotesk', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            canvas: '#F8F9FA',
+            surface: '#FFFFFF',
+            ink: '#111827',
+            muted: '#4B5563',
+            border: '#E5E7EB',
+            accent: '#0F766E',
+            accentHover: '#115E59',
+            accentSoft: '#F0FDFA',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Precision Workbench Base Styles */
+    body {
+      background-color: #F8F9FA;
+      color: #111827;
+      font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Strict 3-size body scale discipline (13px, 14px, 16px) */
+    .text-scale-sm { font-size: 13px; line-height: 1.45; }
+    .text-scale-base { font-size: 14px; line-height: 1.5; }
+    .text-scale-lg { font-size: 16px; line-height: 1.4; }
+
+    /* Explicit transitions respecting prefers-reduced-motion */
+    .btn-transition {
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+    }
+    .row-transition {
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .btn-transition, .row-transition, * {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+
+    /* Clean custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F8F9FA;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D1D5DB;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #9CA3AF;
+    }
+
+    /* Syntax highlighting tokens */
+    .tok-kw { color: #0F766E; font-weight: 500; }
+    .tok-fn { color: #1D4ED8; }
+    .tok-str { color: #B45309; }
+    .tok-num { color: #7C3AED; }
+    .tok-com { color: #6B7280; font-style: italic; }
+    .tok-prop { color: #111827; }
+
+    /* Highlight animation for sandbox preview */
+    .sandbox-highlight {
+      outline: 2px solid #0F766E !important;
+      outline-offset: 2px;
+      background-color: #F0FDFA !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-teal-100 selection:text-teal-900">
+
+  <!-- Single-line compact top header bar -->
+  <header class="bg-surface border-b border-border sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <!-- Brand Wordmark -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-7 h-7 rounded bg-accent flex items-center justify-center text-white font-mono font-semibold text-scale-base">
+          &gt;_
+        </div>
+        <span class="font-bold text-scale-lg tracking-tight text-ink">ConsoleFill</span>
+      </div>
+
+      <!-- Segmented Mode Switch + Sample Action -->
+      <div class="flex items-center gap-2 sm:gap-3 overflow-x-auto">
+        <div class="inline-flex bg-canvas p-1 rounded-md border border-border" role="tablist" aria-label="Input workflow mode">
+          <button
+            id="mode-builder-btn"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            onclick="switchInputMode('builder')"
+            class="btn-transition px-3 py-1 rounded text-scale-sm font-medium bg-surface text-ink shadow-sm border border-border">
+            Visual builder
+          </button>
+          <button
+            id="mode-extractor-btn"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            onclick="switchInputMode('extractor')"
+            class="btn-transition px-3 py-1 rounded text-scale-sm font-medium text-muted hover:text-ink border border-transparent">
+            HTML paste extractor
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onclick="loadSampleForm()"
+          class="btn-transition shrink-0 px-3 py-1.5 rounded-md border border-border bg-surface hover:bg-canvas text-ink text-scale-sm font-medium flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>Load sample form</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Split Grid -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- LEFT COLUMN: Input Builder / HTML Extractor + Execution Settings (7 cols on lg) -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+
+      <!-- Execution & Framework Compatibility Bar -->
+      <div class="bg-surface border border-border rounded-lg p-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-scale-base text-ink">Execution settings</span>
+          </div>
+
+          <!-- Framework Mode Toggle -->
+          <div class="flex items-center gap-2">
+            <label for="framework-mode" class="text-scale-sm text-muted font-medium">Event dispatch:</label>
+            <select
+              id="framework-mode"
+              onchange="updateSettings()"
+              class="btn-transition bg-canvas border border-border rounded-md px-2.5 py-1 text-scale-sm font-medium text-ink focus:outline-none focus:border-accent">
+              <option value="spa" selected>React / Vue / Angular safe</option>
+              <option value="standard">Standard DOM</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Secondary Options Row -->
+        <div class="pt-3 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-4">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none text-scale-sm text-ink">
+              <input
+                type="checkbox"
+                id="opt-overwrite"
+                checked
+                onchange="updateSettings()"
+                class="w-4 h-4 rounded border-border text-accent focus:ring-accent accent-[#0F766E]">
+              <span>Overwrite existing values</span>
+            </label>
+
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none text-scale-sm text-ink">
+              <input
+                type="checkbox"
+                id="opt-highlight"
+                checked
+                onchange="updateSettings()"
+                class="w-4 h-4 rounded border-border text-accent focus:ring-accent accent-[#0F766E]">
+              <span>Highlight filled fields</span>
+            </label>
+          </div>
+
+          <!-- Typing Cadence / Delay -->
+          <div class="flex items-center gap-2">
+            <label for="cadence-delay" class="text-scale-sm text-muted font-medium">Field delay:</label>
+            <select
+              id="cadence-delay"
+              onchange="updateSettings()"
+              class="btn-transition bg-canvas border border-border rounded-md px-2.5 py-1 font-mono text-scale-sm text-ink focus:outline-none focus:border-accent">
+              <option value="0" selected>0ms (Instant)</option>
+              <option value="60">60ms (Fast async)</option>
+              <option value="150">150ms (Dependent fields)</option>
+              <option value="300">300ms (Slow validation)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- WORKFLOW A: VISUAL FIELD BUILDER -->
+      <div id="view-builder" class="bg-surface border border-border rounded-lg overflow-hidden">
+        <div class="px-4 py-3 border-b border-border flex items-center justify-between gap-2 bg-surface">
+          <div>
+            <h1 class="font-semibold text-scale-base text-ink">Target form fields</h1>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick="clearAllFields()"
+              class="btn-transition px-2.5 py-1 rounded border border-border hover:bg-canvas text-muted hover:text-ink text-scale-sm font-medium">
+              Clear all
+            </button>
+            <button
+              type="button"
+              onclick="addFieldRow()"
+              class="btn-transition px-3 py-1 rounded bg-accent hover:bg-accentHover text-white text-scale-sm font-medium flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>Add field</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Column Headers (Desktop) -->
+        <div class="hidden sm:grid sm:grid-cols-12 gap-2 px-4 py-2 bg-canvas border-b border-border text-scale-sm font-medium text-muted">
+          <div class="col-span-3">Selector strategy</div>
+          <div class="col-span-3">Target identifier</div>
+          <div class="col-span-3">Field type</div>
+          <div class="col-span-3">Value / state</div>
+        </div>
+
+        <!-- Field List Container -->
+        <div id="fields-container" class="divide-y divide-border">
+          <!-- Rows injected via JS -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-fields-state" class="hidden p-8 text-center">
+          <p class="text-scale-base text-muted mb-3">No form fields configured yet.</p>
+          <div class="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onclick="addFieldRow()"
+              class="btn-transition px-3.5 py-1.5 rounded-md bg-accent hover:bg-accentHover text-white text-scale-sm font-medium">
+              Add first field
+            </button>
+            <button
+              type="button"
+              onclick="switchInputMode('extractor')"
+              class="btn-transition px-3.5 py-1.5 rounded-md border border-border bg-surface hover:bg-canvas text-ink text-scale-sm font-medium">
+              Paste raw HTML
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WORKFLOW B: HTML SNIPPET EXTRACTOR -->
+      <div id="view-extractor" class="hidden bg-surface border border-border rounded-lg overflow-hidden">
+        <div class="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
+          <h2 class="font-semibold text-scale-base text-ink">HTML snippet extractor</h2>
+          <button
+            type="button"
+            onclick="pasteSampleHtmlSnippet()"
+            class="btn-transition px-2.5 py-1 rounded border border-border hover:bg-canvas text-muted hover:text-ink text-scale-sm font-medium">
+            Insert sample HTML
+          </button>
+        </div>
+
+        <div class="p-4 flex flex-col gap-3">
+          <label for="raw-html-input" class="text-scale-sm text-muted">
+            Paste a &lt;form&gt; or container outerHTML copied from browser DevTools Elements panel.
+          </label>
+          <textarea
+            id="raw-html-input"
+            rows="11"
+            spellcheck="false"
+            placeholder='<form id="signup-form">
+  <label for="user-email">Work email</label>
+  <input id="user-email" name="email" type="email" placeholder="name@company.com" />
+  <select name="role">
+    <option value="dev">Developer</option>
+    <option value="pm">Product Manager</option>
+  </select>
+</form>'
+            class="w-full rounded-md border border-border bg-canvas p-3 font-mono text-scale-sm text-ink focus:outline-none focus:border-accent focus:bg-surface"></textarea>
+
+          <div id="extractor-feedback" class="hidden text-scale-sm px-3 py-2 rounded-md border"></div>
+
+          <div class="flex items-center justify-between gap-3 pt-1">
+            <button
+              type="button"
+              onclick="document.getElementById('raw-html-input').value = ''"
+              class="btn-transition px-3 py-1.5 rounded-md border border-border bg-surface hover:bg-canvas text-muted hover:text-ink text-scale-sm font-medium">
+              Clear HTML
+            </button>
+            <button
+              type="button"
+              onclick="extractFieldsFromHtml()"
+              class="btn-transition px-4 py-1.5 rounded-md bg-accent hover:bg-accentHover text-white text-scale-sm font-medium flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0l-4-4m4 4l-4 4" />
+              </svg>
+              <span>Extract fields to builder</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- RIGHT COLUMN: Generated Console Script & Live Test Sandbox (5 cols on lg) -->
+    <section class="lg:col-span-5 flex flex-col gap-4 lg:sticky lg:top-19">
+
+      <div class="bg-surface border border-border rounded-lg overflow-hidden flex flex-col">
+        <!-- Output Tabs Header -->
+        <div class="px-3 pt-2.5 border-b border-border bg-canvas flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1" role="tablist">
+            <button
+              id="tab-script-btn"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              onclick="switchOutputTab('script')"
+              class="btn-transition px-3 py-2 text-scale-sm font-semibold border-b-2 border-accent text-ink bg-surface rounded-t-md -mb-px">
+              Generated console script
+            </button>
+            <button
+              id="tab-sandbox-btn"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              onclick="switchOutputTab('sandbox')"
+              class="btn-transition px-3 py-2 text-scale-sm font-medium border-b-2 border-transparent text-muted hover:text-ink rounded-t-md -mb-px">
+              Live test sandbox
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 1: GENERATED CONSOLE SCRIPT -->
+        <div id="output-tab-script" class="flex flex-col">
+          <!-- Action Toolbar -->
+          <div class="px-4 py-2.5 border-b border-border bg-surface flex items-center justify-between gap-2">
+            <span id="script-meta-label" class="font-mono text-scale-sm text-muted">0 actions ready</span>
+
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                onclick="downloadScript()"
+                class="btn-transition px-2.5 py-1.5 rounded-md border border-border bg-surface hover:bg-canvas text-ink text-scale-sm font-medium flex items-center gap-1.5"
+                title="Download .js file">
+                <svg class="w-3.5 h-3.5 text-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Download .js</span>
+              </button>
+
+              <button
+                id="copy-script-btn"
+                type="button"
+                onclick="copyGeneratedScript()"
+                class="btn-transition px-3 py-1.5 rounded-md bg-accent hover:bg-accentHover text-white text-scale-sm font-medium flex items-center gap-1.5">
+                <svg id="copy-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                <span id="copy-btn-text">Copy script</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Syntax-Highlighted Code Block -->
+          <div class="relative bg-surface">
+            <pre class="p-4 overflow-x-auto max-h-[460px] font-mono text-scale-sm leading-relaxed text-ink"><code id="code-preview"></code></pre>
+          </div>
+
+          <!-- Collapsible 1-Line Form Inspector Helper -->
+          <div class="border-t border-border bg-canvas">
+            <button
+              type="button"
+              onclick="toggleInspectorHelper()"
+              aria-expanded="false"
+              id="inspector-toggle-btn"
+              class="w-full px-4 py-2.5 flex items-center justify-between text-left text-scale-sm font-medium text-ink hover:bg-gray-100/70 btn-transition">
+              <span>1-line form inspector (run on target site to list selectors)</span>
+              <svg id="inspector-chevron" class="w-4 h-4 text-muted transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            <div id="inspector-panel" class="hidden px-4 pb-3.5 pt-1 border-t border-border/60">
+              <p class="text-scale-sm text-muted mb-2">
+                Paste this one-liner into any webpage's DevTools Console to print a table of all visible inputs and their selectors:
+              </p>
+              <div class="flex items-stretch gap-2">
+                <input
+                  id="inspector-oneliner"
+                  type="text"
+                  readonly
+                  value="console.table([...document.querySelectorAll('input,select,textarea')].map(e=>({tag:e.tagName,type:e.type,id:e.id,name:e.name,placeholder:e.placeholder,ariaLabel:e.getAttribute('aria-label')})))"
+                  class="flex-1 bg-surface border border-border rounded px-2.5 py-1.5 font-mono text-scale-sm text-ink focus:outline-none">
+                <button
+                  id="copy-inspector-btn"
+                  type="button"
+                  onclick="copyInspectorSnippet()"
+                  class="btn-transition shrink-0 px-3 py-1.5 rounded border border-border bg-surface hover:bg-canvas text-ink text-scale-sm font-medium">
+                  Copy
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: LIVE TEST SANDBOX -->
+        <div id="output-tab-sandbox" class="hidden flex flex-col">
+          <!-- Sandbox Runner Header -->
+          <div class="px-4 py-2.5 border-b border-border bg-surface flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onclick="resetSandboxForm()"
+              class="btn-transition px-2.5 py-1.5 rounded-md border border-border bg-surface hover:bg-canvas text-muted hover:text-ink text-scale-sm font-medium">
+              Reset form
+            </button>
+
+            <button
+              type="button"
+              onclick="runScriptOnSandbox()"
+              class="btn-transition px-3.5 py-1.5 rounded-md bg-accent hover:bg-accentHover text-white text-scale-sm font-medium flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <span>Run generated script on sandbox</span>
+            </button>
+          </div>
+
+          <!-- Embedded Realistic Sample Form -->
+          <div id="sandbox-container" class="p-4 bg-surface max-h-[370px] overflow-y-auto">
+            <form id="sandbox-demo-form" onsubmit="handleSandboxSubmit(event)" class="flex flex-col gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="sb-fullname" class="block text-scale-sm font-medium text-ink mb-1">Full name</label>
+                  <input
+                    id="sb-fullname"
+                    name="fullName"
+                    type="text"
+                    placeholder="Ada Lovelace"
+                    class="w-full rounded-md border border-border px-2.5 py-1.5 text-scale-sm text-ink bg-canvas focus:bg-surface focus:outline-none focus:border-accent">
+                </div>
+                <div>
+                  <label for="sb-email" class="block text-scale-sm font-medium text-ink mb-1">Work email</label>
+                  <input
+                    id="sb-email"
+                    name="email"
+                    type="email"
+                    placeholder="ada@analytical.io"
+                    class="w-full rounded-md border border-border px-2.5 py-1.5 text-scale-sm text-ink bg-canvas focus:bg-surface focus:outline-none focus:border-accent">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="sb-role" class="block text-scale-sm font-medium text-ink mb-1">Engineering role</label>
+                  <select
+                    id="sb-role"
+                    name="role"
+                    class="w-full rounded-md border border-border px-2.5 py-1.5 text-scale-sm text-ink bg-canvas focus:bg-surface focus:outline-none focus:border-accent">
+                    <option value="">Select a role</option>
+                    <option value="frontend">Frontend Engineer</option>
+                    <option value="backend">Backend Architect</option>
+                    <option value="fullstack">Full Stack Developer</option>
+                    <option value="qa">QA Automation Lead</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="sb-seats" class="block text-scale-sm font-medium text-ink mb-1">Team seats</label>
+                  <input
+                    id="sb-seats"
+                    name="seats"
+                    type="number"
+                    placeholder="10"
+                    class="w-full rounded-md border border-border px-2.5 py-1.5 font-mono text-scale-sm text-ink bg-canvas focus:bg-surface focus:outline-none focus:border-accent">
+                </div>
+              </div>
+
+              <div>
+                <label for="sb-notes" class="block text-scale-sm font-medium text-ink mb-1">Deployment notes</label>
+                <textarea
+                  id="sb-notes"
+                  name="notes"
+                  rows="2"
+                  placeholder="Enter environment details..."
+                  class="w-full rounded-md border border-border px-2.5 py-1.5 text-scale-sm text-ink bg-canvas focus:bg-surface focus:outline-none focus:border-accent"></textarea>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <label class="inline-flex items-center gap-2 text-scale-sm text-ink cursor-pointer">
+                  <input id="sb-terms" name="acceptTerms" type="checkbox" class="w-4 h-4 rounded border-border accent-[#0F766E]">
+                  <span>Agree to automated staging policy</span>
+                </label>
+
+                <button
+                  id="sb-submit-btn"
+                  type="submit"
+                  class="btn-transition px-3.5 py-1.5 rounded-md border border-border bg-canvas hover:bg-gray-100 text-ink text-scale-sm font-medium">
+                  Provision workspace
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Sandbox Execution Console Log -->
+          <div class="border-t border-border bg-canvas p-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="font-mono text-scale-sm font-medium text-muted">Sandbox console output</span>
+              <button
+                type="button"
+                onclick="clearSandboxLogs()"
+                class="text-scale-sm text-muted hover:text-ink">
+                Clear log
+              </button>
+            </div>
+            <div
+              id="sandbox-console-log"
+              class="bg-surface border border-border rounded p-2.5 h-28 overflow-y-auto font-mono text-scale-sm text-ink space-y-1">
+              <div class="text-muted">Ready. Click "Run generated script on sandbox" to test your script live.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * Application State
+     */
+    const state = {
+      inputMode: 'builder', // 'builder' | 'extractor'
+      outputTab: 'script',  // 'script' | 'sandbox'
+      settings: {
+        frameworkMode: 'spa', // 'spa' | 'standard'
+        overwrite: true,
+        highlight: true,
+        delayMs: 0
+      },
+      fields: []
+    };
+
+    let nextFieldId = 1;
+
+    /**
+     * Default Sample Fields matching the Live Test Sandbox
+     */
+    const SAMPLE_FIELDS = [
+      { strategy: 'id', identifier: 'sb-fullname', type: 'text', value: 'Grace Hopper' },
+      { strategy: 'name', identifier: 'email', type: 'text', value: 'grace.hopper@navy.mil' },
+      { strategy: 'label', identifier: 'Engineering role', type: 'select', value: 'Backend Architect' },
+      { strategy: 'name', identifier: 'seats', type: 'text', value: '25' },
+      { strategy: 'placeholder', identifier: 'environment details', type: 'textarea', value: 'Automated QA run via ConsoleFill.' },
+      { strategy: 'id', identifier: 'sb-terms', type: 'checkbox', value: 'true' }
+    ];
+
+    /**
+     * Initialize Application on Load
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadSampleForm();
+    });
+
+    /**
+     * Load sample fields into the Visual Builder
+     */
+    function loadSampleForm() {
+      state.fields = SAMPLE_FIELDS.map(f => ({
+        id: nextFieldId++,
+        ...f
+      }));
+      switchInputMode('builder');
+      renderFields();
+      refreshGeneratedCode();
+    }
+
+    /**
+     * Switch between Visual Builder and HTML Paste Extractor
+     */
+    function switchInputMode(mode) {
+      state.inputMode = mode;
+      const builderBtn = document.getElementById('mode-builder-btn');
+      const extractorBtn = document.getElementById('mode-extractor-btn');
+      const viewBuilder = document.getElementById('view-builder');
+      const viewExtractor = document.getElementById('view-extractor');
+
+      if (mode === 'builder') {
+        builderBtn.className = 'btn-transition px-3 py-1 rounded text-scale-sm font-medium bg-surface text-ink shadow-sm border border-border';
+        builderBtn.setAttribute('aria-selected', 'true');
+        extractorBtn.className = 'btn-transition px-3 py-1 rounded text-scale-sm font-medium text-muted hover:text-ink border border-transparent';
+        extractorBtn.setAttribute('aria-selected', 'false');
+        viewBuilder.classList.remove('hidden');
+        viewExtractor.classList.add('hidden');
+      } else {
+        extractorBtn.className = 'btn-transition px-3 py-1 rounded text-scale-sm font-medium bg-surface text-ink shadow-sm border border-border';
+        extractorBtn.setAttribute('aria-selected', 'true');
+        builderBtn.className = 'btn-transition px-3 py-1 rounded text-scale-sm font-medium text-muted hover:text-ink border border-transparent';
+        builderBtn.setAttribute('aria-selected', 'false');
+        viewExtractor.classList.remove('hidden');
+        viewBuilder.classList.add('hidden');
+      }
+    }
+
+    /**
+     * Switch right-pane output tabs: Generated Script vs Live Test Sandbox
+     */
+    function switchOutputTab(tab) {
+      state.outputTab = tab;
+      const scriptBtn = document.getElementById('tab-script-btn');
+      const sandboxBtn = document.getElementById('tab-sandbox-btn');
+      const scriptTab = document.getElementById('output-tab-script');
+      const sandboxTab = document.getElementById('output-tab-sandbox');
+
+      if (tab === 'script') {
+        scriptBtn.className = 'btn-transition px-3 py-2 text-scale-sm font-semibold border-b-2 border-accent text-ink bg-surface rounded-t-md -mb-px';
+        scriptBtn.setAttribute('aria-selected', 'true');
+        sandboxBtn.className = 'btn-transition px-3 py-2 text-scale-sm font-medium border-b-2 border-transparent text-muted hover:text-ink rounded-t-md -mb-px';
+        sandboxBtn.setAttribute('aria-selected', 'false');
+        scriptTab.classList.remove('hidden');
+        sandboxTab.classList.add('hidden');
+      } else {
+        sandboxBtn.className = 'btn-transition px-3 py-2 text-scale-sm font-semibold border-b-2 border-accent text-ink bg-surface rounded-t-md -mb-px';
+        sandboxBtn.setAttribute('aria-selected', 'true');
+        scriptBtn.className = 'btn-transition px-3 py-2 text-scale-sm font-medium border-b-2 border-transparent text-muted hover:text-ink rounded-t-md -mb-px';
+        scriptBtn.setAttribute('aria-selected', 'false');
+        sandboxTab.classList.remove('hidden');
+        scriptTab.classList.add('hidden');
+      }
+    }
+
+    /**
+     * Sync execution settings from DOM controls
+     */
+    function updateSettings() {
+      state.settings.frameworkMode = document.getElementById('framework-mode').value;
+      state.settings.overwrite = document.getElementById('opt-overwrite').checked;
+      state.settings.highlight = document.getElementById('opt-highlight').checked;
+      state.settings.delayMs = parseInt(document.getElementById('cadence-delay').value, 10) || 0;
+      refreshGeneratedCode();
+    }
+
+    /**
+     * Field Row CRUD Operations
+     */
+    function addFieldRow(prefill = null) {
+      const newField = prefill ? { id: nextFieldId++, ...prefill } : {
+        id: nextFieldId++,
+        strategy: 'name',
+        identifier: '',
+        type: 'text',
+        value: ''
+      };
+      state.fields.push(newField);
+      renderFields();
+      refreshGeneratedCode();
+    }
+
+    function duplicateFieldRow(id) {
+      const idx = state.fields.findIndex(f => f.id === id);
+      if (idx === -1) return;
+      const copy = { ...state.fields[idx], id: nextFieldId++ };
+      state.fields.splice(idx + 1, 0, copy);
+      renderFields();
+      refreshGeneratedCode();
+    }
+
+    function removeFieldRow(id) {
+      state.fields = state.fields.filter(f => f.id !== id);
+      renderFields();
+      refreshGeneratedCode();
+    }
+
+    function moveFieldRow(id, direction) {
+      const idx = state.fields.findIndex(f => f.id === id);
+      if (idx === -1) return;
+      const targetIdx = idx + direction;
+      if (targetIdx < 0 || targetIdx >= state.fields.length) return;
+      const temp = state.fields[idx];
+      state.fields[idx] = state.fields[targetIdx];
+      state.fields[targetIdx] = temp;
+      renderFields();
+      refreshGeneratedCode();
+    }
+
+    function clearAllFields() {
+      state.fields = [];
+      renderFields();
+      refreshGeneratedCode();
+    }
+
+    function updateFieldProperty(id, key, val) {
+      const field = state.fields.find(f => f.id === id);
+      if (!field) return;
+      field[key] = val;
+
+      // Reset sensible default value when switching field type
+      if (key === 'type') {
+        if (val === 'checkbox') {
+          field.value = 'true';
+        } else if (val === 'click') {
+          field.value = '';
+        }
+        renderFields();
+      }
+      refreshGeneratedCode();
+    }
+
+    /**
+     * Render Visual Builder Rows
+     */
+    function renderFields() {
+      const container = document.getElementById('fields-container');
+      const emptyState = document.getElementById('empty-fields-state');
+
+      if (state.fields.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      container.innerHTML = state.fields.map((field, index) => {
+        const placeholderHint = getIdentifierPlaceholder(field.strategy);
+        const valueControlHtml = renderValueInputControl(field);
+
+        return `
+          <div class="row-transition p-3.5 sm:px-4 sm:py-3 hover:bg-canvas/60 flex flex-col gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+              <!-- Selector Strategy -->
+              <div class="sm:col-span-3">
+                <label class="sm:hidden block text-scale-sm text-muted mb-1">Selector strategy</label>
+                <select
+                  aria-label="Selector strategy"
+                  onchange="updateFieldProperty(${field.id}, 'strategy', this.value)"
+                  class="w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-scale-sm text-ink focus:outline-none focus:border-accent">
+                  <option value="css" ${field.strategy === 'css' ? 'selected' : ''}>CSS selector</option>
+                  <option value="name" ${field.strategy === 'name' ? 'selected' : ''}>By name</option>
+                  <option value="id" ${field.strategy === 'id' ? 'selected' : ''}>By ID</option>
+                  <option value="label" ${field.strategy === 'label' ? 'selected' : ''}>By label text</option>
+                  <option value="placeholder" ${field.strategy === 'placeholder' ? 'selected' : ''}>By placeholder</option>
+                  <option value="aria" ${field.strategy === 'aria' ? 'selected' : ''}>By aria-label</option>
+                </select>
+              </div>
+
+              <!-- Target Identifier -->
+              <div class="sm:col-span-3">
+                <label class="sm:hidden block text-scale-sm text-muted mb-1">Target identifier</label>
+                <input
+                  type="text"
+                  aria-label="Target identifier"
+                  value="${escapeHtmlAttr(field.identifier)}"
+                  placeholder="${escapeHtmlAttr(placeholderHint)}"
+                  oninput="updateFieldProperty(${field.id}, 'identifier', this.value)"
+                  class="w-full rounded-md border border-border bg-surface px-2.5 py-1.5 font-mono text-scale-sm text-ink focus:outline-none focus:border-accent">
+              </div>
+
+              <!-- Field Type -->
+              <div class="sm:col-span-3">
+                <label class="sm:hidden block text-scale-sm text-muted mb-1">Field type</label>
+                <select
+                  aria-label="Field type"
+                  onchange="updateFieldProperty(${field.id}, 'type', this.value)"
+                  class="w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-scale-sm text-ink focus:outline-none focus:border-accent">
+                  <option value="text" ${field.type === 'text' ? 'selected' : ''}>Text / Email / Number</option>
+                  <option value="select" ${field.type === 'select' ? 'selected' : ''}>Select dropdown</option>
+                  <option value="checkbox" ${field.type === 'checkbox' ? 'selected' : ''}>Checkbox / Radio</option>
+                  <option value="textarea" ${field.type === 'textarea' ? 'selected' : ''}>Textarea</option>
+                  <option value="click" ${field.type === 'click' ? 'selected' : ''}>Click action</option>
+                </select>
+              </div>
+
+              <!-- Value / State -->
+              <div class="sm:col-span-3">
+                <label class="sm:hidden block text-scale-sm text-muted mb-1">Value or state</label>
+                ${valueControlHtml}
+              </div>
+            </div>
+
+            <!-- Row Action Controls -->
+            <div class="flex items-center justify-between pt-0.5">
+              <span class="font-mono text-scale-sm text-muted">#${index + 1}</span>
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  title="Move up"
+                  ${index === 0 ? 'disabled' : ''}
+                  onclick="moveFieldRow(${field.id}, -1)"
+                  class="btn-transition p-1 rounded text-muted hover:text-ink hover:bg-gray-200/60 disabled:opacity-30 disabled:pointer-events-none">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  title="Move down"
+                  ${index === state.fields.length - 1 ? 'disabled' : ''}
+                  onclick="moveFieldRow(${field.id}, 1)"
+                  class="btn-transition p-1 rounded text-muted hover:text-ink hover:bg-gray-200/60 disabled:opacity-30 disabled:pointer-events-none">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  title="Duplicate row"
+                  onclick="duplicateFieldRow(${field.id})"
+                  class="btn-transition px-2 py-0.5 rounded text-scale-sm text-muted hover:text-ink hover:bg-gray-200/60">
+                  Duplicate
+                </button>
+                <button
+                  type="button"
+                  title="Remove row"
+                  onclick="removeFieldRow(${field.id})"
+                  class="btn-transition px-2 py-0.5 rounded text-scale-sm text-red-700 hover:bg-red-50">
+                  Remove
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderValueInputControl(field) {
+      if (field.type === 'checkbox') {
+        const isChecked = String(field.value) !== 'false';
+        return `
+          <select
+            aria-label="Checkbox state"
+            onchange="updateFieldProperty(${field.id}, 'value', this.value)"
+            class="w-full rounded-md border border-border bg-surface px-2.5 py-1.5 font-mono text-scale-sm text-ink focus:outline-none focus:border-accent">
+            <option value="true" ${isChecked ? 'selected' : ''}>Checked (true)</option>
+            <option value="false" ${!isChecked ? 'selected' : ''}>Unchecked (false)</option>
+          </select>
+        `;
+      }
+
+      if (field.type === 'click') {
+        return `
+          <input
+            type="text"
+            disabled
+            value="Triggers .click()"
+            class="w-full rounded-md border border-border bg-canvas px-2.5 py-1.5 font-mono text-scale-sm text-muted cursor-not-allowed">
+        `;
+      }
+
+      const placeholder = field.type === 'select' ? 'Value or option text' : 'Value to inject';
+      return `
+        <input
+          type="text"
+          aria-label="Value to inject"
+          value="${escapeHtmlAttr(field.value)}"
+          placeholder="${placeholder}"
+          oninput="updateFieldProperty(${field.id}, 'value', this.value)"
+          class="w-full rounded-md border border-border bg-surface px-2.5 py-1.5 font-mono text-scale-sm text-ink focus:outline-none focus:border-accent">
+      `;
+    }
+
+    function getIdentifierPlaceholder(strategy) {
+      switch (strategy) {
+        case 'css': return 'form input.email';
+        case 'name': return 'email';
+        case 'id': return 'user-email';
+        case 'label': return 'Email address';
+        case 'placeholder': return 'Enter your email';
+        case 'aria': return 'Search query';
+        default: return 'selector';
+      }
+    }
+
+    /**
+     * HTML Snippet Extractor (DOMParser)
+     */
+    function pasteSampleHtmlSnippet() {
+      const sample = `<form id="checkout-form">
+  <label for="cust-name">Full name</label>
+  <input id="cust-name" name="customerName" type="text" placeholder="Jane Doe" />
+
+  <label for="cust-email">Email address</label>
+  <input id="cust-email" name="email" type="email" placeholder="jane@example.com" />
+
+  <label for="plan-tier">Subscription tier</label>
+  <select id="plan-tier" name="tier">
+    <option value="starter">Starter Plan</option>
+    <option value="pro">Pro Workspace</option>
+  </select>
+
+  <textarea name="deliveryNotes" placeholder="Leave instructions for courier"></textarea>
+
+  <input id="agree-tos" name="tos" type="checkbox" />
+  <label for="agree-tos">Accept terms</label>
+
+  <button type="submit" id="complete-order">Complete order</button>
+</form>`;
+      document.getElementById('raw-html-input').value = sample;
+    }
+
+    function extractFieldsFromHtml() {
+      const rawHtml = document.getElementById('raw-html-input').value.trim();
+      const feedback = document.getElementById('extractor-feedback');
+
+      if (!rawHtml) {
+        showExtractorFeedback('Paste HTML markup before extracting fields.', true);
+        return;
+      }
+
+      try {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(rawHtml, 'text/html');
+        const elements = doc.querySelectorAll('input, select, textarea, button[type="submit"]');
+        const extracted = [];
+
+        elements.forEach(el => {
+          const tag = el.tagName.toLowerCase();
+          const inputType = (el.getAttribute('type') || 'text').toLowerCase();
+
+          // Skip hidden inputs and non-interactive input types
+          if (tag === 'input' && ['hidden', 'file', 'image', 'reset'].includes(inputType)) {
+            return;
+          }
+
+          // Determine smartest selector strategy: #id -> [name] -> [aria-label] -> [placeholder] -> label text -> CSS fallback
+          let strategy = 'css';
+          let identifier = '';
+
+          const idAttr = el.getAttribute('id');
+          const nameAttr = el.getAttribute('name');
+          const ariaAttr = el.getAttribute('aria-label');
+          const placeholderAttr = el.getAttribute('placeholder');
+
+          // Check associated <label for="...">
+          let associatedLabelText = '';
+          if (idAttr) {
+            const labelEl = doc.querySelector(`label[for="${CSS.escape(idAttr)}"]`);
+            if (labelEl) associatedLabelText = labelEl.textContent.trim();
+          }
+
+          if (idAttr) {
+            strategy = 'id';
+            identifier = idAttr;
+          } else if (nameAttr) {
+            strategy = 'name';
+            identifier = nameAttr;
+          } else if (ariaAttr) {
+            strategy = 'aria';
+            identifier = ariaAttr;
+          } else if (placeholderAttr) {
+            strategy = 'placeholder';
+            identifier = placeholderAttr;
+          } else if (associatedLabelText) {
+            strategy = 'label';
+            identifier = associatedLabelText;
+          } else {
+            strategy = 'css';
+            identifier = tag + (inputType && tag === 'input' ? `[type="${inputType}"]` : '');
+          }
+
+          // Map element to ConsoleFill field type & sensible mock value
+          let fieldType = 'text';
+          let defaultValue = '';
+
+          if (tag === 'select') {
+            fieldType = 'select';
+            const options = Array.from(el.querySelectorAll('option')).filter(o => o.value !== '');
+            defaultValue = options.length > 0 ? (options[0].value || options[0].textContent.trim()) : '';
+          } else if (tag === 'textarea') {
+            fieldType = 'textarea';
+            defaultValue = 'Sample multi-line text';
+          } else if (tag === 'button' || (tag === 'input' && ['submit', 'button'].includes(inputType))) {
+            fieldType = 'click';
+            defaultValue = '';
+          } else if (tag === 'input' && (inputType === 'checkbox' || inputType === 'radio')) {
+            fieldType = 'checkbox';
+            defaultValue = 'true';
+          } else {
+            fieldType = 'text';
+            defaultValue = inferSampleValue(inputType, identifier, placeholderAttr || associatedLabelText);
+          }
+
+          extracted.push({
+            id: nextFieldId++,
+            strategy,
+            identifier,
+            type: fieldType,
+            value: defaultValue
+          });
+        });
+
+        if (extracted.length === 0) {
+          showExtractorFeedback('No fillable inputs, selects, or textareas were found in the pasted HTML.', true);
+          return;
+        }
+
+        state.fields = extracted;
+        feedback.classList.add('hidden');
+        switchInputMode('builder');
+        renderFields();
+        refreshGeneratedCode();
+      } catch (err) {
+        showExtractorFeedback('Unable to parse HTML snippet: ' + err.message, true);
+      }
+    }
+
+    function inferSampleValue(inputType, identifier, hintText) {
+      const combined = `${identifier} ${hintText}`.toLowerCase();
+      if (inputType === 'email' || combined.includes('email')) return 'alex.morgan@example.com';
+      if (inputType === 'tel' || combined.includes('phone') || combined.includes('mobile')) return '555-019-2834';
+      if (inputType === 'number' || combined.includes('age') || combined.includes('qty') || combined.includes('seat')) return '42';
+      if (inputType === 'url' || combined.includes('website') || combined.includes('url')) return 'https://example.com';
+      if (inputType === 'date') return '2026-12-15';
+      if (inputType === 'password' || combined.includes('pass')) return 'TestPass123!';
+      if (combined.includes('first')) return 'Alex';
+      if (combined.includes('last')) return 'Morgan';
+      if (combined.includes('name')) return 'Alex Morgan';
+      if (combined.includes('city')) return 'Newark';
+      if (combined.includes('zip') || combined.includes('postal')) return '07110';
+      return 'Sample value';
+    }
+
+    function showExtractorFeedback(msg, isError) {
+      const feedback = document.getElementById('extractor-feedback');
+      feedback.textContent = msg;
+      feedback.className = isError
+        ? 'text-scale-sm px-3 py-2 rounded-md border border-red-200 bg-red-50 text-red-800'
+        : 'text-scale-sm px-3 py-2 rounded-md border border-teal-200 bg-accentSoft text-accent';
+      feedback.classList.remove('hidden');
+    }
+
+    /**
+     * Build Raw JavaScript Console Snippet
+     */
+    function buildConsoleScript() {
+      const activeFields = state.fields.filter(f => f.identifier.trim() !== '');
+      const { frameworkMode, overwrite, highlight, delayMs } = state.settings;
+      const isAsync = delayMs > 0;
+      const needsLabelHelper = activeFields.some(f => f.strategy === 'label');
+
+      const serializedSteps = JSON.stringify(
+        activeFields.map(f => ({
+          strategy: f.strategy,
+          identifier: f.identifier.trim(),
+          type: f.type,
+          value: f.type === 'checkbox' ? String(f.value) !== 'false' : f.value
+        })),
+        null,
+        2
+      );
+
+      const lines = [];
+      lines.push(`// Generated by ConsoleFill (${activeFields.length} action${activeFields.length === 1 ? '' : 's'})`);
+      lines.push(isAsync ? `(async () => {` : `(() => {`);
+      lines.push(`  const steps = ${serializedSteps.split('\n').join('\n  ')};`);
+      lines.push(``);
+
+      if (isAsync) {
+        lines.push(`  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));`);
+      }
+
+      // Element Resolver Helper
+      lines.push(`  const findElement = (strategy, id) => {`);
+      lines.push(`    if (strategy === 'css') return document.querySelector(id);`);
+      lines.push(`    if (strategy === 'id') return document.getElementById(id) || document.querySelector(\`#\${CSS.escape(id)}\`);`);
+      lines.push(`    if (strategy === 'name') return document.querySelector(\`[name="\${CSS.escape(id)}"]\`);`);
+      lines.push(`    if (strategy === 'placeholder') return document.querySelector(\`[placeholder*="\${CSS.escape(id)}" i]\`);`);
+      lines.push(`    if (strategy === 'aria') return document.querySelector(\`[aria-label*="\${CSS.escape(id)}" i]\`);`);
+      if (needsLabelHelper) {
+        lines.push(`    if (strategy === 'label') {`);
+        lines.push(`      const target = id.toLowerCase();`);
+        lines.push(`      const labels = Array.from(document.querySelectorAll('label'));`);
+        lines.push(`      const match = labels.find((l) => l.textContent.trim().toLowerCase().includes(target));`);
+        lines.push(`      if (!match) return null;`);
+        lines.push(`      if (match.htmlFor) return document.getElementById(match.htmlFor);`);
+        lines.push(`      return match.querySelector('input, select, textarea');`);
+        lines.push(`    }`);
+      }
+      lines.push(`    return null;`);
+      lines.push(`  };`);
+      lines.push(``);
+
+      // Value Setter Helper (SPA Safe vs Standard DOM)
+      lines.push(`  const applyValue = (el, type, val) => {`);
+      if (!overwrite) {
+        lines.push(`    if (type !== 'click' && type !== 'checkbox' && el.value && el.value.trim() !== '') {`);
+        lines.push(`      return 'skipped';`);
+        lines.push(`    }`);
+      }
+
+      lines.push(`    if (type === 'click') {`);
+      lines.push(`      el.click();`);
+      lines.push(`      return 'clicked';`);
+      lines.push(`    }`);
+      lines.push(``);
+
+      lines.push(`    if (type === 'checkbox') {`);
+      if (frameworkMode === 'spa') {
+        lines.push(`      if (el.checked !== Boolean(val)) el.click();`);
+      } else {
+        lines.push(`      el.checked = Boolean(val);`);
+      }
+      lines.push(`      el.dispatchEvent(new Event('change', { bubbles: true }));`);
+      lines.push(`      return 'updated';`);
+      lines.push(`    }`);
+      lines.push(``);
+
+      lines.push(`    let nextVal = val;`);
+      lines.push(`    if (type === 'select' && el.tagName === 'SELECT') {`);
+      lines.push(`      const opt = Array.from(el.options).find(`);
+      lines.push(`        (o) => o.value === val || o.text.trim().toLowerCase() === String(val).toLowerCase()`);
+      lines.push(`      );`);
+      lines.push(`      if (opt) nextVal = opt.value;`);
+      lines.push(`    }`);
+      lines.push(``);
+
+      if (frameworkMode === 'spa') {
+        lines.push(`    const proto = el.tagName === 'TEXTAREA'`);
+        lines.push(`      ? window.HTMLTextAreaElement.prototype`);
+        lines.push(`      : el.tagName === 'SELECT'`);
+        lines.push(`        ? window.HTMLSelectElement.prototype`);
+        lines.push(`        : window.HTMLInputElement.prototype;`);
+        lines.push(`    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;`);
+        lines.push(`    if (setter) setter.call(el, nextVal);`);
+        lines.push(`    else el.value = nextVal;`);
+      } else {
+        lines.push(`    el.value = nextVal;`);
+      }
+
+      lines.push(`    el.dispatchEvent(new Event('input', { bubbles: true }));`);
+      lines.push(`    el.dispatchEvent(new Event('change', { bubbles: true }));`);
+      lines.push(`    el.dispatchEvent(new Event('blur', { bubbles: true }));`);
+      lines.push(`    return 'updated';`);
+      lines.push(`  };`);
+      lines.push(``);
+
+      // Execution Loop
+      lines.push(`  let filled = 0;`);
+      lines.push(`  for (const step of steps) {`);
+      lines.push(`    const el = findElement(step.strategy, step.identifier);`);
+      lines.push(`    if (!el) {`);
+      lines.push(`      console.warn('[ConsoleFill] Element not found:', step.strategy, step.identifier);`);
+      lines.push(`      continue;`);
+      lines.push(`    }`);
+      lines.push(`    const status = applyValue(el, step.type, step.value);`);
+      lines.push(`    if (status === 'updated' || status === 'clicked') {`);
+      lines.push(`      filled++;`);
+      if (highlight) {
+        lines.push(`      el.style.outline = '2px solid #0F766E';`);
+        lines.push(`      el.style.outlineOffset = '2px';`);
+        lines.push(`      setTimeout(() => { el.style.outline = ''; el.style.outlineOffset = ''; }, 1800);`);
+      }
+      lines.push(`    }`);
+      if (isAsync) {
+        lines.push(`    await sleep(${delayMs});`);
+      }
+      lines.push(`  }`);
+      lines.push(`  console.log(\`[ConsoleFill] Completed: \${filled}/\${steps.length} actions executed.\`);`);
+      lines.push(`})();`);
+
+      return lines.join('\n');
+    }
+
+    /**
+     * Refresh Syntax-Highlighted Preview & Metadata
+     */
+    function refreshGeneratedCode() {
+      const rawCode = buildConsoleScript();
+      const codeEl = document.getElementById('code-preview');
+      const metaLabel = document.getElementById('script-meta-label');
+
+      const validCount = state.fields.filter(f => f.identifier.trim() !== '').length;
+      metaLabel.textContent = `${validCount} action${validCount === 1 ? '' : 's'} ready`;
+      codeEl.innerHTML = highlightJavaScript(rawCode);
+    }
+
+    /**
+     * Lightweight Safe Syntax Highlighter for JS Code Preview
+     */
+    function highlightJavaScript(code) {
+      const escaped = code
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+      return escaped.replace(
+        /(\/\/.*$)|(`(?:\\[\s\S]|[^\\`])*`|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")|\b(const|let|var|async|await|for|of|if|else|return|new)\b|\b(\d+)\b/gm,
+        (match, comment, str, kw, num) => {
+          if (comment) return `<span class="tok-com">${comment}</span>`;
+          if (str) return `<span class="tok-str">${str}</span>`;
+          if (kw) return `<span class="tok-kw">${kw}</span>`;
+          if (num) return `<span class="tok-num">${num}</span>`;
+          return match;
+        }
+      );
+    }
+
+    /**
+     * Copy Generated Script to Clipboard (with iframe-safe fallback)
+     */
+    function copyGeneratedScript() {
+      const rawCode = buildConsoleScript();
+      copyTextToClipboard(rawCode, () => {
+        const btnText = document.getElementById('copy-btn-text');
+        const btn = document.getElementById('copy-script-btn');
+        btnText.textContent = 'Copied to clipboard';
+        btn.classList.remove('bg-accent', 'hover:bg-accentHover');
+        btn.classList.add('bg-emerald-800');
+
+        setTimeout(() => {
+          btnText.textContent = 'Copy script';
+          btn.classList.add('bg-accent', 'hover:bg-accentHover');
+          btn.classList.remove('bg-emerald-800');
+        }, 1800);
+      });
+    }
+
+    function copyInspectorSnippet() {
+      const val = document.getElementById('inspector-oneliner').value;
+      copyTextToClipboard(val, () => {
+        const btn = document.getElementById('copy-inspector-btn');
+        btn.textContent = 'Copied';
+        setTimeout(() => {
+          btn.textContent = 'Copy';
+        }, 1600);
+      });
+    }
+
+    function copyTextToClipboard(text, onSuccess) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+
+      try {
+        const successful = document.execCommand('copy');
+        if (successful && onSuccess) onSuccess();
+      } catch (err) {
+        console.error('Copy failed:', err);
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    /**
+     * Download Generated Script as .js File
+     */
+    function downloadScript() {
+      const rawCode = buildConsoleScript();
+      const blob = new Blob([rawCode], { type: 'application/javascript;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'consolefill-script.js';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    /**
+     * Toggle Collapsible 1-Line Form Inspector
+     */
+    function toggleInspectorHelper() {
+      const panel = document.getElementById('inspector-panel');
+      const btn = document.getElementById('inspector-toggle-btn');
+      const chevron = document.getElementById('inspector-chevron');
+      const isHidden = panel.classList.contains('hidden');
+
+      if (isHidden) {
+        panel.classList.remove('hidden');
+        btn.setAttribute('aria-expanded', 'true');
+        chevron.style.transform = 'rotate(180deg)';
+      } else {
+        panel.classList.add('hidden');
+        btn.setAttribute('aria-expanded', 'false');
+        chevron.style.transform = 'rotate(0deg)';
+      }
+    }
+
+    /**
+     * Live Test Sandbox Execution & Logging
+     */
+    async function runScriptOnSandbox() {
+      const activeFields = state.fields.filter(f => f.identifier.trim() !== '');
+      const { frameworkMode, overwrite, highlight, delayMs } = state.settings;
+      const sandboxRoot = document.getElementById('sandbox-demo-form');
+
+      if (activeFields.length === 0) {
+        appendSandboxLog('No active fields configured in builder.', 'warn');
+        return;
+      }
+
+      appendSandboxLog(`Executing ${activeFields.length} action(s) [${frameworkMode === 'spa' ? 'SPA Safe' : 'Standard DOM'}]...`, 'info');
+
+      const findInSandbox = (strategy, id) => {
+        if (strategy === 'css') return sandboxRoot.querySelector(id);
+        if (strategy === 'id') return sandboxRoot.querySelector(`#${CSS.escape(id)}`);
+        if (strategy === 'name') return sandboxRoot.querySelector(`[name="${CSS.escape(id)}"]`);
+        if (strategy === 'placeholder') return sandboxRoot.querySelector(`[placeholder*="${CSS.escape(id)}" i]`);
+        if (strategy === 'aria') return sandboxRoot.querySelector(`[aria-label*="${CSS.escape(id)}" i]`);
+        if (strategy === 'label') {
+          const target = id.toLowerCase();
+          const labels = Array.from(sandboxRoot.querySelectorAll('label'));
+          const match = labels.find(l => l.textContent.trim().toLowerCase().includes(target));
+          if (!match) return null;
+          if (match.htmlFor) return sandboxRoot.querySelector(`#${CSS.escape(match.htmlFor)}`);
+          return match.querySelector('input, select, textarea');
+        }
+        return null;
+      };
+
+      let executedCount = 0;
+
+      for (const step of activeFields) {
+        const el = findInSandbox(step.strategy, step.identifier.trim());
+        if (!el) {
+          appendSandboxLog(`Target not found in sandbox: (${step.strategy}) "${step.identifier}"`, 'warn');
+          continue;
+        }
+
+        if (!overwrite && step.type !== 'click' && step.type !== 'checkbox' && el.value && el.value.trim() !== '') {
+          appendSandboxLog(`Skipped "${step.identifier}" (already populated)`, 'muted');
+          continue;
+        }
+
+        if (step.type === 'click') {
+          el.click();
+          appendSandboxLog(`Clicked "${step.identifier}"`, 'success');
+        } else if (step.type === 'checkbox') {
+          const desired = String(step.value) !== 'false';
+          if (frameworkMode === 'spa') {
+            if (el.checked !== desired) el.click();
+          } else {
+            el.checked = desired;
+          }
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          appendSandboxLog(`Set checkbox "${step.identifier}" -> ${desired}`, 'success');
+        } else {
+          let nextVal = step.value;
+          if (step.type === 'select' && el.tagName === 'SELECT') {
+            const opt = Array.from(el.options).find(
+              o => o.value === step.value || o.text.trim().toLowerCase() === String(step.value).toLowerCase()
+            );
+            if (opt) nextVal = opt.value;
+          }
+
+          if (frameworkMode === 'spa') {
+            const proto = el.tagName === 'TEXTAREA'
+              ? window.HTMLTextAreaElement.prototype
+              : el.tagName === 'SELECT'
+                ? window.HTMLSelectElement.prototype
+                : window.HTMLInputElement.prototype;
+            const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+            if (setter) setter.call(el, nextVal);
+            else el.value = nextVal;
+          } else {
+            el.value = nextVal;
+          }
+
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          el.dispatchEvent(new Event('blur', { bubbles: true }));
+          appendSandboxLog(`Filled "${step.identifier}" -> "${nextVal}"`, 'success');
+        }
+
+        executedCount++;
+
+        if (highlight) {
+          el.classList.add('sandbox-highlight');
+          setTimeout(() => el.classList.remove('sandbox-highlight'), 1600);
+        }
+
+        if (delayMs > 0) {
+          await new Promise(resolve => setTimeout(resolve, delayMs));
+        }
+      }
+
+      appendSandboxLog(`Completed: ${executedCount}/${activeFields.length} actions applied.`, 'info');
+    }
+
+    function handleSandboxSubmit(event) {
+      event.preventDefault();
+      appendSandboxLog('Form submit event intercepted by sandbox listener.', 'success');
+    }
+
+    function resetSandboxForm() {
+      const form = document.getElementById('sandbox-demo-form');
+      form.reset();
+      form.querySelectorAll('.sandbox-highlight').forEach(el => el.classList.remove('sandbox-highlight'));
+      appendSandboxLog('Sandbox form reset to initial empty state.', 'muted');
+    }
+
+    function clearSandboxLogs() {
+      document.getElementById('sandbox-console-log').innerHTML = '';
+    }
+
+    function appendSandboxLog(message, level = 'info') {
+      const logBox = document.getElementById('sandbox-console-log');
+      const line = document.createElement('div');
+      const time = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      let colorClass = 'text-ink';
+      if (level === 'success') colorClass = 'text-accent font-medium';
+      if (level === 'warn') colorClass = 'text-amber-700';
+      if (level === 'muted') colorClass = 'text-muted';
+
+      line.className = colorClass;
+      line.textContent = `[${time}] ${message}`;
+      logBox.appendChild(line);
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    /**
+     * HTML Attribute Escaping Helper
+     */
+    function escapeHtmlAttr(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+  </script>
+</body>
+</html>
