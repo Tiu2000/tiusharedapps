@@ -1,0 +1,2404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ConsoleFill</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            canvas: '#f7f8fa',
+            surface: '#ffffff',
+            subtle: '#f1f4f9',
+            borderline: '#e2e6ed',
+            ink: '#111827',
+            muted: '#4b5563',
+            cobalt: '#1d4ed8',
+            cobaltHover: '#1e40af',
+            emeraldConfirm: '#059669'
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Strict Daylight Workbench & 4-Step Typography Discipline (18px brand, 16px h2, 14px body/controls, 13px helper) */
+    body {
+      background-color: #f7f8fa;
+      color: #111827;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .type-brand { font-size: 18px; line-height: 1.3; font-weight: 700; }
+    .type-h2 { font-size: 16px; line-height: 1.35; font-weight: 600; }
+    .type-body { font-size: 14px; line-height: 1.45; }
+    .type-helper { font-size: 13px; line-height: 1.4; }
+
+    /* Explicit CSS transition properties */
+    .tr-btn {
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .tr-field {
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tr-btn,
+      .tr-field,
+      * {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd2df;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #9ca3af;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-blue-100 selection:text-blue-950">
+
+  <!-- Bundled client profiles data block updated on "Download App with Clients" -->
+  <script id="consolefill-bundled-data" type="application/json">null</script>
+
+  <!-- Single Compact Top Header Bar -->
+  <header class="bg-surface border-b border-borderline sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Wordmark -->
+      <div class="flex items-center gap-2.5">
+        <span class="w-3.5 h-3.5 rounded-[3px] bg-cobalt inline-block" style="box-shadow: 3px 3px 0 #059669;" aria-hidden="true"></span>
+        <span class="type-brand tracking-tight text-ink">ConsoleFill</span>
+      </div>
+
+      <!-- Connected Segmented Mode Toggle -->
+      <div class="inline-grid grid-cols-2 rounded-md border border-borderline bg-subtle p-0.5" role="tablist" aria-label="Workspace mode">
+        <button
+          id="modeCoworkerBtn"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          class="tr-btn py-1.5 px-3.5 rounded-[5px] type-body font-semibold bg-surface text-ink border border-borderline cursor-pointer">
+          Coworker mode
+        </button>
+        <button
+          id="modeSetupBtn"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          class="tr-btn py-1.5 px-3.5 rounded-[5px] type-body font-medium text-muted hover:text-ink border border-transparent cursor-pointer">
+          Setup &amp; mapping
+        </button>
+      </div>
+
+      <!-- Pre-loaded Standalone HTML Download -->
+      <button
+        id="downloadBundledHtmlBtn"
+        type="button"
+        class="tr-btn px-3.5 py-1.5 rounded-md border border-borderline bg-surface hover:bg-subtle text-ink type-body font-medium cursor-pointer">
+        Download App with Clients
+      </button>
+    </div>
+  </header>
+
+  <!-- Inline Status & Confirmation Banner -->
+  <div id="bannerWrap" class="hidden max-w-[1600px] w-full mx-auto px-4 sm:px-6 pt-3" role="status" aria-live="polite">
+    <div id="bannerBox" class="px-4 py-2.5 rounded-md border flex items-center justify-between gap-3">
+      <span id="bannerText" class="type-body font-medium"></span>
+      <button id="bannerDismissBtn" type="button" class="type-helper text-muted hover:text-ink cursor-pointer">Dismiss</button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       VIEW 1: COWORKER MODE (Default 2-Column Layout)
+       ======================================================================= -->
+  <main id="coworkerView" class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- Left Sidebar: Clients (4 cols) -->
+    <section class="lg:col-span-4 bg-surface border border-borderline rounded-lg flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-borderline flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="type-h2 text-ink">Clients</h2>
+          <span id="cwClientCount" class="type-helper text-muted">3 clients</span>
+        </div>
+
+        <div>
+          <label for="cwSearchInput" class="sr-only">Search clients</label>
+          <input
+            id="cwSearchInput"
+            type="text"
+            placeholder="Search client name or policy note..."
+            class="tr-field w-full rounded-md border border-borderline bg-canvas px-3 py-2 type-body text-ink placeholder:text-muted/70 focus:bg-surface focus:outline-none focus:border-cobalt" />
+        </div>
+
+        <label class="inline-flex items-center gap-2.5 type-body text-ink cursor-pointer select-none">
+          <input id="cwAutoCopyToggle" type="checkbox" checked class="w-4 h-4 accent-[#1d4ed8] cursor-pointer" />
+          <span>Auto-copy script when clicking a client</span>
+        </label>
+      </div>
+
+      <div id="cwClientList" class="p-2.5 flex flex-col gap-1.5 max-h-[540px] overflow-y-auto"></div>
+    </section>
+
+    <!-- Right Main Panel: Copy Card + Chromebook Guide + Read-Only Field Preview (8 cols) -->
+    <section class="lg:col-span-8 flex flex-col gap-5">
+
+      <!-- Primary Action & Chromebook Guide Card -->
+      <div class="bg-surface border border-borderline rounded-lg p-5 flex flex-col gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-borderline pb-4">
+          <div>
+            <h2 id="cwActiveName" class="type-h2 text-ink">Acme Logistics</h2>
+            <p id="cwActiveNote" class="type-helper text-muted mt-0.5">Commercial Fleet Policy #ACM-4821</p>
+          </div>
+          <button
+            id="cwJumpToSetupBtn"
+            type="button"
+            class="tr-btn px-3 py-1.5 rounded-md border border-borderline bg-subtle hover:bg-canvas text-cobalt type-body font-medium cursor-pointer">
+            Edit values in Setup &amp; mapping
+          </button>
+        </div>
+
+        <!-- Carrier Preset & Blank-Field Safeguard Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+          <div>
+            <label for="cwPresetSelect" class="block type-helper font-medium text-muted mb-1">Carrier preset</label>
+            <select
+              id="cwPresetSelect"
+              class="tr-field w-full rounded-md border border-borderline bg-canvas px-3 py-2 type-body text-ink focus:bg-surface focus:outline-none focus:border-cobalt"></select>
+          </div>
+
+          <div class="pb-1.5">
+            <label class="inline-flex items-center gap-2.5 type-body font-medium text-ink cursor-pointer select-none">
+              <input id="cwOnlyBlankToggle" type="checkbox" class="w-4 h-4 accent-[#1d4ed8] cursor-pointer" />
+              <span>Only fill blank fields</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Large Cobalt CTA Button -->
+        <div>
+          <button
+            id="cwCopyMainBtn"
+            type="button"
+            class="tr-btn w-full py-3 px-5 rounded-md bg-cobalt hover:bg-cobaltHover text-white type-body font-semibold cursor-pointer">
+            Copy Fill Script
+          </button>
+        </div>
+
+        <!-- Clear 3-Step Chromebook Guide -->
+        <div class="rounded-md border border-borderline bg-subtle p-4 flex flex-col gap-2">
+          <h2 class="type-h2 text-ink">How to fill the form on your Chromebook</h2>
+          <ol class="flex flex-col gap-1.5 type-body text-ink">
+            <li>1. Open the insurance form in Chrome.</li>
+            <li>2. Press <span class="font-mono bg-surface border border-borderline px-1.5 py-0.5 rounded type-helper">Ctrl + Shift + J</span> to open the Console.</li>
+            <li>3. Press <span class="font-mono bg-surface border border-borderline px-1.5 py-0.5 rounded type-helper">Ctrl + V</span>, then <span class="font-mono bg-surface border border-borderline px-1.5 py-0.5 rounded type-helper">Enter</span> (if Chrome asks, type <span class="font-mono bg-surface border border-borderline px-1.5 py-0.5 rounded type-helper">allow pasting</span> and press <span class="font-mono bg-surface border border-borderline px-1.5 py-0.5 rounded type-helper">Enter</span> first).</li>
+          </ol>
+        </div>
+      </div>
+
+      <!-- Read-Only Verification Table of Active Client Fields -->
+      <div class="bg-surface border border-borderline rounded-lg overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-borderline flex flex-wrap items-center justify-between gap-2">
+          <h2 class="type-h2 text-ink">Fields included in this script</h2>
+          <span id="cwIncludedCount" class="type-helper text-muted">0 fields</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-subtle border-b border-borderline">
+              <tr class="type-helper font-semibold text-muted">
+                <th class="py-2.5 px-5">Field label</th>
+                <th class="py-2.5 px-5">Value to fill</th>
+                <th class="py-2.5 px-5">Carrier preset</th>
+              </tr>
+            </thead>
+            <tbody id="cwFieldsTableBody" class="divide-y divide-borderline type-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =======================================================================
+       VIEW 2: SETUP & MAPPING MODE (3-Column Workbench)
+       ======================================================================= -->
+  <main id="setupView" class="hidden flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- Left Column: Clients Manager (3 cols) -->
+    <section class="lg:col-span-3 bg-surface border border-borderline rounded-lg flex flex-col overflow-hidden">
+      <div class="p-3.5 border-b border-borderline flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="type-h2 text-ink">Clients</h2>
+          <span id="smClientCount" class="type-helper text-muted">3 clients</span>
+        </div>
+
+        <div>
+          <label for="smSearchInput" class="sr-only">Search clients</label>
+          <input
+            id="smSearchInput"
+            type="text"
+            placeholder="Search clients..."
+            class="tr-field w-full rounded-md border border-borderline bg-canvas px-3 py-1.5 type-body text-ink placeholder:text-muted/70 focus:bg-surface focus:outline-none focus:border-cobalt" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5">
+          <button
+            id="smNewClientBtn"
+            type="button"
+            class="tr-btn px-2.5 py-1.5 rounded-md bg-cobalt hover:bg-cobaltHover text-white type-body font-medium cursor-pointer">
+            + New Client
+          </button>
+          <button
+            id="smDupClientBtn"
+            type="button"
+            class="tr-btn px-2.5 py-1.5 rounded-md border border-borderline bg-surface hover:bg-subtle text-ink type-body font-medium cursor-pointer">
+            Duplicate
+          </button>
+          <button
+            id="smClearValuesBtn"
+            type="button"
+            class="tr-btn px-2.5 py-1.5 rounded-md border border-borderline bg-surface hover:bg-subtle text-ink type-body font-medium cursor-pointer">
+            Clear Values
+          </button>
+          <button
+            id="smDeleteClientBtn"
+            type="button"
+            class="tr-btn px-2.5 py-1.5 rounded-md border border-borderline bg-surface hover:bg-red-50 text-red-700 disabled:opacity-40 disabled:pointer-events-none type-body font-medium cursor-pointer">
+            Delete
+          </button>
+        </div>
+      </div>
+
+      <div id="smClientList" class="p-2 flex flex-col gap-1 max-h-[430px] overflow-y-auto"></div>
+
+      <div class="p-3 border-t border-borderline bg-subtle flex flex-col gap-2">
+        <h2 class="type-h2 text-ink">Backup JSON</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            id="smExportJsonBtn"
+            type="button"
+            class="tr-btn px-2.5 py-1.5 rounded-md border border-borderline bg-surface hover:bg-canvas text-ink type-body font-medium cursor-pointer">
+            Export JSON
+          </button>
+          <label
+            for="smImportJsonInput"
+            class="tr-btn px-2.5 py-1.5 rounded-md border border-borderline bg-surface hover:bg-canvas text-ink type-body font-medium text-center cursor-pointer">
+            Import JSON
+          </label>
+          <input id="smImportJsonInput" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Center Column: Client Fields and Mapping (5 cols) -->
+    <section class="lg:col-span-5 bg-surface border border-borderline rounded-lg flex flex-col overflow-hidden">
+      <div class="p-3.5 border-b border-borderline flex flex-col gap-3">
+        <h2 class="type-h2 text-ink">Client fields and mapping</h2>
+
+        <!-- Client Name & Policy Note -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="smClientNameInput" class="block type-helper font-medium text-muted mb-1">Client name</label>
+            <input
+              id="smClientNameInput"
+              type="text"
+              class="tr-field w-full rounded-md border border-borderline bg-canvas px-2.5 py-1.5 type-body font-semibold text-ink focus:bg-surface focus:outline-none focus:border-cobalt" />
+          </div>
+          <div>
+            <label for="smClientNoteInput" class="block type-helper font-medium text-muted mb-1">Policy / account note</label>
+            <input
+              id="smClientNoteInput"
+              type="text"
+              class="tr-field w-full rounded-md border border-borderline bg-canvas px-2.5 py-1.5 type-body text-ink focus:bg-surface focus:outline-none focus:border-cobalt" />
+          </div>
+        </div>
+
+        <!-- Carrier Preset Filter & Creator -->
+        <div class="flex flex-wrap items-end gap-2">
+          <div class="flex-1 min-w-[180px]">
+            <label for="smPresetFilterSelect" class="block type-helper font-medium text-muted mb-1">Carrier preset filter</label>
+            <select
+              id="smPresetFilterSelect"
+              class="tr-field w-full rounded-md border border-borderline bg-canvas px-2.5 py-1.5 type-body text-ink focus:bg-surface focus:outline-none focus:border-cobalt"></select>
+          </div>
+          <button
+            id="smNewPresetToggleBtn"
+            type="button"
+            class="tr-btn px-3 py-1.5 rounded-md border border-borderline bg-subtle hover:bg-canvas text-ink type-body font-medium cursor-pointer">
+            + New preset
+          </button>
+        </div>
+
+        <!-- Inline New Preset Creator Drawer -->
+        <div id="newPresetDrawer" class="hidden p-2.5 rounded-md border border-borderline bg-subtle flex items-center gap-2">
+          <label for="newPresetNameInput" class="sr-only">New carrier preset name</label>
+          <input
+            id="newPresetNameInput"
+            type="text"
+            placeholder="Carrier preset name (e.g. Travelers Portal)"
+            class="tr-field flex-1 rounded-md border border-borderline bg-surface px-2.5 py-1.5 type-body text-ink focus:outline-none focus:border-cobalt" />
+          <button
+            id="saveNewPresetBtn"
+            type="button"
+            class="tr-btn px-3 py-1.5 rounded-md bg-cobalt hover:bg-cobaltHover text-white type-body font-medium cursor-pointer">
+            Add
+          </button>
+          <button
+            id="cancelNewPresetBtn"
+            type="button"
+            class="tr-btn px-2.5 py-1.5 rounded-md border border-borderline bg-surface text-muted hover:text-ink type-body cursor-pointer">
+            Cancel
+          </button>
+        </div>
+
+        <!-- Quick Import Action Triggers -->
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            id="openQuickPasteBtn"
+            type="button"
+            class="tr-btn px-3 py-1.5 rounded-md border border-borderline bg-subtle hover:bg-canvas text-ink type-body font-medium text-left cursor-pointer">
+            Quick Paste (Sheets or Email)
+          </button>
+          <button
+            id="pasteScannedClipboardBtn"
+            type="button"
+            class="tr-btn px-3 py-1.5 rounded-md border border-borderline bg-subtle hover:bg-canvas text-ink type-body font-medium text-left cursor-pointer">
+            Paste Scanned Fields
+          </button>
+          <button
+            id="openHtmlImportBtn"
+            type="button"
+            class="tr-btn px-3 py-1.5 rounded-md border border-borderline bg-subtle hover:bg-canvas text-ink type-body font-medium text-left cursor-pointer">
+            Import HTML Form
+          </button>
+          <button
+            id="syncLabelsAllBtn"
+            type="button"
+            class="tr-btn px-3 py-1.5 rounded-md border border-borderline bg-subtle hover:bg-canvas text-ink type-body font-medium text-left cursor-pointer">
+            Sync Labels to All Clients
+          </button>
+        </div>
+
+        <!-- Inline Drawer: Quick Paste (Sheets or Email) -->
+        <div id="quickPasteDrawer" class="hidden p-3 rounded-md border border-borderline bg-subtle flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="type-body font-semibold text-ink">Quick Paste from Sheets or Email</span>
+            <button id="closeQuickPasteBtn" type="button" class="type-helper text-muted hover:text-ink cursor-pointer">Close</button>
+          </div>
+          <p class="type-helper text-muted">
+            Paste two-column rows copied from Google Sheets/Excel or "Label: Value" lines. Matching labels update existing values; new labels are added.
+          </p>
+          <textarea
+            id="quickPasteTextarea"
+            rows="5"
+            placeholder="First Name: Jordan&#10;Last Name: Vance&#10;Company&#9;Acme Logistics LLC&#10;Policy Number&#9;ACM-4821"
+            class="tr-field w-full rounded-md border border-borderline bg-surface p-2.5 font-mono type-helper text-ink focus:outline-none focus:border-cobalt"></textarea>
+          <div id="quickPastePreview" class="type-helper text-muted">0 rows detected</div>
+          <div class="flex justify-end gap-2">
+            <button
+              id="applyQuickPasteBtn"
+              type="button"
+              class="tr-btn px-3.5 py-1.5 rounded-md bg-cobalt hover:bg-cobaltHover text-white type-body font-medium cursor-pointer">
+              Apply Parsed Fields
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Drawer: Scanned Fields Fallback Paste Box -->
+        <div id="scannedFallbackDrawer" class="hidden p-3 rounded-md border border-borderline bg-subtle flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="type-body font-semibold text-ink">Paste Scanned Fields JSON</span>
+            <button id="closeScannedFallbackBtn" type="button" class="type-helper text-muted hover:text-ink cursor-pointer">Close</button>
+          </div>
+          <p class="type-helper text-muted">
+            Browser clipboard read permission was blocked. Press Ctrl + V below to paste the JSON copied by the 1-Line Page Field Scanner.
+          </p>
+          <textarea
+            id="scannedFallbackTextarea"
+            rows="4"
+            placeholder='[{"label":"First Name","selector":"#firstName","value":""}]'
+            class="tr-field w-full rounded-md border border-borderline bg-surface p-2.5 font-mono type-helper text-ink focus:outline-none focus:border-cobalt"></textarea>
+          <div class="flex justify-end">
+            <button
+              id="applyScannedFallbackBtn"
+              type="button"
+              class="tr-btn px-3.5 py-1.5 rounded-md bg-cobalt hover:bg-cobaltHover text-white type-body font-medium cursor-pointer">
+              Add Scanned Fields
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Drawer: Import HTML Form -->
+        <div id="htmlImportDrawer" class="hidden p-3 rounded-md border border-borderline bg-subtle flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="type-body font-semibold text-ink">Import HTML Form</span>
+            <button id="closeHtmlImportBtn" type="button" class="type-helper text-muted hover:text-ink cursor-pointer">Close</button>
+          </div>
+          <p class="type-helper text-muted">
+            Paste raw &lt;form&gt; HTML markup to extract inputs, selects, textareas, and labels into the active client.
+          </p>
+          <textarea
+            id="htmlImportTextarea"
+            rows="5"
+            placeholder="<form><label for='insuredName'>Named Insured</label><input id='insuredName' name='insuredName' /></form>"
+            class="tr-field w-full rounded-md border border-borderline bg-surface p-2.5 font-mono type-helper text-ink focus:outline-none focus:border-cobalt"></textarea>
+          <div class="flex justify-end">
+            <button
+              id="applyHtmlImportBtn"
+              type="button"
+              class="tr-btn px-3.5 py-1.5 rounded-md bg-cobalt hover:bg-cobaltHover text-white type-body font-medium cursor-pointer">
+              Extract &amp; Add Fields
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Field Rows List -->
+      <div class="p-3.5 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <button
+            id="smAddFieldBtn"
+            type="button"
+            class="tr-btn px-3 py-1.5 rounded-md bg-cobalt hover:bg-cobaltHover text-white type-body font-medium cursor-pointer">
+            + Add Field
+          </button>
+          <span id="smFieldCountLabel" class="type-helper text-muted">0 fields</span>
+        </div>
+
+        <div id="smFieldsContainer" class="flex flex-col gap-2 max-h-[500px] overflow-y-auto pr-0.5"></div>
+      </div>
+    </section>
+
+    <!-- Right Column: Safeguards, Generated Script & Live Test Sandbox (4 cols) -->
+    <section class="lg:col-span-4 bg-surface border border-borderline rounded-lg flex flex-col overflow-hidden">
+      <div class="p-3.5 border-b border-borderline flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="type-h2 text-ink">Script &amp; sandbox</h2>
+          <span id="smScriptSizeLabel" class="type-helper text-muted">0 chars</span>
+        </div>
+
+        <!-- Connected Segmented View Toggle -->
+        <div class="grid grid-cols-2 rounded-md border border-borderline bg-subtle p-0.5" role="tablist" aria-label="Right column mode">
+          <button
+            id="rightTabScriptBtn"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            class="tr-btn py-1.5 px-3 rounded-[5px] type-body font-semibold bg-surface text-ink border border-borderline cursor-pointer">
+            Generated Script
+          </button>
+          <button
+            id="rightTabSandboxBtn"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            class="tr-btn py-1.5 px-3 rounded-[5px] type-body font-medium text-muted hover:text-ink border border-transparent cursor-pointer">
+            Live Test Sandbox
+          </button>
+        </div>
+      </div>
+
+      <!-- View A: Generated Script -->
+      <div id="rightScriptView" class="p-3.5 flex flex-col gap-3">
+        <!-- Scope Toggle -->
+        <div>
+          <span class="block type-helper font-medium text-muted mb-1">Script scope</span>
+          <div class="grid grid-cols-2 rounded-md border border-borderline bg-subtle p-0.5" role="tablist" aria-label="Script scope">
+            <button
+              id="scopeActiveBtn"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              class="tr-btn py-1.5 px-2.5 rounded-[5px] type-body font-semibold bg-surface text-ink border border-borderline cursor-pointer">
+              Active client only
+            </button>
+            <button
+              id="scopeAllBtn"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              class="tr-btn py-1.5 px-2.5 rounded-[5px] type-body font-medium text-muted hover:text-ink border border-transparent cursor-pointer">
+              All clients (picker)
+            </button>
+          </div>
+        </div>
+
+        <!-- Safeguard Checkboxes -->
+        <div class="p-3 rounded-md border border-borderline bg-subtle flex flex-col gap-2">
+          <label class="inline-flex items-center gap-2 type-body text-ink cursor-pointer">
+            <input id="optOnlyBlank" type="checkbox" class="w-4 h-4 accent-[#1d4ed8] cursor-pointer" />
+            <span>Only fill blank fields</span>
+          </label>
+          <label class="inline-flex items-center gap-2 type-body text-ink cursor-pointer">
+            <input id="optSynonyms" type="checkbox" checked class="w-4 h-4 accent-[#1d4ed8] cursor-pointer" />
+            <span>Built-in label synonyms</span>
+          </label>
+          <label class="inline-flex items-center gap-2 type-body text-ink cursor-pointer">
+            <input id="optSensitiveGuard" type="checkbox" checked class="w-4 h-4 accent-[#1d4ed8] cursor-pointer" />
+            <span>Protect sensitive fields (SSN, password, card, captcha)</span>
+          </label>
+          <label class="inline-flex items-center gap-2 type-body text-ink cursor-pointer">
+            <input id="optHighlight" type="checkbox" checked class="w-4 h-4 accent-[#1d4ed8] cursor-pointer" />
+            <span>Highlight filled fields in green</span>
+          </label>
+          <label class="inline-flex items-center gap-2 type-body text-ink cursor-pointer">
+            <input id="optDeepSearch" type="checkbox" checked class="w-4 h-4 accent-[#1d4ed8] cursor-pointer" />
+            <span>Search iframes and Shadow DOM</span>
+          </label>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2">
+          <button
+            id="smCopyScriptBtn"
+            type="button"
+            class="tr-btn flex-1 py-2 px-4 rounded-md bg-cobalt hover:bg-cobaltHover text-white type-body font-semibold cursor-pointer">
+            Copy Script
+          </button>
+          <button
+            id="smDownloadJsBtn"
+            type="button"
+            class="tr-btn py-2 px-3.5 rounded-md border border-borderline bg-surface hover:bg-subtle text-ink type-body font-medium cursor-pointer">
+            Download .js
+          </button>
+        </div>
+
+        <!-- Read-Only Generated Code -->
+        <div>
+          <label for="smScriptTextarea" class="sr-only">Generated console script</label>
+          <textarea
+            id="smScriptTextarea"
+            readonly
+            rows="9"
+            spellcheck="false"
+            class="w-full rounded-md border border-borderline bg-canvas p-2.5 font-mono type-helper text-ink focus:outline-none"></textarea>
+        </div>
+
+        <!-- Collapsible 1-Line Page Field Scanner -->
+        <div class="border-t border-borderline pt-2.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <button
+              id="toggleScannerDrawerBtn"
+              type="button"
+              aria-expanded="false"
+              class="tr-btn text-left font-semibold type-body text-cobalt hover:text-cobaltHover cursor-pointer">
+              1-Line Page Field Scanner
+            </button>
+            <button
+              id="copyOneLineScannerBtn"
+              type="button"
+              class="tr-btn px-2.5 py-1 rounded-md border border-borderline bg-subtle hover:bg-canvas text-ink type-body font-medium cursor-pointer">
+              Copy Scanner
+            </button>
+          </div>
+
+          <div id="scannerCodeDrawer" class="hidden flex flex-col gap-1.5">
+            <p class="type-helper text-muted">
+              Paste into DevTools Console on any insurance portal. Uses Chrome's copy() helper to copy detected fields straight to your clipboard so you can click Paste Scanned Fields.
+            </p>
+            <textarea
+              id="oneLineScannerTextarea"
+              readonly
+              rows="3"
+              spellcheck="false"
+              class="w-full rounded-md border border-borderline bg-canvas p-2 font-mono type-helper text-ink focus:outline-none"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- View B: Live Test Sandbox -->
+      <div id="rightSandboxView" class="hidden p-3.5 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button
+            id="runSandboxScriptBtn"
+            type="button"
+            class="tr-btn px-3.5 py-2 rounded-md bg-cobalt hover:bg-cobaltHover text-white type-body font-semibold cursor-pointer">
+            Run Script on Sandbox
+          </button>
+          <button
+            id="resetSandboxBtn"
+            type="button"
+            class="tr-btn px-3 py-2 rounded-md border border-borderline bg-surface hover:bg-subtle text-ink type-body font-medium cursor-pointer">
+            Reset Sandbox
+          </button>
+        </div>
+
+        <p class="type-helper text-muted">
+          Includes synonym labels (Named Insured, Primary Phone, Effective Date), a pre-filled Quote ID to test "Only fill blank fields", and a Social Security Number field to test sensitive-field protection.
+        </p>
+
+        <!-- Embedded Insurance Intake Sandbox Form -->
+        <form id="sandboxIntakeForm" class="flex flex-col gap-2.5 max-h-[440px] overflow-y-auto pr-1" onsubmit="event.preventDefault();">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="sbFirstName" class="block type-helper font-medium text-ink mb-1">First Name</label>
+              <input id="sbFirstName" name="firstName" type="text" placeholder="First Name" class="tr-field w-full rounded-md border border-borderline bg-canvas px-2.5 py-1.5 type-body text-ink focus:bg-surface focus:outline-none focus:border-cobalt" />
+            </div>
+            <div>
+              <label for="sbLastName" class="block type-helper font-medium text-ink mb-1">Last Name</label>
+              <input id="sbLastName" name="lastName" type="text" placeholder="Last Name" class="tr-field w-full rounded-md border border-borderline bg-canvas px-2.5 py-1.5 type-body text-ink focus:bg-surface focus:outline-none focus:border-cobalt" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="sbNamedInsured" class="block type-helper font-medium text-ink mb-1">Named Insured</label>
+              <input id="sbNamedInsured" name="namedInsured" type="text" placeholder="Legal business name" class="tr-field w-full rounded-md border border-borderline bg-canvas px-2.5 py-1.5 type-body text-ink focus:bg-surface focus:outline-none focus:border-cobalt" />
+            </div>
+            <div>
+              <label for="sbQuoteId" class="block type-helper font-medium text-ink mb-1">Quote ID (pre-filled)</label>
+              <input id="sbQuoteId" name="quoteId" type="text" value="QTE-2026-8841" class="tr-field w-full rounded-md border border-borderline bg-canvas px-2.5 py-1.5 type-body text-ink focus:bg-surface focus:outline-none focus:border-cobalt" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="sbPrimaryPhone" class="block type-helper font-medium text-ink mb-1">Primary Phone</label>
+              <input id="sbPrimaryPhone" name="primaryPhone" type="tel" placeholder="555-0100" class="tr-field w-full rounded-md border border-borderline bg-canvas px-2.5 py-1.5 type-body text-ink focus:bg-surface focus:outline-none focus:border-cobalt" />
+            </div>
+            <div>
+              <label for="sbEmail" class="block type-helper font-medium text-ink mb-1">Contact Email</label>
+              <input id="sbEmail" name="contactEmail" type="email" placeholder="name@company.com" class="tr-field w-full rounded-md border border-borderline bg-canvas px-2.5 py-1.5 type-body text-ink focus:bg-surface focus:outline-none focus:border-cobalt" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label for="sbEffectiveDate" class="block type-helper font-medium text-ink mb-1">Effective Date</label>
+              <input id="sbEffectiveDate" name="effectiveDate" type="date" class="tr-field w-full rounded-md border border-borderline bg-canvas px-2.5 py-1.5 type-helper text-ink focus:bg-surface focus:outline-none focus:border-cobalt" />
+            </div>
+            <div>
+              <label for="sbDepartment" class="block type-helper font-medium text-ink mb-1">Department</label>
+              <select id="sbDepartment" name="department" class="tr-field w-full rounded-md border border-borderline bg-canvas px-2.5 py-1.5 type-body text-ink focus:bg-surface focus:outline-none focus:border-cobalt">
+                <option value="">Select department</option>
+                <option value="Operations">Operations</option>
+                <option value="Administration">Administration</option>
+                <option value="Property Management">Property Management</option>
+              </select>
+            </div>
+            <div>
+              <label for="sbSsn" class="block type-helper font-medium text-ink mb-1">Social Security Number</label>
+              <input id="sbSsn" name="ssn" type="text" placeholder="Protected field" class="tr-field w-full rounded-md border border-borderline bg-canvas px-2.5 py-1.5 type-body text-ink focus:bg-surface focus:outline-none focus:border-cobalt" />
+            </div>
+          </div>
+
+          <div>
+            <label for="sbNotes" class="block type-helper font-medium text-ink mb-1">Underwriting Remarks</label>
+            <textarea id="sbNotes" name="remarks" rows="2" placeholder="Coverage notes..." class="tr-field w-full rounded-md border border-borderline bg-canvas px-2.5 py-1.5 type-body text-ink focus:bg-surface focus:outline-none focus:border-cobalt"></textarea>
+          </div>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'consolefill_daylight_workbench_v3';
+
+    const DEFAULT_PRESETS = [
+      'General Intake',
+      'Commercial Auto / Fleet',
+      'Property & Liability'
+    ];
+
+    const DEFAULT_CLIENTS = [
+      {
+        id: 'client-acme',
+        name: 'Acme Logistics',
+        note: 'Commercial Fleet Policy #ACM-4821',
+        fields: [
+          { id: 'f1', enabled: true, label: 'First Name', value: 'Jordan', selector: '', preset: 'General Intake' },
+          { id: 'f2', enabled: true, label: 'Last Name', value: 'Vance', selector: '', preset: 'General Intake' },
+          { id: 'f3', enabled: true, label: 'Company', value: 'Acme Logistics LLC', selector: '', preset: 'Commercial Auto / Fleet' },
+          { id: 'f4', enabled: true, label: 'Phone', value: '201-555-0148', selector: '', preset: 'General Intake' },
+          { id: 'f5', enabled: true, label: 'Email', value: 'j.vance@acmelogistics.io', selector: '', preset: 'General Intake' },
+          { id: 'f6', enabled: true, label: 'Start Date', value: '2026-12-20', selector: '', preset: 'Commercial Auto / Fleet' },
+          { id: 'f7', enabled: true, label: 'Department', value: 'Operations', selector: '', preset: 'Commercial Auto / Fleet' },
+          { id: 'f8', enabled: true, label: 'Quote ID', value: 'ACM-9920', selector: '', preset: 'Commercial Auto / Fleet' },
+          { id: 'f9', enabled: true, label: 'Social Security Number', value: '000-11-2222', selector: '', preset: 'General Intake' },
+          { id: 'f10', enabled: true, label: 'Notes', value: 'Primary commercial auto and cargo coverage renewal.', selector: '', preset: 'Commercial Auto / Fleet' }
+        ]
+      },
+      {
+        id: 'client-northstar',
+        name: 'Northstar Health',
+        note: 'Group Liability #NSH-9034',
+        fields: [
+          { id: 'n1', enabled: true, label: 'First Name', value: 'Elena', selector: '', preset: 'General Intake' },
+          { id: 'n2', enabled: true, label: 'Last Name', value: 'Rostova', selector: '', preset: 'General Intake' },
+          { id: 'n3', enabled: true, label: 'Company', value: 'Northstar Health Clinic', selector: '', preset: 'Property & Liability' },
+          { id: 'n4', enabled: true, label: 'Phone', value: '973-555-0192', selector: '', preset: 'General Intake' },
+          { id: 'n5', enabled: true, label: 'Email', value: 'erostova@northstarhealth.org', selector: '', preset: 'General Intake' },
+          { id: 'n6', enabled: true, label: 'Start Date', value: '2027-01-05', selector: '', preset: 'Property & Liability' },
+          { id: 'n7', enabled: true, label: 'Department', value: 'Administration', selector: '', preset: 'Property & Liability' },
+          { id: 'n8', enabled: true, label: 'Quote ID', value: 'NSH-4410', selector: '', preset: 'Property & Liability' },
+          { id: 'n9', enabled: true, label: 'Notes', value: 'Outpatient clinic general and professional liability.', selector: '', preset: 'Property & Liability' }
+        ]
+      },
+      {
+        id: 'client-summit',
+        name: 'Summit Real Estate',
+        note: 'Property & Casualty #SRE-1170',
+        fields: [
+          { id: 's1', enabled: true, label: 'First Name', value: 'Marcus', selector: '', preset: 'General Intake' },
+          { id: 's2', enabled: true, label: 'Last Name', value: 'Chen', selector: '', preset: 'General Intake' },
+          { id: 's3', enabled: true, label: 'Company', value: 'Summit Real Estate Partners', selector: '', preset: 'Property & Liability' },
+          { id: 's4', enabled: true, label: 'Phone', value: '551-555-0164', selector: '', preset: 'General Intake' },
+          { id: 's5', enabled: true, label: 'Email', value: 'mchen@summitrealtygroup.com', selector: '', preset: 'General Intake' },
+          { id: 's6', enabled: true, label: 'Start Date', value: '2027-02-01', selector: '', preset: 'Property & Liability' },
+          { id: 's7', enabled: true, label: 'Department', value: 'Property Management', selector: '', preset: 'Property & Liability' },
+          { id: 's8', enabled: true, label: 'Quote ID', value: 'SRE-7731', selector: '', preset: 'Property & Liability' },
+          { id: 's9', enabled: true, label: 'Notes', value: 'Multi-unit commercial building umbrella policy.', selector: '', preset: 'Property & Liability' }
+        ]
+      }
+    ];
+
+    /* Built-in Label Synonym Groups for Insurance Portals */
+    const SYNONYM_GROUPS = [
+      ['phone', 'telephone', 'primary phone', 'contact number', 'phone number', 'mobile', 'cell phone', 'work phone', 'daytime phone'],
+      ['email', 'email address', 'contact email', 'work email', 'e-mail', 'primary email'],
+      ['company', 'company name', 'business name', 'legal name', 'named insured', 'applicant name', 'organization', 'entity name', 'insured name'],
+      ['first name', 'given name', 'fname', 'first', 'contact first name'],
+      ['last name', 'surname', 'family name', 'lname', 'last', 'contact last name'],
+      ['full name', 'contact name', 'producer name', 'insured contact'],
+      ['start date', 'effective date', 'policy start', 'inception date', 'coverage start', 'effective'],
+      ['end date', 'expiration date', 'policy end', 'expiry date'],
+      ['address', 'street address', 'mailing address', 'address line 1', 'location address', 'street'],
+      ['city', 'municipality', 'town'],
+      ['state', 'province', 'state code'],
+      ['zip', 'zip code', 'postal code', 'zipcode'],
+      ['notes', 'remarks', 'underwriting remarks', 'coverage notes', 'comments', 'description', 'additional info'],
+      ['quote id', 'quote number', 'application id', 'reference number', 'submission id'],
+      ['policy number', 'policy no', 'policy id', 'account number'],
+      ['department', 'division', 'unit', 'line of business']
+    ];
+
+    /* 1-Line Page Field Scanner using Chrome Console's copy() helper */
+    const ONE_LINE_SCANNER = `(()=>{const out=[];const seen=new Set();const walk=(r)=>{r.querySelectorAll('input,select,textarea').forEach(el=>{const t=(el.type||'').toLowerCase();if(['hidden','submit','button','reset','file','image'].includes(t)||el.disabled)return;let lbl='';if(el.id){const l=r.querySelector('label[for="'+CSS.escape(el.id)+'"]');if(l)lbl=l.innerText.trim();}if(!lbl&&el.closest('label')){const c=el.closest('label').cloneNode(true);c.querySelectorAll('input,select,textarea').forEach(n=>n.remove());lbl=c.innerText.trim();}if(!lbl)lbl=el.getAttribute('aria-label')||el.placeholder||el.name||el.id||'';lbl=lbl.replace(/[*:\\s]+$/,'').trim();const sel=el.id?'#'+el.id:(el.name?'[name="'+el.name+'"]':'');const k=(lbl+'::'+sel).toLowerCase();if((lbl||sel)&&!seen.has(k)){seen.add(k);out.push({label:lbl||sel,selector:sel,value:''});}});r.querySelectorAll('*').forEach(e=>{if(e.shadowRoot)walk(e.shadowRoot);});};const docs=(d)=>{walk(d);d.querySelectorAll('iframe').forEach(f=>{try{if(f.contentDocument)docs(f.contentDocument);}catch(_){}});};docs(document);const json=JSON.stringify(out,null,2);console.log(json);if(typeof copy==='function'){copy(json);console.log('[ConsoleFill] Copied '+out.length+' field(s) to clipboard. Click Paste Scanned Fields in ConsoleFill.');}})();`;
+
+    let state = {
+      mode: 'coworker', // 'coworker' | 'setup'
+      clients: JSON.parse(JSON.stringify(DEFAULT_CLIENTS)),
+      activeClientId: DEFAULT_CLIENTS[0].id,
+      presets: [...DEFAULT_PRESETS],
+      activePreset: 'All fields',
+      searchQuery: '',
+      autoCopyOnSelect: true,
+      rightTab: 'script', // 'script' | 'sandbox'
+      scope: 'single',    // 'single' | 'all'
+      options: {
+        onlyBlank: false,
+        synonyms: true,
+        sensitiveGuard: true,
+        highlight: true,
+        deepSearch: true
+      }
+    };
+
+    function uid(prefix) {
+      return prefix + '-' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function getActiveClient() {
+      return state.clients.find((c) => c.id === state.activeClientId) || state.clients[0];
+    }
+
+    function getFilteredFieldsForActiveClient() {
+      const client = getActiveClient();
+      const fields = client.fields || [];
+      if (!state.activePreset || state.activePreset === 'All fields') {
+        return fields;
+      }
+      return fields.filter((f) => (f.preset || 'General Intake') === state.activePreset);
+    }
+
+    /* =========================================================================
+       STATE LOADING: localStorage FIRST, THEN BUNDLED JSON FALLBACK
+       ========================================================================= */
+    function loadInitialState() {
+      try {
+        const rawLocal = localStorage.getItem(STORAGE_KEY);
+        if (rawLocal) {
+          const parsed = JSON.parse(rawLocal);
+          if (parsed && Array.isArray(parsed.clients) && parsed.clients.length > 0) {
+            applyHydratedState(parsed);
+            return;
+          }
+        }
+      } catch (_) {}
+
+      try {
+        const bundledEl = document.getElementById('consolefill-bundled-data');
+        if (bundledEl && bundledEl.textContent.trim() !== 'null') {
+          const bundled = JSON.parse(bundledEl.textContent);
+          if (bundled && Array.isArray(bundled.clients) && bundled.clients.length > 0) {
+            applyHydratedState(bundled);
+          }
+        }
+      } catch (_) {}
+    }
+
+    function applyHydratedState(parsed) {
+      state.clients = parsed.clients;
+      state.activeClientId = parsed.clients.some((c) => c.id === parsed.activeClientId)
+        ? parsed.activeClientId
+        : parsed.clients[0].id;
+      if (Array.isArray(parsed.presets) && parsed.presets.length > 0) {
+        state.presets = parsed.presets;
+      }
+      if (parsed.activePreset) {
+        state.activePreset = parsed.activePreset;
+      }
+      if (typeof parsed.autoCopyOnSelect === 'boolean') {
+        state.autoCopyOnSelect = parsed.autoCopyOnSelect;
+      }
+      if (parsed.scope === 'single' || parsed.scope === 'all') {
+        state.scope = parsed.scope;
+      }
+      if (parsed.options) {
+        state.options = { ...state.options, ...parsed.options };
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          clients: state.clients,
+          activeClientId: state.activeClientId,
+          presets: state.presets,
+          activePreset: state.activePreset,
+          autoCopyOnSelect: state.autoCopyOnSelect,
+          scope: state.scope,
+          options: state.options
+        }));
+      } catch (_) {}
+    }
+
+    /* =========================================================================
+       NOTIFICATION & CLIPBOARD HELPERS
+       ========================================================================= */
+    function showBanner(text, tone = 'success') {
+      const wrap = document.getElementById('bannerWrap');
+      const box = document.getElementById('bannerBox');
+      const msg = document.getElementById('bannerText');
+      msg.textContent = text;
+
+      if (tone === 'warn') {
+        box.className = 'px-4 py-2.5 rounded-md border border-amber-300 bg-amber-50 text-amber-950 flex items-center justify-between gap-3';
+      } else if (tone === 'success') {
+        box.className = 'px-4 py-2.5 rounded-md border border-emerald-300 bg-emerald-50 text-emerald-950 flex items-center justify-between gap-3';
+      } else {
+        box.className = 'px-4 py-2.5 rounded-md border border-borderline bg-surface text-ink flex items-center justify-between gap-3';
+      }
+      wrap.classList.remove('hidden');
+    }
+
+    function copyToClipboard(text, btnEl, defaultText) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch (_) {
+        copied = false;
+      } finally {
+        document.body.removeChild(ta);
+      }
+
+      if (copied && btnEl) {
+        btnEl.textContent = 'Copied to clipboard';
+        btnEl.style.backgroundColor = '#059669';
+        btnEl.style.borderColor = '#059669';
+        btnEl.style.color = '#ffffff';
+        clearTimeout(btnEl._timer);
+        btnEl._timer = setTimeout(() => {
+          btnEl.textContent = defaultText;
+          btnEl.style.backgroundColor = '';
+          btnEl.style.borderColor = '';
+          btnEl.style.color = '';
+        }, 1800);
+      }
+      return copied;
+    }
+
+    /* =========================================================================
+       DOWNLOAD PRE-LOADED STANDALONE HTML FILE
+       ========================================================================= */
+    function downloadPreloadedHtml() {
+      const bundlePayload = JSON.stringify({
+        clients: state.clients,
+        activeClientId: state.activeClientId,
+        presets: state.presets,
+        activePreset: state.activePreset,
+        autoCopyOnSelect: state.autoCopyOnSelect,
+        scope: state.scope,
+        options: state.options
+      });
+
+      const docClone = document.documentElement.cloneNode(true);
+      const bundledTag = docClone.querySelector('#consolefill-bundled-data');
+      if (bundledTag) {
+        bundledTag.textContent = bundlePayload;
+      }
+      // Reset banner visibility in exported snapshot
+      const bannerEl = docClone.querySelector('#bannerWrap');
+      if (bannerEl) bannerEl.classList.add('hidden');
+
+      const serialized = '<!DOCTYPE html>\n' + docClone.outerHTML;
+      const blob = new Blob([serialized], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ConsoleFill.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showBanner('Downloaded ConsoleFill.html with all ' + state.clients.length + ' client profiles embedded.', 'success');
+    }
+
+    /* =========================================================================
+       CONSOLE SCRIPT GENERATOR (SYNONYMS, SENSITIVE GUARD, FLOATING UNDO PILL)
+       ========================================================================= */
+    function generateConsoleScript(forceSingleClient = false) {
+      const { onlyBlank, synonyms, sensitiveGuard, highlight, deepSearch } = state.options;
+      const isPicker = !forceSingleClient && state.scope === 'all';
+      const activePreset = state.activePreset;
+
+      const filterClientFields = (client) => {
+        const list = (client.fields || []).filter((f) => {
+          if (!f.enabled) return false;
+          if (String(f.value ?? '').trim() === '') return false;
+          if (activePreset && activePreset !== 'All fields') {
+            return (f.preset || 'General Intake') === activePreset;
+          }
+          return true;
+        });
+        return {
+          name: client.name || 'Client',
+          note: client.note || '',
+          fields: list.map((f) => ({
+            label: f.label || '',
+            selector: f.selector || '',
+            value: String(f.value)
+          }))
+        };
+      };
+
+      const payloadJson = isPicker
+        ? JSON.stringify(state.clients.map(filterClientFields))
+        : JSON.stringify(filterClientFields(getActiveClient()));
+
+      const synonymsJson = synonyms ? JSON.stringify(SYNONYM_GROUPS) : '[]';
+
+      const engineCode = `
+  const OPTS = ${JSON.stringify({ onlyBlank, synonyms, sensitiveGuard, highlight, deepSearch })};
+  const SYNONYMS = ${synonymsJson};
+  const SENSITIVE_RE = /\\b(ssn|social\\s*security|password|passcode|pin|credit\\s*card|card\\s*number|cvv|cvc|security\\s*code|routing|bank\\s*account|iban|captcha)\\b/i;
+
+  const norm = (s) => String(s || "")
+    .toLowerCase()
+    .replace(/[*:\\u2022()\\[\\]]/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim();
+
+  const expandSynonyms = (label) => {
+    const base = norm(label);
+    if (!base) return [];
+    const set = new Set([base]);
+    if (OPTS.synonyms) {
+      for (const group of SYNONYMS) {
+        if (group.includes(base)) {
+          group.forEach((item) => set.add(item));
+        }
+      }
+    }
+    return Array.from(set);
+  };
+
+  const getDocs = (rootDoc = document, out = []) => {
+    out.push(rootDoc);
+    if (!OPTS.deepSearch) return out;
+    rootDoc.querySelectorAll("iframe").forEach((frame) => {
+      try {
+        if (frame.contentDocument) getDocs(frame.contentDocument, out);
+      } catch (_) {}
+    });
+    return out;
+  };
+
+  const getControls = (root, out = []) => {
+    if (!root) return out;
+    root.querySelectorAll("input, select, textarea").forEach((el) => {
+      const t = (el.type || "").toLowerCase();
+      if (["hidden", "submit", "button", "reset", "file", "image"].includes(t) || el.disabled || el.readOnly) return;
+      out.push(el);
+    });
+    if (OPTS.deepSearch) {
+      root.querySelectorAll("*").forEach((el) => {
+        if (el.shadowRoot) getControls(el.shadowRoot, out);
+      });
+    }
+    return out;
+  };
+
+  const queryDeep = (root, sel) => {
+    let found = [];
+    try { found = Array.from(root.querySelectorAll(sel)); } catch (_) { return []; }
+    if (OPTS.deepSearch) {
+      root.querySelectorAll("*").forEach((el) => {
+        if (el.shadowRoot) found = found.concat(queryDeep(el.shadowRoot, sel));
+      });
+    }
+    return found;
+  };
+
+  const getLabelText = (el) => {
+    const parts = [];
+    const rootNode = el.getRootNode ? el.getRootNode() : el.ownerDocument;
+    if (el.id && rootNode && rootNode.querySelector) {
+      try {
+        const lbl = rootNode.querySelector('label[for="' + CSS.escape(el.id) + '"]');
+        if (lbl) parts.push(lbl.innerText || lbl.textContent);
+      } catch (_) {}
+    }
+    const parentLbl = el.closest("label");
+    if (parentLbl) {
+      const clone = parentLbl.cloneNode(true);
+      clone.querySelectorAll("input, select, textarea").forEach((n) => n.remove());
+      parts.push(clone.innerText || clone.textContent);
+    }
+    if (el.getAttribute("aria-label")) parts.push(el.getAttribute("aria-label"));
+    const td = el.closest("td");
+    if (td && td.previousElementSibling) {
+      parts.push(td.previousElementSibling.innerText || td.previousElementSibling.textContent);
+    }
+    const prev = el.previousElementSibling;
+    if (prev && ["LABEL", "SPAN", "DIV", "P", "STRONG"].includes(prev.tagName)) {
+      const txt = (prev.innerText || prev.textContent || "").trim();
+      if (txt.length > 0 && txt.length < 80) parts.push(txt);
+    }
+    return parts.map((s) => (s || "").trim()).filter(Boolean).join(" | ");
+  };
+
+  const isSensitiveControl = (el, explicitSelector) => {
+    if (!OPTS.sensitiveGuard || explicitSelector) return false;
+    const type = (el.type || "").toLowerCase();
+    if (type === "password") return true;
+    const ac = (el.getAttribute("autocomplete") || "").toLowerCase();
+    if (ac.includes("cc-") || ac.includes("password")) return true;
+    const descriptor = [el.id, el.name, el.placeholder, getLabelText(el)].join(" ");
+    return SENSITIVE_RE.test(descriptor);
+  };
+
+  const setNativeValue = (el, val) => {
+    const win = el.ownerDocument.defaultView || window;
+    const proto = el.tagName === "TEXTAREA" ? win.HTMLTextAreaElement.prototype
+      : el.tagName === "SELECT" ? win.HTMLSelectElement.prototype
+      : win.HTMLInputElement.prototype;
+    if (el._valueTracker) el._valueTracker.setValue("");
+    const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+    setter ? setter.call(el, val) : (el.value = val);
+  };
+
+  const dispatchEvents = (el) => {
+    el.dispatchEvent(new FocusEvent("focus", { bubbles: true, composed: true }));
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, data: el.value }));
+    el.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    el.dispatchEvent(new FocusEvent("blur", { bubbles: true, composed: true }));
+  };
+
+  const highlightEl = (el) => {
+    if (!OPTS.highlight) return;
+    el.style.outline = "2px solid #059669";
+    el.style.outlineOffset = "1px";
+    el.style.backgroundColor = "#ecfdf5";
+  };
+
+  const undoLog = [];
+
+  const recordSnapshot = (el) => {
+    if (undoLog.some((item) => item.el === el)) return;
+    undoLog.push({
+      el,
+      value: el.value,
+      checked: el.checked,
+      outline: el.style.outline,
+      outlineOffset: el.style.outlineOffset,
+      backgroundColor: el.style.backgroundColor
+    });
+  };
+
+  const revertAllChanges = () => {
+    for (const snap of undoLog) {
+      const el = snap.el;
+      if (!el || !el.isConnected) continue;
+      const type = (el.type || "").toLowerCase();
+      if (type === "checkbox" || type === "radio") {
+        el.checked = snap.checked;
+      } else {
+        setNativeValue(el, snap.value);
+      }
+      dispatchEvents(el);
+      el.style.outline = snap.outline;
+      el.style.outlineOffset = snap.outlineOffset;
+      el.style.backgroundColor = snap.backgroundColor;
+    }
+    undoLog.length = 0;
+  };
+
+  const fillControl = (el, rawVal) => {
+    const type = (el.type || "").toLowerCase();
+    const valStr = String(rawVal ?? "");
+
+    if (type === "checkbox") {
+      const want = ["true", "1", "yes", "on", "checked"].includes(valStr.toLowerCase());
+      if (OPTS.onlyBlank && el.checked) return false;
+      recordSnapshot(el);
+      if (el.checked !== want) {
+        el.checked = want;
+        dispatchEvents(el);
+      }
+      highlightEl(el);
+      return true;
+    }
+
+    if (type === "radio") {
+      const targets = expandSynonyms(valStr);
+      const elVal = norm(el.value);
+      const elLbl = norm(getLabelText(el));
+      if (targets.some((t) => elVal === t || elLbl.includes(t))) {
+        recordSnapshot(el);
+        if (!el.checked) {
+          el.checked = true;
+          dispatchEvents(el);
+        }
+        highlightEl(el);
+        return true;
+      }
+      return false;
+    }
+
+    if (OPTS.onlyBlank && el.value && el.value.trim() !== "") return false;
+
+    if (el.tagName === "SELECT") {
+      const targets = expandSynonyms(valStr);
+      const opt = Array.from(el.options).find((o) => targets.includes(norm(o.value)) || targets.includes(norm(o.textContent)))
+        || Array.from(el.options).find((o) => targets.some((t) => norm(o.textContent).includes(t) || norm(o.value).includes(t)));
+      if (!opt) return false;
+      recordSnapshot(el);
+      setNativeValue(el, opt.value);
+      dispatchEvents(el);
+      highlightEl(el);
+      return true;
+    }
+
+    recordSnapshot(el);
+    setNativeValue(el, valStr);
+    dispatchEvents(el);
+    highlightEl(el);
+    return true;
+  };
+
+  const showFloatingUndoPill = (clientName, filledCount, skippedSensitiveCount) => {
+    const PILL_ID = "__consolefill_undo_pill__";
+    const old = document.getElementById(PILL_ID);
+    if (old) old.remove();
+
+    const pill = document.createElement("div");
+    pill.id = PILL_ID;
+    pill.style.cssText = "position:fixed;bottom:20px;right:20px;z-index:2147483647;background:#111827;color:#ffffff;padding:12px 16px;border-radius:10px;box-shadow:0 12px 28px rgba(0,0,0,0.28);display:flex;align-items:center;gap:12px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;";
+
+    const textWrap = document.createElement("div");
+    textWrap.style.cssText = "display:flex;flex-direction:column;gap:2px;";
+    const mainLine = document.createElement("span");
+    mainLine.style.fontWeight = "600";
+    mainLine.textContent = "Filled " + filledCount + " field" + (filledCount === 1 ? "" : "s") + " for " + clientName;
+    textWrap.appendChild(mainLine);
+
+    if (skippedSensitiveCount > 0) {
+      const subLine = document.createElement("span");
+      subLine.style.cssText = "font-size:13px;color:#d1d5db;";
+      subLine.textContent = "Skipped " + skippedSensitiveCount + " sensitive field" + (skippedSensitiveCount === 1 ? "" : "s");
+      textWrap.appendChild(subLine);
+    }
+
+    const undoBtn = document.createElement("button");
+    undoBtn.type = "button";
+    undoBtn.textContent = "Undo";
+    undoBtn.style.cssText = "background:#1d4ed8;color:#ffffff;border:none;border-radius:6px;padding:6px 12px;font-size:14px;font-weight:600;cursor:pointer;";
+    undoBtn.addEventListener("click", () => {
+      revertAllChanges();
+      mainLine.textContent = "Reverted filled fields";
+      undoBtn.remove();
+      setTimeout(() => pill.remove(), 1400);
+    });
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.textContent = "x";
+    closeBtn.setAttribute("aria-label", "Dismiss");
+    closeBtn.style.cssText = "background:none;border:none;color:#9ca3af;font-size:16px;cursor:pointer;padding:2px 4px;";
+    closeBtn.addEventListener("click", () => pill.remove());
+
+    pill.append(textWrap, undoBtn, closeBtn);
+    document.body.appendChild(pill);
+  };
+
+  const executeFillForClient = (client) => {
+    undoLog.length = 0;
+    let filledCount = 0;
+    let skippedSensitiveCount = 0;
+
+    for (const doc of getDocs()) {
+      const controls = getControls(doc);
+      for (const f of client.fields) {
+        if (!f.value) continue;
+        let matches = [];
+        const sel = (f.selector || "").trim();
+
+        if (sel) {
+          matches = queryDeep(doc, sel);
+          if (!matches.length) {
+            const bare = sel.replace(/^[#.]/, "");
+            matches = controls.filter((c) => c.id === bare || c.name === bare);
+          }
+        }
+
+        if (!matches.length && f.label) {
+          const targets = expandSynonyms(f.label);
+          matches = controls.filter((c) => {
+            const cands = [c.id, c.name, c.placeholder, getLabelText(c)].map(norm);
+            return targets.some((t) => cands.includes(t));
+          });
+          if (!matches.length) {
+            matches = controls.filter((c) => {
+              const hay = norm([c.id, c.name, c.placeholder, getLabelText(c)].join(" "));
+              return hay && targets.some((t) => hay.includes(t));
+            });
+          }
+        }
+
+        for (const el of matches) {
+          if (isSensitiveControl(el, Boolean(sel))) {
+            skippedSensitiveCount += 1;
+            continue;
+          }
+          if (fillControl(el, f.value)) {
+            filledCount += 1;
+          }
+        }
+      }
+    }
+
+    console.log("[ConsoleFill] Filled " + filledCount + " field(s) for " + client.name + ".");
+    showFloatingUndoPill(client.name, filledCount, skippedSensitiveCount);
+    return filledCount;
+  };`;
+
+      if (!isPicker) {
+        return `(() => {
+  const CLIENT = ${payloadJson};
+${engineCode}
+  executeFillForClient(CLIENT);
+})();`;
+      }
+
+      return `(() => {
+  const CLIENTS = ${payloadJson};
+${engineCode}
+  const MODAL_ID = "__consolefill_client_picker__";
+  const prev = document.getElementById(MODAL_ID);
+  if (prev) prev.remove();
+
+  const overlay = document.createElement("div");
+  overlay.id = MODAL_ID;
+  overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(17,24,39,0.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;";
+
+  const card = document.createElement("div");
+  card.style.cssText = "width:100%;max-width:400px;background:#ffffff;color:#111827;border-radius:10px;border:1px solid #e2e6ed;box-shadow:0 20px 40px rgba(0,0,0,0.24);padding:18px;display:flex;flex-direction:column;gap:12px;";
+
+  const header = document.createElement("div");
+  header.style.cssText = "display:flex;align-items:center;justify-content:space-between;";
+  header.innerHTML = '<strong style="font-size:16px;color:#111827;">Select Client Profile</strong><button type="button" id="__cf_modal_close" style="background:none;border:none;font-size:18px;color:#4b5563;cursor:pointer;">x</button>';
+
+  const list = document.createElement("div");
+  list.style.cssText = "display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;";
+
+  CLIENTS.forEach((client) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.style.cssText = "text-align:left;padding:10px 12px;border-radius:8px;border:1px solid #e2e6ed;background:#f7f8fa;cursor:pointer;display:flex;flex-direction:column;gap:2px;";
+    btn.innerHTML = '<span style="font-size:14px;font-weight:600;color:#1d4ed8;">' + client.name + '</span>' + (client.note ? '<span style="font-size:13px;color:#4b5563;">' + client.note + '</span>' : '');
+    btn.addEventListener("click", () => {
+      overlay.remove();
+      executeFillForClient(client);
+    });
+    list.appendChild(btn);
+  });
+
+  card.append(header, list);
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+  header.querySelector("#__cf_modal_close").addEventListener("click", () => overlay.remove());
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+})();`;
+    }
+
+    /* =========================================================================
+       MODE SWITCHING & PRESET DROPDOWNS
+       ========================================================================= */
+    function renderModeSwitch() {
+      const cwBtn = document.getElementById('modeCoworkerBtn');
+      const smBtn = document.getElementById('modeSetupBtn');
+      const cwView = document.getElementById('coworkerView');
+      const smView = document.getElementById('setupView');
+
+      const activeCls = 'tr-btn py-1.5 px-3.5 rounded-[5px] type-body font-semibold bg-surface text-ink border border-borderline cursor-pointer';
+      const idleCls = 'tr-btn py-1.5 px-3.5 rounded-[5px] type-body font-medium text-muted hover:text-ink border border-transparent cursor-pointer';
+
+      if (state.mode === 'coworker') {
+        cwBtn.className = activeCls;
+        cwBtn.setAttribute('aria-selected', 'true');
+        smBtn.className = idleCls;
+        smBtn.setAttribute('aria-selected', 'false');
+        cwView.classList.remove('hidden');
+        smView.classList.add('hidden');
+      } else {
+        smBtn.className = activeCls;
+        smBtn.setAttribute('aria-selected', 'true');
+        cwBtn.className = idleCls;
+        cwBtn.setAttribute('aria-selected', 'false');
+        smView.classList.remove('hidden');
+        cwView.classList.add('hidden');
+      }
+    }
+
+    function populatePresetSelect(selectEl) {
+      const options = ['All fields', ...state.presets];
+      selectEl.innerHTML = '';
+      for (const name of options) {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        if (name === state.activePreset) opt.selected = true;
+        selectEl.appendChild(opt);
+      }
+    }
+
+    /* =========================================================================
+       COWORKER MODE RENDERING
+       ========================================================================= */
+    function renderCoworkerMode() {
+      const active = getActiveClient();
+      const q = state.searchQuery.trim().toLowerCase();
+      const filteredClients = state.clients.filter((c) => {
+        if (!q) return true;
+        return (c.name || '').toLowerCase().includes(q) || (c.note || '').toLowerCase().includes(q);
+      });
+
+      document.getElementById('cwClientCount').textContent = `${state.clients.length} client${state.clients.length === 1 ? '' : 's'}`;
+      document.getElementById('cwAutoCopyToggle').checked = Boolean(state.autoCopyOnSelect);
+      document.getElementById('cwOnlyBlankToggle').checked = Boolean(state.options.onlyBlank);
+
+      const listEl = document.getElementById('cwClientList');
+      listEl.innerHTML = '';
+
+      if (filteredClients.length === 0) {
+        listEl.innerHTML = `<div class="p-3 type-body text-muted">No matching clients found.</div>`;
+      } else {
+        for (const client of filteredClients) {
+          const isSelected = client.id === active.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = isSelected
+            ? 'tr-btn w-full text-left px-3.5 py-3 rounded-md border border-cobalt bg-blue-50/70 flex flex-col gap-0.5 cursor-pointer'
+            : 'tr-btn w-full text-left px-3.5 py-3 rounded-md border border-borderline bg-surface hover:bg-subtle flex flex-col gap-0.5 cursor-pointer';
+
+          const nameLine = document.createElement('span');
+          nameLine.className = isSelected ? 'type-body font-semibold text-cobalt' : 'type-body font-semibold text-ink';
+          nameLine.textContent = client.name || 'Untitled Client';
+          btn.appendChild(nameLine);
+
+          if (client.note) {
+            const noteLine = document.createElement('span');
+            noteLine.className = 'type-helper text-muted';
+            noteLine.textContent = client.note;
+            btn.appendChild(noteLine);
+          }
+
+          btn.addEventListener('click', () => {
+            state.activeClientId = client.id;
+            persistState();
+            renderAll();
+
+            if (state.autoCopyOnSelect) {
+              const script = generateConsoleScript(true);
+              const mainBtn = document.getElementById('cwCopyMainBtn');
+              if (copyToClipboard(script, mainBtn, 'Copy Fill Script')) {
+                showBanner(`Copied fill script for ${client.name} to clipboard. Paste it into Chrome Console (Ctrl + Shift + J).`, 'success');
+              }
+            }
+          });
+
+          listEl.appendChild(btn);
+        }
+      }
+
+      // Active client header & preset dropdown
+      document.getElementById('cwActiveName').textContent = active.name || 'Untitled Client';
+      document.getElementById('cwActiveNote').textContent = active.note || 'No policy note';
+      populatePresetSelect(document.getElementById('cwPresetSelect'));
+
+      // Read-only verification table
+      const includedFields = getFilteredFieldsForActiveClient().filter(
+        (f) => f.enabled && String(f.value ?? '').trim() !== ''
+      );
+      document.getElementById('cwIncludedCount').textContent = `${includedFields.length} field${includedFields.length === 1 ? '' : 's'}`;
+
+      const tbody = document.getElementById('cwFieldsTableBody');
+      tbody.innerHTML = '';
+
+      if (includedFields.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" class="py-4 px-5 type-body text-muted">No enabled fields with values for this carrier preset.</td></tr>`;
+      } else {
+        for (const f of includedFields) {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-subtle/60';
+          tr.innerHTML = `
+            <td class="py-2.5 px-5 font-medium text-ink">${escapeHtml(f.label)}</td>
+            <td class="py-2.5 px-5 text-ink">${escapeHtml(f.value)}</td>
+            <td class="py-2.5 px-5 type-helper text-muted">${escapeHtml(f.preset || 'General Intake')}</td>
+          `;
+          tbody.appendChild(tr);
+        }
+      }
+    }
+
+    /* =========================================================================
+       SETUP & MAPPING MODE RENDERING
+       ========================================================================= */
+    function renderSetupMode() {
+      const active = getActiveClient();
+      const q = state.searchQuery.trim().toLowerCase();
+      const filteredClients = state.clients.filter((c) => {
+        if (!q) return true;
+        return (c.name || '').toLowerCase().includes(q) || (c.note || '').toLowerCase().includes(q);
+      });
+
+      document.getElementById('smClientCount').textContent = `${state.clients.length} client${state.clients.length === 1 ? '' : 's'}`;
+      document.getElementById('smDeleteClientBtn').disabled = state.clients.length <= 1;
+
+      const listEl = document.getElementById('smClientList');
+      listEl.innerHTML = '';
+
+      if (filteredClients.length === 0) {
+        listEl.innerHTML = `<div class="p-3 type-body text-muted">No matching clients found.</div>`;
+      } else {
+        for (const client of filteredClients) {
+          const isSelected = client.id === active.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = isSelected
+            ? 'tr-btn w-full text-left px-3 py-2 rounded-md border border-cobalt bg-blue-50/70 flex flex-col gap-0.5 cursor-pointer'
+            : 'tr-btn w-full text-left px-3 py-2 rounded-md border border-transparent hover:bg-subtle flex flex-col gap-0.5 cursor-pointer';
+
+          const nameLine = document.createElement('span');
+          nameLine.className = isSelected ? 'type-body font-semibold text-cobalt truncate' : 'type-body font-semibold text-ink truncate';
+          nameLine.textContent = client.name || 'Untitled Client';
+          btn.appendChild(nameLine);
+
+          if (client.note) {
+            const noteLine = document.createElement('span');
+            noteLine.className = 'type-helper text-muted truncate';
+            noteLine.textContent = client.note;
+            btn.appendChild(noteLine);
+          }
+
+          btn.addEventListener('click', () => {
+            state.activeClientId = client.id;
+            persistState();
+            renderAll();
+          });
+
+          listEl.appendChild(btn);
+        }
+      }
+
+      // Center column client inputs & preset filter
+      document.getElementById('smClientNameInput').value = active.name || '';
+      document.getElementById('smClientNoteInput').value = active.note || '';
+      populatePresetSelect(document.getElementById('smPresetFilterSelect'));
+
+      renderSetupFieldRows();
+      renderRightColumn();
+    }
+
+    function renderSetupFieldRows() {
+      const active = getActiveClient();
+      const visibleFields = getFilteredFieldsForActiveClient();
+      const container = document.getElementById('smFieldsContainer');
+      document.getElementById('smFieldCountLabel').textContent = `${visibleFields.length} field${visibleFields.length === 1 ? '' : 's'}`;
+
+      container.innerHTML = '';
+      if (visibleFields.length === 0) {
+        container.innerHTML = `<div class="p-3 rounded-md border border-borderline bg-subtle type-body text-muted">No fields in this view. Click + Add Field or switch Carrier preset filter to All fields.</div>`;
+        return;
+      }
+
+      visibleFields.forEach((field) => {
+        const realIndex = active.fields.indexOf(field);
+        const row = document.createElement('div');
+        row.className = `p-2.5 rounded-md border border-borderline bg-subtle flex flex-col gap-2 ${field.enabled ? '' : 'opacity-60'}`;
+
+        // Row Line 1: Enable checkbox, Plain-English Label, Up/Down, Remove
+        const line1 = document.createElement('div');
+        line1.className = 'flex items-center gap-1.5';
+
+        const enableCb = document.createElement('input');
+        enableCb.type = 'checkbox';
+        enableCb.checked = Boolean(field.enabled);
+        enableCb.className = 'w-4 h-4 accent-[#1d4ed8] shrink-0 cursor-pointer';
+        enableCb.addEventListener('change', () => {
+          field.enabled = enableCb.checked;
+          row.classList.toggle('opacity-60', !field.enabled);
+          persistState();
+          updateGeneratedScriptOutput();
+        });
+
+        const labelInput = document.createElement('input');
+        labelInput.type = 'text';
+        labelInput.value = field.label || '';
+        labelInput.placeholder = 'Plain-English label (e.g. First Name)';
+        labelInput.className = 'tr-field flex-1 min-w-0 rounded border border-borderline bg-surface px-2.5 py-1 type-body font-semibold text-ink focus:outline-none focus:border-cobalt';
+        labelInput.addEventListener('input', () => {
+          field.label = labelInput.value;
+          persistState();
+          updateGeneratedScriptOutput();
+        });
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.textContent = 'Up';
+        upBtn.disabled = realIndex <= 0;
+        upBtn.className = 'tr-btn px-2 py-1 rounded border border-borderline bg-surface hover:bg-canvas disabled:opacity-40 type-helper text-muted hover:text-ink cursor-pointer';
+        upBtn.addEventListener('click', () => {
+          if (realIndex <= 0) return;
+          const tmp = active.fields[realIndex - 1];
+          active.fields[realIndex - 1] = active.fields[realIndex];
+          active.fields[realIndex] = tmp;
+          persistState();
+          renderSetupFieldRows();
+          updateGeneratedScriptOutput();
+        });
+
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.textContent = 'Down';
+        downBtn.disabled = realIndex >= active.fields.length - 1;
+        downBtn.className = 'tr-btn px-2 py-1 rounded border border-borderline bg-surface hover:bg-canvas disabled:opacity-40 type-helper text-muted hover:text-ink cursor-pointer';
+        downBtn.addEventListener('click', () => {
+          if (realIndex >= active.fields.length - 1) return;
+          const tmp = active.fields[realIndex + 1];
+          active.fields[realIndex + 1] = active.fields[realIndex];
+          active.fields[realIndex] = tmp;
+          persistState();
+          renderSetupFieldRows();
+          updateGeneratedScriptOutput();
+        });
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.textContent = 'Remove';
+        removeBtn.className = 'tr-btn px-2 py-1 rounded border border-borderline bg-surface hover:bg-red-50 text-red-700 type-helper cursor-pointer';
+        removeBtn.addEventListener('click', () => {
+          active.fields = active.fields.filter((f) => f.id !== field.id);
+          persistState();
+          renderSetupFieldRows();
+          updateGeneratedScriptOutput();
+        });
+
+        line1.append(enableCb, labelInput, upBtn, downBtn, removeBtn);
+
+        // Row Line 2: Value input
+        const valInput = document.createElement('input');
+        valInput.type = 'text';
+        valInput.value = field.value || '';
+        valInput.placeholder = 'Value to fill';
+        valInput.className = 'tr-field w-full rounded border border-borderline bg-surface px-2.5 py-1 type-body text-ink focus:outline-none focus:border-cobalt';
+        valInput.addEventListener('input', () => {
+          field.value = valInput.value;
+          persistState();
+          updateGeneratedScriptOutput();
+        });
+
+        // Row Line 3: Optional CSS Selector + Carrier Preset selector
+        const line3 = document.createElement('div');
+        line3.className = 'grid grid-cols-1 sm:grid-cols-2 gap-1.5';
+
+        const selInput = document.createElement('input');
+        selInput.type = 'text';
+        selInput.value = field.selector || '';
+        selInput.placeholder = 'Optional CSS selector (#id or [name])';
+        selInput.className = 'tr-field w-full rounded border border-borderline bg-surface px-2.5 py-1 font-mono type-helper text-muted focus:text-ink focus:outline-none focus:border-cobalt';
+        selInput.addEventListener('input', () => {
+          field.selector = selInput.value;
+          persistState();
+          updateGeneratedScriptOutput();
+        });
+
+        const presetSelect = document.createElement('select');
+        presetSelect.className = 'tr-field w-full rounded border border-borderline bg-surface px-2.5 py-1 type-helper text-ink focus:outline-none focus:border-cobalt';
+        for (const pName of state.presets) {
+          const opt = document.createElement('option');
+          opt.value = pName;
+          opt.textContent = pName;
+          if ((field.preset || 'General Intake') === pName) opt.selected = true;
+          presetSelect.appendChild(opt);
+        }
+        presetSelect.addEventListener('change', () => {
+          field.preset = presetSelect.value;
+          persistState();
+          renderSetupFieldRows();
+          updateGeneratedScriptOutput();
+        });
+
+        line3.append(selInput, presetSelect);
+        row.append(line1, valInput, line3);
+        container.appendChild(row);
+      });
+    }
+
+    function renderRightColumn() {
+      const scriptTabBtn = document.getElementById('rightTabScriptBtn');
+      const sandboxTabBtn = document.getElementById('rightTabSandboxBtn');
+      const scriptView = document.getElementById('rightScriptView');
+      const sandboxView = document.getElementById('rightSandboxView');
+
+      const activeTabCls = 'tr-btn py-1.5 px-3 rounded-[5px] type-body font-semibold bg-surface text-ink border border-borderline cursor-pointer';
+      const idleTabCls = 'tr-btn py-1.5 px-3 rounded-[5px] type-body font-medium text-muted hover:text-ink border border-transparent cursor-pointer';
+
+      if (state.rightTab === 'script') {
+        scriptTabBtn.className = activeTabCls;
+        scriptTabBtn.setAttribute('aria-selected', 'true');
+        sandboxTabBtn.className = idleTabCls;
+        sandboxTabBtn.setAttribute('aria-selected', 'false');
+        scriptView.classList.remove('hidden');
+        sandboxView.classList.add('hidden');
+      } else {
+        sandboxTabBtn.className = activeTabCls;
+        sandboxTabBtn.setAttribute('aria-selected', 'true');
+        scriptTabBtn.className = idleTabCls;
+        scriptTabBtn.setAttribute('aria-selected', 'false');
+        sandboxView.classList.remove('hidden');
+        scriptView.classList.add('hidden');
+      }
+
+      const scopeActiveBtn = document.getElementById('scopeActiveBtn');
+      const scopeAllBtn = document.getElementById('scopeAllBtn');
+      const activeScopeCls = 'tr-btn py-1.5 px-2.5 rounded-[5px] type-body font-semibold bg-surface text-ink border border-borderline cursor-pointer';
+      const idleScopeCls = 'tr-btn py-1.5 px-2.5 rounded-[5px] type-body font-medium text-muted hover:text-ink border border-transparent cursor-pointer';
+
+      if (state.scope === 'single') {
+        scopeActiveBtn.className = activeScopeCls;
+        scopeActiveBtn.setAttribute('aria-selected', 'true');
+        scopeAllBtn.className = idleScopeCls;
+        scopeAllBtn.setAttribute('aria-selected', 'false');
+      } else {
+        scopeAllBtn.className = activeScopeCls;
+        scopeAllBtn.setAttribute('aria-selected', 'true');
+        scopeActiveBtn.className = idleScopeCls;
+        scopeActiveBtn.setAttribute('aria-selected', 'false');
+      }
+
+      document.getElementById('optOnlyBlank').checked = Boolean(state.options.onlyBlank);
+      document.getElementById('optSynonyms').checked = Boolean(state.options.synonyms);
+      document.getElementById('optSensitiveGuard').checked = Boolean(state.options.sensitiveGuard);
+      document.getElementById('optHighlight').checked = Boolean(state.options.highlight);
+      document.getElementById('optDeepSearch').checked = Boolean(state.options.deepSearch);
+      document.getElementById('oneLineScannerTextarea').value = ONE_LINE_SCANNER;
+
+      updateGeneratedScriptOutput();
+    }
+
+    function updateGeneratedScriptOutput() {
+      const code = generateConsoleScript(false);
+      document.getElementById('smScriptTextarea').value = code;
+      document.getElementById('smScriptSizeLabel').textContent = `${code.length.toLocaleString()} chars`;
+    }
+
+    /* =========================================================================
+       PARSERS: QUICK PASTE (SHEETS / EMAIL), SCANNED JSON, AND HTML FORM
+       ========================================================================= */
+    function parseQuickPasteLines(rawText) {
+      const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const parsed = [];
+
+      for (const line of lines) {
+        let label = '';
+        let value = '';
+
+        if (line.includes('\t')) {
+          const parts = line.split('\t');
+          label = parts[0].trim();
+          value = parts.slice(1).join(' ').trim();
+        } else if (line.includes(':')) {
+          const colonIdx = line.indexOf(':');
+          label = line.slice(0, colonIdx).trim();
+          value = line.slice(colonIdx + 1).trim();
+        } else if (line.includes('=')) {
+          const eqIdx = line.indexOf('=');
+          label = line.slice(0, eqIdx).trim();
+          value = line.slice(eqIdx + 1).trim();
+        }
+
+        label = label.replace(/[*:\s]+$/, '').trim();
+        if (label) {
+          parsed.push({ label, value });
+        }
+      }
+      return parsed;
+    }
+
+    function applyQuickPasteRows() {
+      const raw = document.getElementById('quickPasteTextarea').value;
+      const rows = parseQuickPasteLines(raw);
+      if (rows.length === 0) {
+        showBanner('No "Label: Value" or tab-separated spreadsheet rows were found.', 'warn');
+        return;
+      }
+
+      const active = getActiveClient();
+      const targetPreset = state.activePreset !== 'All fields' ? state.activePreset : 'General Intake';
+      let updated = 0;
+      let added = 0;
+
+      for (const item of rows) {
+        const existing = active.fields.find(
+          (f) => (f.label || '').toLowerCase().trim() === item.label.toLowerCase()
+        );
+        if (existing) {
+          existing.value = item.value;
+          existing.enabled = true;
+          updated += 1;
+        } else {
+          active.fields.push({
+            id: uid('fld'),
+            enabled: true,
+            label: item.label,
+            value: item.value,
+            selector: '',
+            preset: targetPreset
+          });
+          added += 1;
+        }
+      }
+
+      document.getElementById('quickPasteDrawer').classList.add('hidden');
+      document.getElementById('quickPasteTextarea').value = '';
+      document.getElementById('quickPastePreview').textContent = '0 rows detected';
+
+      persistState();
+      renderAll();
+      showBanner(`Updated ${updated} field${updated === 1 ? '' : 's'} and added ${added} new field${added === 1 ? '' : 's'} for ${active.name}.`, 'success');
+    }
+
+    function addScannedJsonFields(rawJsonText) {
+      let arr;
+      try {
+        const parsed = JSON.parse(rawJsonText);
+        arr = Array.isArray(parsed) ? parsed : parsed.fields;
+      } catch (err) {
+        showBanner('Clipboard text is not valid scanned JSON. Run the 1-Line Page Field Scanner on your form first.', 'warn');
+        return false;
+      }
+
+      if (!Array.isArray(arr) || arr.length === 0) {
+        showBanner('No scanned fields found in JSON.', 'warn');
+        return false;
+      }
+
+      const active = getActiveClient();
+      const targetPreset = state.activePreset !== 'All fields' ? state.activePreset : 'General Intake';
+      const existingLabels = new Set(active.fields.map((f) => (f.label || '').toLowerCase().trim()));
+      const existingSelectors = new Set(active.fields.filter((f) => f.selector).map((f) => f.selector.trim()));
+      let added = 0;
+
+      for (const item of arr) {
+        const label = String(item.label || item.name || item.selector || '').trim();
+        const selector = String(item.selector || '').trim();
+        if (!label && !selector) continue;
+        if (existingLabels.has(label.toLowerCase()) || (selector && existingSelectors.has(selector))) continue;
+
+        active.fields.push({
+          id: uid('fld'),
+          enabled: true,
+          label: label || selector,
+          value: String(item.value || ''),
+          selector,
+          preset: targetPreset
+        });
+        existingLabels.add(label.toLowerCase());
+        if (selector) existingSelectors.add(selector);
+        added += 1;
+      }
+
+      persistState();
+      renderAll();
+      showBanner(`Added ${added} new scanned field${added === 1 ? '' : 's'} to ${active.name}.`, 'success');
+      return true;
+    }
+
+    async function handlePasteScannedFromClipboard() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const clipText = await navigator.clipboard.readText();
+          if (clipText && clipText.trim()) {
+            addScannedJsonFields(clipText.trim());
+            return;
+          }
+        }
+      } catch (_) {}
+
+      // Fallback drawer when browser blocks programmatic clipboard read
+      document.getElementById('scannedFallbackDrawer').classList.remove('hidden');
+      document.getElementById('scannedFallbackTextarea').focus();
+    }
+
+    function applyHtmlFormImport() {
+      const rawHtml = document.getElementById('htmlImportTextarea').value.trim();
+      if (!rawHtml) {
+        showBanner('Paste <form> HTML markup first.', 'warn');
+        return;
+      }
+
+      const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+      const controls = Array.from(doc.querySelectorAll('input, select, textarea'));
+      const active = getActiveClient();
+      const targetPreset = state.activePreset !== 'All fields' ? state.activePreset : 'General Intake';
+      const existingLabels = new Set(active.fields.map((f) => (f.label || '').toLowerCase().trim()));
+      const existingSelectors = new Set(active.fields.filter((f) => f.selector).map((f) => f.selector.trim()));
+      let added = 0;
+
+      for (const el of controls) {
+        const type = (el.getAttribute('type') || 'text').toLowerCase();
+        if (['hidden', 'submit', 'button', 'reset', 'file', 'image'].includes(type)) continue;
+
+        const id = el.getAttribute('id');
+        const name = el.getAttribute('name');
+        let label = '';
+
+        if (id) {
+          const lbl = doc.querySelector(`label[for="${CSS.escape(id)}"]`);
+          if (lbl) label = lbl.textContent.trim();
+        }
+        if (!label && el.closest('label')) {
+          const clone = el.closest('label').cloneNode(true);
+          clone.querySelectorAll('input, select, textarea').forEach((n) => n.remove());
+          label = clone.textContent.trim();
+        }
+        if (!label) {
+          label = (el.getAttribute('aria-label') || el.getAttribute('placeholder') || name || id || '').trim();
+        }
+        label = label.replace(/[*:\s]+$/, '').trim();
+        const selector = id ? `#${id}` : name ? `[name="${name}"]` : '';
+
+        if (!label && !selector) continue;
+        if (existingLabels.has(label.toLowerCase()) || (selector && existingSelectors.has(selector))) continue;
+
+        active.fields.push({
+          id: uid('fld'),
+          enabled: true,
+          label: label || selector,
+          value: '',
+          selector,
+          preset: targetPreset
+        });
+        existingLabels.add(label.toLowerCase());
+        if (selector) existingSelectors.add(selector);
+        added += 1;
+      }
+
+      if (added === 0) {
+        showBanner('No new form inputs were found in the pasted HTML.', 'warn');
+        return;
+      }
+
+      document.getElementById('htmlImportDrawer').classList.add('hidden');
+      document.getElementById('htmlImportTextarea').value = '';
+      persistState();
+      renderAll();
+      showBanner(`Extracted and added ${added} field${added === 1 ? '' : 's'} to ${active.name}.`, 'success');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderAll() {
+      renderModeSwitch();
+      renderCoworkerMode();
+      renderSetupMode();
+    }
+
+    /* =========================================================================
+       WIRE UP ALL UI INTERACTIONS
+       ========================================================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadInitialState();
+      renderAll();
+
+      // Top Header Mode Switch & Bundled HTML Download
+      document.getElementById('modeCoworkerBtn').addEventListener('click', () => {
+        state.mode = 'coworker';
+        renderAll();
+      });
+
+      document.getElementById('modeSetupBtn').addEventListener('click', () => {
+        state.mode = 'setup';
+        renderAll();
+      });
+
+      document.getElementById('downloadBundledHtmlBtn').addEventListener('click', downloadPreloadedHtml);
+
+      document.getElementById('bannerDismissBtn').addEventListener('click', () => {
+        document.getElementById('bannerWrap').classList.add('hidden');
+      });
+
+      // Coworker Mode Controls
+      document.getElementById('cwSearchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        document.getElementById('smSearchInput').value = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('cwAutoCopyToggle').addEventListener('change', (e) => {
+        state.autoCopyOnSelect = e.target.checked;
+        persistState();
+      });
+
+      document.getElementById('cwPresetSelect').addEventListener('change', (e) => {
+        state.activePreset = e.target.value;
+        persistState();
+        renderAll();
+      });
+
+      document.getElementById('cwOnlyBlankToggle').addEventListener('change', (e) => {
+        state.options.onlyBlank = e.target.checked;
+        persistState();
+        renderAll();
+      });
+
+      document.getElementById('cwCopyMainBtn').addEventListener('click', (e) => {
+        const active = getActiveClient();
+        const code = generateConsoleScript(true);
+        if (copyToClipboard(code, e.currentTarget, 'Copy Fill Script')) {
+          showBanner(`Copied fill script for ${active.name} to clipboard.`, 'success');
+        }
+      });
+
+      document.getElementById('cwJumpToSetupBtn').addEventListener('click', () => {
+        state.mode = 'setup';
+        renderAll();
+      });
+
+      // Setup & Mapping Mode: Left Column Clients
+      document.getElementById('smSearchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        document.getElementById('cwSearchInput').value = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('smNewClientBtn').addEventListener('click', () => {
+        const template = getActiveClient();
+        const newId = uid('client');
+        const num = state.clients.length + 1;
+        state.clients.push({
+          id: newId,
+          name: `Client ${num}`,
+          note: '',
+          fields: (template.fields || []).map((f) => ({
+            id: uid('fld'),
+            enabled: f.enabled,
+            label: f.label,
+            value: '',
+            selector: f.selector || '',
+            preset: f.preset || 'General Intake'
+          }))
+        });
+        state.activeClientId = newId;
+        persistState();
+        renderAll();
+        showBanner(`Created Client ${num} with cloned field labels.`, 'neutral');
+      });
+
+      document.getElementById('smDupClientBtn').addEventListener('click', () => {
+        const active = getActiveClient();
+        const copyId = uid('client');
+        state.clients.push({
+          id: copyId,
+          name: `${active.name} Copy`,
+          note: active.note,
+          fields: (active.fields || []).map((f) => ({ ...f, id: uid('fld') }))
+        });
+        state.activeClientId = copyId;
+        persistState();
+        renderAll();
+        showBanner(`Duplicated ${active.name}.`, 'neutral');
+      });
+
+      document.getElementById('smClearValuesBtn').addEventListener('click', () => {
+        const active = getActiveClient();
+        active.fields.forEach((f) => { f.value = ''; });
+        persistState();
+        renderAll();
+        showBanner(`Cleared all values for ${active.name}.`, 'neutral');
+      });
+
+      document.getElementById('smDeleteClientBtn').addEventListener('click', () => {
+        if (state.clients.length <= 1) return;
+        const active = getActiveClient();
+        const idx = state.clients.findIndex((c) => c.id === active.id);
+        state.clients.splice(idx, 1);
+        state.activeClientId = state.clients[Math.max(0, idx - 1)].id;
+        persistState();
+        renderAll();
+        showBanner(`Deleted ${active.name}.`, 'neutral');
+      });
+
+      document.getElementById('smExportJsonBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify({ clients: state.clients, presets: state.presets }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'consolefill-profiles.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showBanner('Exported consolefill-profiles.json.', 'success');
+      });
+
+      document.getElementById('smImportJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            const incoming = Array.isArray(parsed) ? parsed : parsed.clients;
+            if (!Array.isArray(incoming) || incoming.length === 0) {
+              showBanner('Invalid JSON file: expected a clients list.', 'warn');
+              return;
+            }
+            if (Array.isArray(parsed.presets) && parsed.presets.length > 0) {
+              state.presets = Array.from(new Set([...state.presets, ...parsed.presets]));
+            }
+            state.clients = incoming.map((c) => ({
+              id: c.id || uid('client'),
+              name: String(c.name || 'Imported Client'),
+              note: String(c.note || ''),
+              fields: Array.isArray(c.fields)
+                ? c.fields.map((f) => ({
+                    id: f.id || uid('fld'),
+                    enabled: f.enabled !== false,
+                    label: String(f.label || f.name || 'Field'),
+                    value: String(f.value ?? ''),
+                    selector: String(f.selector || ''),
+                    preset: String(f.preset || 'General Intake')
+                  }))
+                : []
+            }));
+            state.activeClientId = state.clients[0].id;
+            persistState();
+            renderAll();
+            showBanner(`Imported ${state.clients.length} client profile${state.clients.length === 1 ? '' : 's'}.`, 'success');
+          } catch (err) {
+            showBanner(`Could not import JSON: ${err.message}`, 'warn');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // Setup & Mapping Mode: Center Column Client Details & Presets
+      document.getElementById('smClientNameInput').addEventListener('input', (e) => {
+        const active = getActiveClient();
+        active.name = e.target.value;
+        persistState();
+        renderCoworkerMode();
+        renderSetupMode();
+      });
+
+      document.getElementById('smClientNoteInput').addEventListener('input', (e) => {
+        const active = getActiveClient();
+        active.note = e.target.value;
+        persistState();
+        renderCoworkerMode();
+        renderSetupMode();
+      });
+
+      document.getElementById('smPresetFilterSelect').addEventListener('change', (e) => {
+        state.activePreset = e.target.value;
+        persistState();
+        renderAll();
+      });
+
+      document.getElementById('smNewPresetToggleBtn').addEventListener('click', () => {
+        document.getElementById('newPresetDrawer').classList.toggle('hidden');
+        document.getElementById('newPresetNameInput').focus();
+      });
+
+      document.getElementById('cancelNewPresetBtn').addEventListener('click', () => {
+        document.getElementById('newPresetDrawer').classList.add('hidden');
+        document.getElementById('newPresetNameInput').value = '';
+      });
+
+      document.getElementById('saveNewPresetBtn').addEventListener('click', () => {
+        const name = document.getElementById('newPresetNameInput').value.trim();
+        if (!name) return;
+        if (!state.presets.includes(name)) {
+          state.presets.push(name);
+        }
+        state.activePreset = name;
+        document.getElementById('newPresetNameInput').value = '';
+        document.getElementById('newPresetDrawer').classList.add('hidden');
+        persistState();
+        renderAll();
+        showBanner(`Created carrier preset "${name}".`, 'success');
+      });
+
+      // Quick Paste, Scanned Fields, HTML Form Import, and Sync Labels
+      document.getElementById('openQuickPasteBtn').addEventListener('click', () => {
+        document.getElementById('quickPasteDrawer').classList.toggle('hidden');
+        document.getElementById('htmlImportDrawer').classList.add('hidden');
+        document.getElementById('scannedFallbackDrawer').classList.add('hidden');
+      });
+
+      document.getElementById('closeQuickPasteBtn').addEventListener('click', () => {
+        document.getElementById('quickPasteDrawer').classList.add('hidden');
+      });
+
+      document.getElementById('quickPasteTextarea').addEventListener('input', (e) => {
+        const count = parseQuickPasteLines(e.target.value).length;
+        document.getElementById('quickPastePreview').textContent = `${count} row${count === 1 ? '' : 's'} detected`;
+      });
+
+      document.getElementById('applyQuickPasteBtn').addEventListener('click', applyQuickPasteRows);
+
+      document.getElementById('pasteScannedClipboardBtn').addEventListener('click', handlePasteScannedFromClipboard);
+
+      document.getElementById('closeScannedFallbackBtn').addEventListener('click', () => {
+        document.getElementById('scannedFallbackDrawer').classList.add('hidden');
+      });
+
+      document.getElementById('applyScannedFallbackBtn').addEventListener('click', () => {
+        const raw = document.getElementById('scannedFallbackTextarea').value.trim();
+        if (addScannedJsonFields(raw)) {
+          document.getElementById('scannedFallbackTextarea').value = '';
+          document.getElementById('scannedFallbackDrawer').classList.add('hidden');
+        }
+      });
+
+      document.getElementById('openHtmlImportBtn').addEventListener('click', () => {
+        document.getElementById('htmlImportDrawer').classList.toggle('hidden');
+        document.getElementById('quickPasteDrawer').classList.add('hidden');
+        document.getElementById('scannedFallbackDrawer').classList.add('hidden');
+      });
+
+      document.getElementById('closeHtmlImportBtn').addEventListener('click', () => {
+        document.getElementById('htmlImportDrawer').classList.add('hidden');
+      });
+
+      document.getElementById('applyHtmlImportBtn').addEventListener('click', applyHtmlFormImport);
+
+      document.getElementById('syncLabelsAllBtn').addEventListener('click', () => {
+        const active = getActiveClient();
+        let synced = 0;
+
+        for (const other of state.clients) {
+          if (other.id === active.id) continue;
+          const existing = new Set(other.fields.map((f) => (f.label || '').toLowerCase().trim()));
+          for (const src of active.fields) {
+            const norm = (src.label || '').toLowerCase().trim();
+            if (!norm || existing.has(norm)) continue;
+            other.fields.push({
+              id: uid('fld'),
+              enabled: src.enabled,
+              label: src.label,
+              value: '',
+              selector: src.selector || '',
+              preset: src.preset || 'General Intake'
+            });
+            existing.add(norm);
+            synced += 1;
+          }
+        }
+
+        persistState();
+        renderAll();
+        showBanner(`Synced ${synced} missing field label${synced === 1 ? '' : 's'} across all clients.`, 'success');
+      });
+
+      document.getElementById('smAddFieldBtn').addEventListener('click', () => {
+        const active = getActiveClient();
+        const preset = state.activePreset !== 'All fields' ? state.activePreset : 'General Intake';
+        active.fields.push({
+          id: uid('fld'),
+          enabled: true,
+          label: 'New Field',
+          value: '',
+          selector: '',
+          preset
+        });
+        persistState();
+        renderSetupFieldRows();
+        updateGeneratedScriptOutput();
+      });
+
+      // Right Column: Script & Sandbox Tabs, Scope, Safeguards, Copy, Download, Scanner, Sandbox
+      document.getElementById('rightTabScriptBtn').addEventListener('click', () => {
+        state.rightTab = 'script';
+        renderRightColumn();
+      });
+
+      document.getElementById('rightTabSandboxBtn').addEventListener('click', () => {
+        state.rightTab = 'sandbox';
+        renderRightColumn();
+      });
+
+      document.getElementById('scopeActiveBtn').addEventListener('click', () => {
+        state.scope = 'single';
+        persistState();
+        renderRightColumn();
+      });
+
+      document.getElementById('scopeAllBtn').addEventListener('click', () => {
+        state.scope = 'all';
+        persistState();
+        renderRightColumn();
+      });
+
+      document.getElementById('optOnlyBlank').addEventListener('change', (e) => {
+        state.options.onlyBlank = e.target.checked;
+        persistState();
+        renderAll();
+      });
+
+      document.getElementById('optSynonyms').addEventListener('change', (e) => {
+        state.options.synonyms = e.target.checked;
+        persistState();
+        updateGeneratedScriptOutput();
+      });
+
+      document.getElementById('optSensitiveGuard').addEventListener('change', (e) => {
+        state.options.sensitiveGuard = e.target.checked;
+        persistState();
+        updateGeneratedScriptOutput();
+      });
+
+      document.getElementById('optHighlight').addEventListener('change', (e) => {
+        state.options.highlight = e.target.checked;
+        persistState();
+        updateGeneratedScriptOutput();
+      });
+
+      document.getElementById('optDeepSearch').addEventListener('change', (e) => {
+        state.options.deepSearch = e.target.checked;
+        persistState();
+        updateGeneratedScriptOutput();
+      });
+
+      document.getElementById('smCopyScriptBtn').addEventListener('click', (e) => {
+        copyToClipboard(document.getElementById('smScriptTextarea').value, e.currentTarget, 'Copy Script');
+      });
+
+      document.getElementById('smDownloadJsBtn').addEventListener('click', () => {
+        const active = getActiveClient();
+        const filename = state.scope === 'all'
+          ? 'consolefill-all-clients.js'
+          : `consolefill-${(active.name || 'client').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.js`;
+        const blob = new Blob([document.getElementById('smScriptTextarea').value], { type: 'application/javascript' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showBanner(`Downloaded ${filename}.`, 'success');
+      });
+
+      document.getElementById('toggleScannerDrawerBtn').addEventListener('click', (e) => {
+        const drawer = document.getElementById('scannerCodeDrawer');
+        const isHidden = drawer.classList.toggle('hidden');
+        e.currentTarget.setAttribute('aria-expanded', String(!isHidden));
+      });
+
+      document.getElementById('copyOneLineScannerBtn').addEventListener('click', (e) => {
+        copyToClipboard(ONE_LINE_SCANNER, e.currentTarget, 'Copy Scanner');
+      });
+
+      document.getElementById('runSandboxScriptBtn').addEventListener('click', () => {
+        const code = document.getElementById('smScriptTextarea').value;
+        try {
+          const runFn = new Function(code);
+          runFn();
+        } catch (err) {
+          showBanner(`Sandbox script error: ${err.message}`, 'warn');
+        }
+      });
+
+      document.getElementById('resetSandboxBtn').addEventListener('click', () => {
+        const form = document.getElementById('sandboxIntakeForm');
+        form.reset();
+        document.getElementById('sbQuoteId').value = 'QTE-2026-8841';
+        form.querySelectorAll('input, select, textarea').forEach((el) => {
+          el.style.outline = '';
+          el.style.outlineOffset = '';
+          el.style.backgroundColor = '';
+        });
+        const pill = document.getElementById('__consolefill_undo_pill__');
+        if (pill) pill.remove();
+      });
+    });
+  </script>
+</body>
+</html>
